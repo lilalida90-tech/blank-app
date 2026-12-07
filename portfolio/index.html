@@ -4,200 +4,185 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>แฟ้มผลงานอนา</title>
-<meta name="claude:search" content="เว็บพอร์ตโฟลิโอแฟ้มผลงานของนักวาดภาพประกอบและนักเขียน มีแกลเลอรีผลงานกรองตามหมวด กดดูภาพใหญ่ได้ ส่วนรับงานพร้อมขั้นตอนการจ้าง และช่องทางติดต่อ Facebook TikTok Instagram กับ LINE สำหรับติดต่องาน หน้าตาเป็นแถบสีส้มปะการังกับเขียวเข้ม มีภาพแฟ้มผลงานที่กระดาษลอยออกมา">
+<meta name="claude:search" content="เว็บพอร์ตโฟลิโอโทนชมพูนีออนบนพื้นมืด ส่วนบนเป็นรูปเจ้าของเว็บไดคัทลอยอยู่หน้าวงกลมชมพูเรืองแสง มีดาวกระพริบและรูปทรงเส้นลอย หัวข้อตัวทึบคู่ตัวโปร่ง มีส่วนผลงาน รับงาน และติดต่อทาง LINE Facebook TikTok Instagram คล้ายหน้า landing page สไตล์ Dribbble">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE occasion: a friendly artist's personal site, warm and confident
-   IDEA a portfolio folder (แฟ้มผลงาน) opened on a coral desk, sheets of work fanned out
-   PICTURE hero: a deep-green folder with three drawn sheets floating out, pencil beside; every work is its own drawn piece
-   COLOUR coral leads in full-width bands, deep green supports, sun yellow marks what to tap; white cards
-   TYPE Mitr for names and headings, Noto Sans Thai for text
-   LAYOUT laptop: name left, folder right in the coral band, then works grid, green hire band, contact; phone: name, folder, buttons, one column */
-:root{color-scheme:light dark;--bg:light-dark(#fffaf7,#16110f);--card:light-dark(#ffffff,#211917);--ink:light-dark(#231815,#f7ede8);--mute:light-dark(#6b5850,#c3b1a9);--line:light-dark(#efded5,#3a2d28);--coral:light-dark(#ff6a55,#c4442f);--on-coral:light-dark(#231815,#ffffff);--teal:light-dark(#0f5a55,#0c3f3b);--teal2:light-dark(#e2f1ee,#14302d);--sun:#ffd23f;--on-sun:#2b2100}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* VOICE occasion: a personal portfolio with a neon game-poster feel, pink
+   IDEA a night poster: one glowing pink disc, the owner standing in front of it
+   PICTURE the cut-out photo over a big glowing pink circle, stars and outline shapes drifting, tilting with the mouse
+   COLOUR plum-black ground, hot pink circle and buttons, soft pink lines, white text
+   TYPE Prompt 800 solid + 500 outlined for titles, Prompt 300 for text
+   LAYOUT laptop: name left, photo-circle right, side chrome; then works, hire, contact bands; phone: photo on top, text under */
+:root{color-scheme:dark;--bg:#170410;--bg2:#2a0820;--card:#22081a;--line:#ff8cc833;--pink:#ff3d9a;--pink2:#ff8cc8;--hot:#ff1f7a;--ink:#fff;--mute:#dcb6ca}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
-img{max-width:100%;display:block}
-h1,h2,h3{font-family:Mitr,"Noto Sans Thai",sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0;text-wrap:balance}
-h2{font-size:clamp(30px,4.4vw,46px)}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.75 Prompt,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-family:Prompt,sans-serif;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(34px,5vw,56px);font-weight:800}
+h2 span,h1 span{color:transparent;-webkit-text-stroke:1.5px #fff;font-weight:500}
 h3{font-size:20px;font-weight:500}
 p{margin:0}
 a{color:inherit}
-:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+:focus-visible{outline:2px solid var(--pink2);outline-offset:3px}
+.kick{display:block;font:500 12px Prompt,sans-serif;letter-spacing:.4em;color:var(--pink2);text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:50px;padding:0 28px;border-radius:999px;border:0;background:linear-gradient(90deg,var(--pink),var(--hot));color:#fff;font:500 15px Prompt,sans-serif;letter-spacing:.06em;text-decoration:none;box-shadow:0 10px 34px -6px #ff3d9aaa;cursor:pointer;transition:translate .2s,box-shadow .2s;white-space:nowrap}
+.btn:hover{translate:0 -3px;box-shadow:0 16px 40px -6px #ff3d9acc}
+.btn.ghost{background:none;box-shadow:inset 0 0 0 1.5px #ffffff55}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--pink2)}
+.btn[aria-disabled=true]{opacity:.5;cursor:default;translate:none}
+.hero{position:relative;min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 70% 45%,var(--bg2),var(--bg) 65%);--mx:0;--my:0}
+.stars{position:absolute;inset:0;pointer-events:none}
+.stars i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#ffd6ea;opacity:.5}
+.shapes{position:absolute;inset:0;pointer-events:none;z-index:1}
+.shapes svg{position:absolute;width:var(--w);height:var(--w);stroke:var(--pink2);fill:none;stroke-width:2.5;opacity:.85}
+.chrome{position:fixed;z-index:20}
+.logo{top:calc(18px + env(safe-area-inset-top,0px));left:max(24px,env(safe-area-inset-left,0px));font:800 22px Prompt,sans-serif;text-decoration:none;display:flex;align-items:center;gap:8px}
+.logo i{width:10px;height:10px;border-radius:50%;background:var(--pink);box-shadow:0 0 12px var(--pink)}
+.menu{top:calc(14px + env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));display:flex;gap:4px;padding:5px;border-radius:999px;background:#17041099;backdrop-filter:blur(8px);border:1px solid var(--line)}
+.menu a{text-decoration:none;font-weight:400;font-size:15px;padding:7px 14px;border-radius:999px}
+.menu a:hover{background:#ff3d9a22}
+.dots{left:max(26px,env(safe-area-inset-left,0px));top:50%;translate:0 -50%;display:grid;gap:4px}
+.dots a{width:28px;height:28px;display:grid;place-items:center}
+.dots a::before{content:"";width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mute);transition:.25s}
+.dots a[aria-current=true]::before{background:var(--pink);box-shadow:0 0 10px var(--pink);scale:1.2}
+.count{left:max(30px,env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));font:500 13px Prompt,sans-serif;display:grid;gap:4px;color:var(--mute)}
+.count b{color:var(--ink);font-weight:500;border-bottom:2px solid var(--pink);padding-bottom:4px}
+.stage{position:relative;z-index:2;max-width:1240px;margin:0 auto;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:20px;padding:90px max(100px,8vw)}
+.text{position:relative;z-index:3}
+h1{margin:16px 0 18px;font-size:clamp(56px,8vw,104px);font-weight:800;line-height:1;letter-spacing:-.01em}
+h1 span{display:block;font-size:.62em;margin-top:.08em;-webkit-text-stroke-width:1.5px}
+.desc{max-width:29em;color:var(--mute)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.art{position:relative;aspect-ratio:1;width:100%;max-width:560px;justify-self:center}
+.circle{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ff9ccf,var(--pink) 45%,#d3146a);box-shadow:0 0 90px 10px #ff3d9a88,0 0 200px 40px #ff1f7a33;translate:calc(var(--mx)*-10px) calc(var(--my)*-10px)}
+.circle::after{content:"";position:absolute;inset:-14%;border-radius:50%;border:1.5px solid #ff8cc855}
+.me{position:absolute;left:-2%;bottom:-2%;width:104%;height:auto;translate:calc(var(--mx)*18px) calc(var(--my)*10px);filter:drop-shadow(0 24px 30px #000a);-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent);transition:translate .15s ease-out}
+.band{position:relative;padding:clamp(60px,8vw,110px) max(100px,8vw)}
 .wrap{max-width:1240px;margin:0 auto}
-.band{padding-block:clamp(40px,6vw,80px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:0;font:500 16px Mitr,"Noto Sans Thai",sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;transition:translate .15s ease}
-.btn:hover{translate:0 -2px}
-.btn.dark{background:var(--ink);color:var(--bg)}
-.btn.sun{background:var(--sun);color:var(--on-sun)}
-.btn.line{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
-.btn[aria-disabled=true]{opacity:.55;cursor:default;translate:none}
-nav.top{position:sticky;top:0;z-index:10;background:var(--coral);color:var(--on-coral);padding:calc(10px + env(safe-area-inset-top,0px)) max(5vw,16px) 10px}
-nav.top .wrap{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
-.logo{font:600 22px Mitr,sans-serif;text-decoration:none;margin-right:auto}
-nav.top a.nl{text-decoration:none;font-weight:500;padding:8px 4px}
-nav.top a.nl:hover{text-decoration:underline;text-underline-offset:5px}
-nav.top .btn{min-height:42px;padding:0 16px;font-size:15px}
-.hero{background:var(--coral);color:var(--on-coral);padding-top:clamp(20px,4vw,48px);padding-bottom:0}
-.hero .wrap{display:grid;gap:12px 40px;align-items:end;grid-template-columns:minmax(0,1fr)}
-.hero h1{font-size:clamp(56px,10vw,120px);line-height:.95}
-.role{font:500 clamp(18px,2.4vw,24px)/1.35 Mitr,sans-serif;margin-top:14px}
-.bio{max-width:34em;margin-top:14px;font-size:17px}
-.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
-.htxt{padding-bottom:clamp(28px,5vw,64px)}
-.folder{width:100%;max-width:560px;justify-self:center;display:block}
-@media(min-width:860px){.hero .wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}.folder{justify-self:end}}
-.sec-head{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;margin-bottom:22px}
-.sec-head p{color:var(--mute);max-width:36em;margin-top:8px}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips button{min-height:42px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:500 15px "Noto Sans Thai",sans-serif;cursor:pointer}
-.chips button:hover{border-color:var(--coral)}
-.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
-.work{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;transition:translate .18s ease,box-shadow .18s ease}
-.work:hover{translate:0 -4px;box-shadow:0 14px 26px -18px rgba(60,20,10,.55)}
-.art{aspect-ratio:4/3;width:100%;display:block;background:var(--teal2)}
-.art svg,.art img{width:100%;height:100%;display:block;object-fit:cover}
-.wtxt{padding:14px 16px 16px;display:grid;gap:4px}
-.wtxt b{font:500 18px/1.3 Mitr,sans-serif}
-.meta{color:var(--mute);font-size:14px}
-.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--teal2);color:var(--ink);margin-right:6px}
-.note{color:var(--mute);font-size:14px;margin-top:16px}
-.hire{background:var(--teal);color:#fff}
-.hire .sec-head p{color:#cfe4e0}
+.head{display:flex;flex-wrap:wrap;gap:16px 30px;align-items:end;justify-content:space-between;margin-bottom:34px}
+.head p{color:var(--mute);max-width:32em;margin-top:12px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.work{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:translate .2s,border-color .2s}
+.work:hover{translate:0 -4px;border-color:var(--pink)}
+.work img{aspect-ratio:4/3;width:100%;object-fit:cover;display:block}
+.work div{padding:14px 16px}
+.work b{display:block;font-weight:500;font-size:18px}
+.work small{color:var(--mute)}
+.soon{border:1.5px dashed var(--line);border-radius:22px;aspect-ratio:4/3;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;color:var(--mute);padding:20px}
+.soon svg{width:46px;height:46px;stroke:var(--pink2);fill:none;stroke-width:2.5}
+.soon b{color:var(--ink);font-weight:500;font-size:18px}
 .svc{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
-.svc article{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:20px}
-.svc svg{width:56px;height:56px;margin-bottom:10px}
-.svc p{color:#dbeae7;margin-top:6px}
-.steps{list-style:none;padding:0;margin:34px 0 0;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));counter-reset:s}
-.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start}
-.steps li::before{content:counter(s);flex:none;width:40px;height:40px;border-radius:50%;background:var(--sun);color:var(--on-sun);display:grid;place-items:center;font:600 18px Mitr,sans-serif}
-.steps b{display:block;font:500 17px Mitr,sans-serif}
-.steps span{color:#cfe4e0;font-size:15px}
-.contact .wrap{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:860px){.contact .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
-.linecard{background:var(--sun);color:var(--on-sun);border-radius:28px;padding:clamp(22px,3vw,34px);display:flex;flex-direction:column;gap:12px}
-.linecard h2{font-size:clamp(28px,3.6vw,40px)}
-.lid{font:600 clamp(26px,4vw,36px)/1.1 Mitr,sans-serif;overflow-wrap:anywhere}
-.linecard .btn.dark{background:var(--on-sun);color:var(--sun)}
+.svc article{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.svc svg{width:44px;height:44px;stroke:var(--pink2);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:14px}
+.svc p{color:var(--mute);margin-top:8px}
+.steps{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start}
+.steps li::before{content:"0" counter(s);flex:none;font:800 30px/1 Prompt,sans-serif;color:transparent;-webkit-text-stroke:1.2px var(--pink2)}
+.steps b{display:block;font-weight:500}
+.steps span{color:var(--mute);font-size:15px}
+.contact .wrap{display:grid;gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.linecard{border-radius:28px;padding:clamp(24px,3vw,38px);background:radial-gradient(circle at 85% 15%,#ff9ccf,var(--pink) 40%,#c7125f);box-shadow:0 20px 60px -20px #ff3d9a99;display:flex;flex-direction:column;gap:12px}
+.linecard p{color:#ffe3f0}
+.lid{font:800 clamp(26px,4vw,38px)/1.1 Prompt,sans-serif;overflow-wrap:anywhere;color:#fff!important}
+.linecard .btn{background:#fff;color:#c7125f;box-shadow:none}
+.linecard .btn.ghost{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
 .socs{display:grid;gap:12px;align-content:start}
-.soc{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 16px;text-decoration:none;color:var(--ink);min-height:76px;transition:translate .15s ease,border-color .15s ease}
-a.soc:hover{translate:0 -2px;border-color:var(--coral)}
-.soc i{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font:600 20px Mitr,sans-serif;font-style:normal;color:#fff;background:var(--c)}
-.soc span{flex:1}
-.soc b{display:block;font:500 18px Mitr,sans-serif}
+.soc{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;text-decoration:none;min-height:76px;transition:translate .2s,border-color .2s}
+a.soc:hover{translate:0 -2px;border-color:var(--pink)}
+.soc i{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#ff3d9a22;color:var(--pink2)}
+.soc i svg{width:20px;height:20px}
+.soc b{display:block;font-weight:500;font-size:18px}
 .soc small{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
-.soc.off{opacity:.65}
-footer{background:var(--coral);color:var(--on-coral);text-align:center;padding:26px 16px calc(26px + env(safe-area-inset-bottom,0px));font-size:15px}
-.modal{position:fixed;inset:0;z-index:30;background:rgba(20,10,8,.72);display:grid;place-items:center;padding:16px}
-.modal[hidden]{display:none}
-.box{background:var(--card);color:var(--ink);border-radius:24px;width:min(860px,100%);max-height:92vh;overflow:auto}
-.box .art{aspect-ratio:4/3;border-radius:24px 24px 0 0}
-.box .in{padding:18px 20px 20px;display:grid;gap:8px}
-.box .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
-.box .ctl{display:flex;gap:8px}
-.box .ctl button{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));translate:-50% 0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;z-index:40}
+.soc.off{opacity:.6}
+footer{text-align:center;color:var(--mute);font-size:14px;padding:30px 16px calc(30px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));translate:-50% 0;background:#fff;color:var(--bg);padding:10px 18px;border-radius:999px;z-index:40}
 .toast[hidden]{display:none}
-.cta2{--c:#fffaf7;--t:var(--ink);--th:var(--ink);position:relative;display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px 0 20px;text-decoration:none;font:500 17px Mitr,"Noto Sans Thai",sans-serif;color:var(--t);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.cta2::before{content:"";position:absolute;left:0;top:50%;width:52px;height:52px;translate:0 -50%;border-radius:26px;background:var(--c);transition:width .35s cubic-bezier(.3,.7,.3,1)}
-.cta2 span,.cta2 svg{position:relative}
-.cta2 span{transition:color .25s ease}
-.cta2 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;translate:-6px 0;transition:translate .35s ease}
-.cta2:hover::before,.cta2:focus-visible::before{width:100%}
-.cta2:hover,.cta2:focus-visible{color:var(--th)}
-.cta2:hover svg,.cta2:focus-visible svg{translate:2px 0}
-.cta2:active{scale:.96}
-.cta2.on-teal{--c:var(--sun);--t:#fff;--th:var(--on-sun)}
-:root[data-theme=dark] .hero .cta2,.hero .cta2{--t:var(--on-coral)}
-.hero .cta2:hover,.hero .cta2:focus-visible{color:#231815}
-@media(max-width:600px){nav.top a.nl{display:none}.hero h1{font-size:clamp(52px,17vw,80px)}}
 @media(prefers-reduced-motion:no-preference){
-.sheet{animation:floaty 5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
-.sheet.s2{animation-duration:6s;animation-delay:-2s}
-.sheet.s3{animation-duration:4.4s;animation-delay:-1s}
-@keyframes floaty{from{translate:0 0}to{translate:0 -10px}}
+.stars i{animation:tw var(--d) ease-in-out infinite alternate;animation-delay:var(--dl)}
+@keyframes tw{from{opacity:.12}to{opacity:.9}}
+.shapes svg{animation:fl var(--d) ease-in-out infinite alternate}
+@keyframes fl{from{transform:translateY(0) rotate(0)}to{transform:translateY(-22px) rotate(var(--r))}}
+.circle{animation:glow 4s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 120px 18px #ff3d9aaa,0 0 240px 60px #ff1f7a40}}
+.rise{animation:rise .8s cubic-bezier(.2,.7,.3,1) both}
+.rise.d2{animation-delay:.12s}.rise.d3{animation-delay:.24s}
+@keyframes rise{from{opacity:0;translate:0 24px}}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:900px){
+.stage{grid-template-columns:minmax(0,1fr);padding:80px max(20px,6vw) 70px;gap:4px;align-content:start}
+.art{order:-1;max-width:400px}
+.text{text-align:center;justify-self:center}
+.desc{margin:0 auto}
+.cta{justify-content:center}
+.dots,.count{display:none}
+.band{padding-inline:max(20px,6vw)}
+.contact .wrap{grid-template-columns:minmax(0,1fr)}
+.shapes svg:nth-child(3),.shapes svg:nth-child(4){display:none}
+.menu a.hide-s{display:none}
+}
+@media(max-width:420px){.menu a{padding:7px 10px;font-size:14px}}
 </style>
 </head>
 <body>
+<a class="chrome logo" href="#home" id="logo"><i></i><span id="logoName">อนา</span></a>
+<nav class="chrome menu" aria-label="เมนู"><a href="#works">ผลงาน</a><a href="#hire" class="hide-s">รับงาน</a><a href="#contact">ติดต่อ</a></nav>
+<nav class="chrome dots" id="dots" aria-label="ส่วนของหน้า"><a href="#home" aria-label="หน้าแรก"></a><a href="#works" aria-label="ผลงาน"></a><a href="#hire" aria-label="รับงาน"></a><a href="#contact" aria-label="ติดต่อ"></a></nav>
+<p class="chrome count" aria-hidden="true"><b id="num">01</b><span>04</span></p>
 
-<nav class="top" aria-label="เมนู"><div class="wrap">
-<a class="logo" href="#top" id="logo">อนา</a>
-<a class="nl" href="#works">ผลงาน</a>
-<a class="nl" href="#hire">รับงาน</a>
-<a class="nl" href="#contact">ติดต่อ</a>
-<a class="btn dark" href="#contact">ติดต่องาน</a>
-</div></nav>
-
-<header class="hero band" id="top"><div class="wrap">
-<div class="htxt">
-<h1 id="name">อนา</h1>
-<p class="role" id="role"></p>
-<p class="bio" id="bio"></p>
-<div class="cta"><a class="cta2" href="#works"><span>ดูผลงาน</span><svg width="13" height="10" viewBox="0 0 13 10" aria-hidden="true"><path d="M1,5 L11,5"/><polyline points="8 1 12 5 8 9"/></svg></a><a class="btn line" href="#contact">จ้างงาน / ติดต่อ</a></div>
+<header class="hero" id="home">
+<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="shapes" aria-hidden="true">
+<svg style="left:22%;top:16%;--w:34px;--d:6s;--r:40deg" viewBox="0 0 40 40"><path d="M20 5L36 33H4Z" stroke-linejoin="round"/></svg>
+<svg style="right:12%;top:15%;--w:30px;--d:7s;--r:-30deg" viewBox="0 0 40 40"><rect x="6" y="6" width="28" height="28" rx="5"/></svg>
+<svg style="left:44%;top:68%;--w:30px;--d:5s;--r:20deg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="14"/></svg>
+<svg style="left:30%;bottom:8%;--w:28px;--d:6.5s;--r:90deg" viewBox="0 0 40 40"><path d="M8 8L32 32M32 8L8 32" stroke-linecap="round"/></svg>
+<svg style="right:8%;bottom:16%;--w:20px;--d:5.5s;--r:-60deg" viewBox="0 0 40 40"><path d="M20 5L36 33H4Z" stroke-linejoin="round"/></svg>
 </div>
-<svg class="folder" viewBox="0 0 560 420" role="img" aria-label="ภาพแฟ้มผลงานที่มีภาพวาดลอยออกมา">
-<defs>
-<linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16736c"/><stop offset="1" stop-color="#0c4a46"/></linearGradient>
-</defs>
-<ellipse cx="280" cy="408" rx="240" ry="14" fill="#5a1a10" opacity=".18"/>
-<path d="M60 170h150l22-26h268a14 14 0 0 1 14 14v248H60z" fill="#0b3f3b"/>
-<g class="sheet s1"><g transform="translate(92 70) rotate(-9)"><rect width="170" height="220" rx="6" fill="#fff"/><rect x="14" y="14" width="142" height="150" rx="4" fill="#cfe9f0"/><circle cx="120" cy="50" r="16" fill="#ffd23f"/><path d="M14 130c30-26 56-30 80-10 24-18 46-14 62 4v40H14z" fill="#7cbf60"/><path d="M14 150c40-18 90-18 142 0v14H14z" fill="#2f7d3e"/><rect x="14" y="176" width="90" height="8" rx="4" fill="#e6d8d0"/><rect x="14" y="192" width="60" height="8" rx="4" fill="#efe5df"/></g></g>
-<g class="sheet s2"><g transform="translate(218 40) rotate(3)"><rect width="170" height="230" rx="6" fill="#fff"/><rect x="14" y="14" width="142" height="160" rx="4" fill="#ffe1d8"/><circle cx="85" cy="84" r="34" fill="#f3d2b3"/><path d="M50 82c-2-34 18-44 35-44s38 10 35 44c-6-14-18-20-35-19-17-1-29 5-35 19z" fill="#3b2a22"/><circle cx="73" cy="88" r="3.5" fill="#2a1d17"/><circle cx="97" cy="88" r="3.5" fill="#2a1d17"/><path d="M78 102q7 6 14 0" stroke="#7a3b2e" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 174c4-30 20-44 43-44s39 14 43 44z" fill="#ff6a55"/><rect x="14" y="186" width="100" height="8" rx="4" fill="#e6d8d0"/><rect x="14" y="202" width="70" height="8" rx="4" fill="#efe5df"/></g></g>
-<g class="sheet s3"><g transform="translate(350 92) rotate(11)"><rect width="160" height="210" rx="6" fill="#fff"/><rect x="14" y="14" width="132" height="140" rx="4" fill="#1d3557"/><circle cx="104" cy="46" r="14" fill="#fff6d6"/><path d="M40 154v-40c0-22 14-34 30-34s30 12 30 34v40z" fill="#ff9e7a"/><path d="M58 92l-6-14 12 8zM82 92l6-14-12 8z" fill="#ff9e7a"/><rect x="14" y="166" width="84" height="8" rx="4" fill="#e6d8d0"/><rect x="14" y="182" width="56" height="8" rx="4" fill="#efe5df"/></g></g>
-<path d="M44 214h472a12 12 0 0 1 12 14l-22 178H58L32 228a12 12 0 0 1 12-14z" fill="url(#fg)"/>
-<path d="M44 214h472a12 12 0 0 1 12 14l-2 12H34l-2-12a12 12 0 0 1 12-14z" fill="#2a9188"/>
-<rect x="222" y="296" width="116" height="40" rx="8" fill="#fffaf7" opacity=".92"/>
-<text x="280" y="323" text-anchor="middle" font-family="Mitr,sans-serif" font-size="20" fill="#0c4a46">ผลงาน</text>
-<g transform="translate(410 392) rotate(-16)"><rect x="0" y="-9" width="130" height="18" rx="3" fill="#ffd23f"/><rect x="0" y="-9" width="130" height="6" fill="#fff" opacity=".35"/><rect x="104" y="-9" width="18" height="18" fill="#c9c2bb"/><rect x="122" y="-9" width="12" height="18" rx="4" fill="#f2a7a0"/><path d="M0 -9L-24 0L0 9z" fill="#f3d2b3"/><path d="M-16 -3L-24 0L-16 3z" fill="#2a1d17"/></g>
-</svg>
-</div></header>
+<div class="stage">
+<div class="text">
+<span class="kick rise" id="role"></span>
+<h1 class="rise d2" id="name">อนา<span>Portfolio</span></h1>
+<p class="desc rise d3" id="bio"></p>
+<div class="cta rise d3"><a class="btn" href="#works">ดูผลงาน <span aria-hidden="true">→</span></a><a class="btn ghost" href="#contact">ติดต่องาน</a></div>
+</div>
+<div class="art">
+<div class="circle"></div>
+<img class="me" src="ana.webp" alt="รูปอนา ใส่หมวกแก๊ป สะพายเป้ ถือไม้เท้าเดินป่า" width="900" height="837">
+</div>
+</div>
+</header>
 
 <main>
 <section class="band" id="works"><div class="wrap">
-<div class="sec-head"><div><h2>ผลงาน</h2><p>ภาพวาด งานนิยาย และคอนเทนต์ที่ทำไว้ แตะที่ผลงานเพื่อดูภาพใหญ่</p></div>
-<div class="chips" id="chips" role="group" aria-label="กรองตามหมวด"></div></div>
+<div class="head"><div><span class="kick">Works</span><h2 style="margin-top:12px">ผลงาน<span> ล่าสุด</span></h2><p>ภาพวาด งานนิยาย และคอนเทนต์ที่ทำไว้</p></div></div>
 <div class="grid" id="grid"></div>
-<p class="note" id="sampleNote">ผลงานในหน้านี้เป็นตัวอย่าง ส่งรูปผลงานจริงมาแทนได้เลย</p>
 </div></section>
 
-<section class="band hire" id="hire"><div class="wrap">
-<div class="sec-head"><div><h2>รับงาน</h2><p>รับวาดและเขียนตามสั่ง คุยรายละเอียดและราคาทาง LINE ได้เลย</p></div><a class="cta2 on-teal" href="#contact"><span>สอบถามราคา</span><svg width="13" height="10" viewBox="0 0 13 10" aria-hidden="true"><path d="M1,5 L11,5"/><polyline points="8 1 12 5 8 9"/></svg></a></div>
+<section class="band" id="hire"><div class="wrap">
+<div class="head"><div><span class="kick">Hire me</span><h2 style="margin-top:12px">รับ<span>งาน</span></h2><p>รับวาดและเขียนตามสั่ง คุยรายละเอียดและราคาทาง LINE ได้เลย</p></div><a class="btn" href="#contact">สอบถามราคา <span aria-hidden="true">→</span></a></div>
 <div class="svc" id="svc"></div>
 <ol class="steps">
 <li><p><b>ทักมาทาง LINE</b><span>บอกว่าอยากได้งานแบบไหน ใช้ทำอะไร</span></p></li>
 <li><p><b>คุยรายละเอียดและราคา</b><span>ส่งรูปตัวอย่างหรือแนวที่ชอบมาได้</span></p></li>
-<li><p><b>ส่งภาพร่างให้ดู</b><span>แก้ไขได้ก่อนลงสีจริง</span></p></li>
-<li><p><b>ส่งไฟล์งาน</b><span>ไฟล์ความละเอียดสูงพร้อมใช้งาน</span></p></li>
+<li><p><b>ส่งงานร่างให้ดู</b><span>แก้ไขได้ก่อนทำจริง</span></p></li>
+<li><p><b>ส่งไฟล์งาน</b><span>ไฟล์พร้อมใช้งาน</span></p></li>
 </ol>
 </div></section>
 
 <section class="band contact" id="contact"><div class="wrap">
 <div class="linecard">
+<span class="kick" style="color:#fff">Contact</span>
 <h2>ติดต่องานทาง LINE</h2>
 <p>เรื่องจ้างงาน สอบถามราคา หรือคุยรายละเอียด ทักไลน์ได้เลย</p>
 <p class="lid" id="lineId"></p>
-<div class="cta" id="lineBtns" style="margin-top:4px"></div>
+<div class="cta" id="lineBtns" style="margin-top:6px"></div>
 </div>
-<div class="socs">
-<h2 style="font-size:clamp(26px,3.2vw,34px);margin-bottom:4px">ติดตามผลงาน</h2>
-<div class="socs" id="socs"></div>
-</div>
+<div class="socs"><h3 style="font-size:24px;margin:6px 0 4px">ติดตามผลงาน</h3><div class="socs" id="socs"></div></div>
 </div></section>
 </main>
-
-<footer><p id="foot"></p></footer>
-
-<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-<div class="art" id="mArt"></div>
-<div class="in"><div class="row"><h3 id="mTitle"></h3><div class="ctl"><button type="button" id="mPrev" aria-label="ผลงานก่อนหน้า">‹</button><button type="button" id="mNext" aria-label="ผลงานถัดไป">›</button><button type="button" id="mClose" aria-label="ปิด">×</button></div></div>
-<p class="meta" id="mMeta"></p><p id="mDesc"></p></div>
-</div></div>
+<footer id="foot"></footer>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -205,74 +190,58 @@ footer{background:var(--coral);color:var(--on-coral);text-align:center;padding:2
 // ===== แก้ข้อมูลตรงนี้ =====
 const PROFILE={
  name:"อนา",
- role:"นักวาดภาพประกอบ · นักเขียนนิยาย · ทำคอนเทนต์",
- bio:"วาดภาพประกอบโทนอบอุ่น ออกแบบตัวละคร และเขียนนิยาย รับงานวาดตามสั่ง ปกนิยาย และภาพสำหรับคอนเทนต์",
+ role:"นักวาด · นักเขียน · ครีเอเตอร์",
+ bio:"วาดภาพประกอบ เขียนนิยาย และทำคอนเทนต์ ชอบเดินป่าและเก็บเรื่องราวระหว่างทางมาเล่าต่อ รับงานตามสั่ง ทักมาคุยกันได้",
  lineId:"",          // ไอดีไลน์ เช่น ana.work
  lineUrl:"",         // ลิงก์เพิ่มเพื่อน ถ้ามี (https://line.me/...)
  facebook:{url:"",name:""},
  tiktok:{url:"",name:""},
  instagram:{url:"",name:""}
 };
-const SAMPLE=true;
 const SERVICES=[
- {t:"ภาพประกอบ & ตัวละคร",d:"วาดตัวละคร ภาพเต็มตัว ภาพครึ่งตัว หรือภาพฉากพร้อมพื้นหลัง",i:"pen"},
- {t:"ปกนิยาย & งานนิยาย",d:"ปกนิยาย ภาพประกอบในเล่ม และภาพโปรโมตตอนใหม่",i:"book"},
- {t:"ภาพสำหรับคอนเทนต์",d:"ภาพปกคลิป สติกเกอร์ และภาพสำหรับโพสต์โซเชียล",i:"play"}
+ {t:"ภาพประกอบ & ตัวละคร",d:"วาดตัวละคร ภาพเต็มตัว ครึ่งตัว หรือภาพฉากพร้อมพื้นหลัง",i:'<path d="M6 34l4-12 18-18 8 8-18 18z"/><path d="M24 8l8 8"/>'},
+ {t:"ปกนิยาย & งานเขียน",d:"ปกนิยาย ภาพประกอบในเล่ม และงานเขียนตามสั่ง",i:'<path d="M4 8c6-3 12-3 16 1v26c-4-4-10-4-16-1z"/><path d="M36 8c-6-3-12-3-16 1v26c4-4 10-4 16-1z"/>'},
+ {t:"คอนเทนต์ & คลิป",d:"ภาพปกคลิป สติกเกอร์ และภาพสำหรับโพสต์โซเชียล",i:'<rect x="9" y="4" width="22" height="32" rx="5"/><path d="M17 15l8 5-8 5z"/>'}
 ];
-const WORKS=[
- {t:"ป่าหลังบ้านตอนเช้า",c:"ภาพวาด",y:"2026",art:"forest",d:"ภาพประกอบฉากป่ากับบ้านหลังคาแดง ลงสีดิจิทัลโทนเขียวอุ่น"},
- {t:"ปกนิยาย ภาค 1",c:"นิยาย",y:"2026",art:"cover",d:"ออกแบบปกนิยายแฟนตาซี ตัวละครหลักยืนใต้พระจันทร์"},
- {t:"แมวเฝ้าหน้าต่าง",c:"ภาพวาด",y:"2025",art:"cat",d:"ภาพประกอบแมวนั่งริมหน้าต่างตอนกลางคืน"},
- {t:"ออกแบบตัวละครหลัก",c:"ภาพวาด",y:"2025",art:"chara",d:"ตัวละครด้านหน้าและด้านข้าง พร้อมโทนสีที่ใช้"},
- {t:"คลิปวาดสด TikTok",c:"คอนเทนต์",y:"2026",art:"video",d:"คลิปสั้นวาดภาพตั้งแต่ร่างจนลงสีเสร็จ"},
- {t:"สติกเกอร์เป็ดน้อย",c:"คอนเทนต์",y:"2025",art:"ducks",d:"ชุดสติกเกอร์เป็ด 4 ท่า สำหรับใช้ในแชต"}
-];
+// ใส่ผลงานตรงนี้: {t:"ชื่อ", c:"หมวด", y:"ปี", img:"ไฟล์รูป.jpg"}
+const WORKS=[];
 // ===========================
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const okUrl=u=>typeof u==="string"&&/^https:\/\//.test(u);
-const sv=(inner,bg)=>`<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="300" fill="${bg}"/>${inner}</svg>`;
-const tree=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-5" y="-30" width="10" height="32" fill="#7b5233"/><circle cy="-56" r="32" fill="#2f7d3e"/><circle cx="-11" cy="-64" r="22" fill="#4f9e4f"/><circle cx="9" cy="-76" r="13" fill="#7cbf60"/></g>`;
-const duck=(x,y,s,f)=>`<g transform="translate(${x} ${y}) scale(${s*(f?-1:1)} ${s})"><path d="M-30 0c0-20 18-24 36-18l14 8c6 14-12 22-30 22-12 0-20-4-20-12z" fill="#fffaf0" stroke="#fff" stroke-width="8" stroke-linejoin="round" paint-order="stroke"/><circle cx="16" cy="-26" r="14" fill="#fffaf0" stroke="#fff" stroke-width="8" paint-order="stroke"/><path d="M28 -26l16 4-16 4z" fill="#f0a23b"/><circle cx="19" cy="-29" r="2.6" fill="#2a1d17"/><path d="M-14 -4c6-8 16-8 20 0" stroke="#d6cdb8" stroke-width="3" fill="none"/></g>`;
-const ART={
- forest:()=>sv(`<defs><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3ef"/><stop offset="1" stop-color="#f4efdf"/></linearGradient></defs><rect width="400" height="300" fill="url(#a1)"/><circle cx="320" cy="70" r="30" fill="#ffd23f" opacity=".8"/><path d="M0 190c80-30 170-20 240-30s110 10 160 0v140H0z" fill="#aed58e"/><g transform="translate(250 220)"><rect x="-34" y="-40" width="68" height="40" fill="#f7ebd3"/><path d="M-44 -38l44-36 44 36z" fill="#c4553a"/><rect x="-8" y="-22" width="16" height="22" fill="#7b5233"/></g>${tree(60,236,1)}${tree(120,250,.8)}${tree(340,256,1.2)}<path d="M0 240c120-14 260 4 400-10v70H0z" fill="#7cbf60"/>`,"#bfe3ef"),
- cover:()=>sv(`<rect x="110" y="18" width="180" height="264" rx="6" fill="#1d3557"/><rect x="110" y="18" width="14" height="264" fill="#14263f"/><circle cx="240" cy="90" r="34" fill="#fff6d6"/><circle cx="252" cy="82" r="30" fill="#1d3557"/><g fill="#fff6d6"><circle cx="160" cy="60" r="2"/><circle cx="270" cy="150" r="2"/><circle cx="180" cy="120" r="1.6"/><circle cx="150" cy="170" r="1.6"/></g><path d="M184 254v-56c0-26 14-40 30-40s30 14 30 40v56z" fill="#ff6a55"/><circle cx="214" cy="146" r="16" fill="#f3d2b3"/><path d="M196 146c-2-20 10-26 18-26s20 6 18 26c-4-8-10-11-18-11s-14 3-18 11z" fill="#3b2a22"/><text x="200" y="272" text-anchor="middle" font-family="Mitr,sans-serif" font-size="18" fill="#fff6d6">ภาค 1</text>`,"#f6d9cf"),
- cat:()=>sv(`<rect x="70" y="30" width="260" height="200" rx="10" fill="#14263f"/><circle cx="270" cy="90" r="26" fill="#fff6d6"/><g fill="#fff6d6"><circle cx="120" cy="70" r="2"/><circle cx="180" cy="110" r="1.6"/><circle cx="300" cy="170" r="2"/></g><path d="M200 30v200M70 130h260" stroke="#e9d8c8" stroke-width="10"/><rect x="60" y="226" width="280" height="18" rx="4" fill="#c79a6b"/><path d="M150 226c-4-40 6-62 30-62s34 22 30 62z" fill="#2b2b33"/><circle cx="180" cy="152" r="20" fill="#2b2b33"/><path d="M164 142l-4-20 14 12zM196 142l4-20-14 12z" fill="#2b2b33"/><path d="M208 224c26 0 34-18 22-34" stroke="#2b2b33" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="173" cy="152" r="3" fill="#ffd23f"/><circle cx="187" cy="152" r="3" fill="#ffd23f"/><path d="M0 244h400v56H0z" fill="#e9d8c8"/>`,"#f2e3d6"),
- chara:()=>sv(`${[90,200,310].map((x,i)=>`<g transform="translate(${x} 250)"><ellipse rx="40" ry="8" fill="#000" opacity=".08"/><path d="M-26 0c2-48 12-72 26-72s24 24 26 72z" fill="${["#ff6a55","#0f5a55","#ffd23f"][i]}"/><circle cy="-98" r="26" fill="#f3d2b3"/><path d="M-27 -98c-3-28 12-38 27-38s30 10 27 38c-6-12-14-16-27-16s-21 4-27 16z" fill="#3b2a22"/>${i<2?`<circle cx="-9" cy="-96" r="3" fill="#2a1d17"/><circle cx="9" cy="-96" r="3" fill="#2a1d17"/>`:`<path d="M-27 -98c0 20 10 30 27 30s27-10 27-30z" fill="#3b2a22"/>`}</g>`).join("")}<g font-family="Noto Sans Thai,sans-serif" font-size="14" fill="#6b5850" text-anchor="middle"><text x="90" y="285">ด้านหน้า</text><text x="200" y="285">สีชุดที่ 2</text><text x="310" y="285">ด้านหลัง</text></g>`,"#fff8f3"),
- video:()=>sv(`<rect x="130" y="16" width="140" height="268" rx="22" fill="#231815"/><rect x="140" y="30" width="120" height="240" rx="12" fill="#ffe1d8"/><circle cx="200" cy="120" r="34" fill="#f3d2b3"/><path d="M166 118c-2-30 16-40 34-40s36 10 34 40c-6-12-18-18-34-17-16-1-28 5-34 17z" fill="#3b2a22"/><path d="M160 230c4-40 20-60 40-60s36 20 40 60z" fill="#ff6a55"/><circle cx="200" cy="150" r="22" fill="#fff" opacity=".85"/><path d="M193 139l18 11-18 11z" fill="#231815"/><g fill="#ff6a55"><path d="M300 90c0-8 12-8 12 0 0-8 12-8 12 0 0 10-12 16-12 16s-12-6-12-16z"/><path d="M318 140c0-6 9-6 9 0 0-6 9-6 9 0 0 8-9 12-9 12s-9-4-9-12z" opacity=".7"/><path d="M72 170c0-6 9-6 9 0 0-6 9-6 9 0 0 8-9 12-9 12s-9-4-9-12z" opacity=".6"/></g>`,"#d6ece8"),
- ducks:()=>sv(`${duck(110,110,1.3)}${duck(290,110,1.3,1)}${duck(110,240,1.3,1)}${duck(290,240,1.3)}<g font-family="Mitr,sans-serif" font-size="20" fill="#0f5a55" text-anchor="middle"><text x="110" y="150">สวัสดี</text><text x="290" y="150">ขอบคุณ</text><text x="110" y="280">ได้เลย</text><text x="290" y="280">ฝันดี</text></g>`,"#bfe3ef")
-};
-const ICON={pen:`<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#ffd23f"/><path d="M16 40l4-12 18-18 8 8-18 18z" fill="#0f5a55"/><path d="M16 40l4-12 8 8z" fill="#f3d2b3"/></svg>`,
- book:`<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#ffd23f"/><path d="M12 18c6-3 12-3 16 1v22c-4-4-10-4-16-1z" fill="#0f5a55"/><path d="M44 18c-6-3-12-3-16 1v22c4-4 10-4 16-1z" fill="#ff6a55"/></svg>`,
- play:`<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#ffd23f"/><rect x="16" y="12" width="24" height="32" rx="5" fill="#0f5a55"/><path d="M25 22l9 6-9 6z" fill="#fff"/></svg>`};
-const artOf=w=>w.img?`<img src="${esc(w.img)}" alt="${esc(w.t)}" loading="lazy">`:(ART[w.art]||ART.forest)();
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ICO={fb:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8h3V4h-3c-2.8 0-4 1.8-4 4.5V11H7v4h3v9h4v-9h3l1-4h-4V9c0-.6.4-1 1-1z"/></svg>',
+ tt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 3c.4 2.6 2 4.2 4.6 4.4v3.4c-1.7 0-3.2-.5-4.5-1.4v6.3c0 3.6-2.6 5.8-5.7 5.8A5.5 5.5 0 0 1 4 16c0-3.4 3-6 6.6-5.4v3.5c-1.6-.5-3.1.5-3.1 2 0 1.2 1 2.2 2.2 2.2 1.4 0 2.2-1 2.2-2.6V3z"/></svg>',
+ ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>'};
 
-let cat="ทั้งหมด",shown=[],cur=0;
-function drawChips(){const cats=["ทั้งหมด",...new Set(WORKS.map(w=>w.c))];$("#chips").innerHTML=cats.map(c=>`<button type="button" data-cat="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}</button>`).join("")}
-function drawGrid(){shown=WORKS.filter(w=>cat==="ทั้งหมด"||w.c===cat);$("#grid").innerHTML=shown.map((w,i)=>`<button type="button" class="work" data-i="${i}"><span class="art">${artOf(w)}</span><span class="wtxt"><b>${esc(w.t)}</b><span class="meta"><span class="tag">${esc(w.c)}</span>${esc(w.y)}</span></span></button>`).join("")}
-function openW(i){cur=(i+shown.length)%shown.length;const w=shown[cur];$("#mArt").innerHTML=artOf(w);$("#mTitle").textContent=w.t;$("#mMeta").textContent=w.c+" · "+w.y;$("#mDesc").textContent=w.d||"";$("#modal").hidden=false;$("#mClose").focus()}
-function closeW(){$("#modal").hidden=true;const b=$(`#grid [data-i="${cur}"]`);b&&b.focus()}
 function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2400)}
 
-function drawProfile(){const P=PROFILE;document.title="แฟ้มผลงาน"+P.name;$("#name").textContent=P.name;$("#logo").textContent=P.name;$("#role").textContent=P.role;$("#bio").textContent=P.bio;$("#foot").textContent="© "+new Date().getFullYear()+" "+P.name+" · ติดต่องานทาง LINE";$("#sampleNote").hidden=!SAMPLE;
- $("#svc").innerHTML=SERVICES.map(s=>`<article>${ICON[s.i]||""}<h3>${esc(s.t)}</h3><p>${esc(s.d)}</p></article>`).join("");
+function paint(){const P=PROFILE;
+ $("#logoName").textContent=P.name;$("#role").textContent=P.role;$("#bio").textContent=P.bio;
+ const h=$("#name");h.textContent=P.name;const sp=document.createElement("span");sp.textContent="Portfolio";h.appendChild(sp);
+ $("#foot").textContent="© "+new Date().getFullYear()+" "+P.name+" · ติดต่องานทาง LINE";
+ $("#grid").innerHTML=WORKS.length?WORKS.map(w=>`<figure class="work" style="margin:0"><img src="${esc(w.img)}" alt="${esc(w.t)}" loading="lazy"><div><b>${esc(w.t)}</b><small>${esc([w.c,w.y].filter(Boolean).join(" · "))}</small></div></figure>`).join(""):
+  ["ภาพวาด","นิยาย","คอนเทนต์"].map((c,i)=>`<div class="soon"><svg viewBox="0 0 40 40">${['<path d="M20 5L36 33H4Z" stroke-linejoin="round"/>','<rect x="6" y="6" width="28" height="28" rx="5"/>','<circle cx="20" cy="20" r="14"/>'][i]}</svg><b>${c}</b><span>กำลังรวบรวมผลงาน</span></div>`).join("");
+ $("#svc").innerHTML=SERVICES.map(s=>`<article><svg viewBox="0 0 40 40" aria-hidden="true">${s.i}</svg><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p></article>`).join("");
  const lurl=okUrl(P.lineUrl)?P.lineUrl:P.lineId?"https://line.me/ti/p/~"+encodeURIComponent(P.lineId.replace(/^@/,"")):"";
  $("#lineId").textContent=P.lineId?"ไอดี: "+P.lineId:"ยังไม่ได้ใส่ไอดีไลน์";
- $("#lineBtns").innerHTML=lurl?`<a class="btn dark" href="${esc(lurl)}" target="_blank" rel="noopener">เพิ่มเพื่อนใน LINE</a>${P.lineId?`<button type="button" class="btn line" id="copyLine">คัดลอกไอดี</button>`:""}`:`<span class="btn dark" aria-disabled="true">เพิ่มเพื่อนใน LINE</span>`;
- const S=[["Facebook","f","#1f5fbf",P.facebook],["TikTok","T","#231815",P.tiktok],["Instagram","IG","#c13584",P.instagram]];
- $("#socs").innerHTML=S.map(([n,m,c,o])=>{const on=o&&okUrl(o.url);const inner=`<i style="--c:${c}">${m}</i><span><b>${n}</b><small>${on?esc(o.name||o.url.replace(/^https:\/\/(www\.)?/,"")):"ยังไม่ได้ใส่ลิงก์"}</small></span>`;return on?`<a class="soc" href="${esc(o.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="soc off">${inner}</div>`}).join("")}
+ $("#lineBtns").innerHTML=lurl?`<a class="btn" href="${esc(lurl)}" target="_blank" rel="noopener">เพิ่มเพื่อนใน LINE</a>${P.lineId?`<button type="button" class="btn ghost" id="copyLine">คัดลอกไอดี</button>`:""}`:`<span class="btn" aria-disabled="true">เพิ่มเพื่อนใน LINE</span>`;
+ $("#socs").innerHTML=[["Facebook","fb",P.facebook],["TikTok","tt",P.tiktok],["Instagram","ig",P.instagram]].map(([n,k,o])=>{const on=o&&okUrl(o.url);const inner=`<i>${ICO[k]}</i><span><b>${n}</b><small>${on?esc(o.name||o.url.replace(/^https:\/\/(www\.)?/,"")):"ยังไม่ได้ใส่ลิงก์"}</small></span>`;return on?`<a class="soc" href="${esc(o.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="soc off">${inner}</div>`}).join("")}
 
-document.addEventListener("click",async e=>{const t=e.target;
- const c=t.closest("[data-cat]");if(c){cat=c.dataset.cat;drawChips();drawGrid();return}
- const w=t.closest(".work");if(w){openW(+w.dataset.i);return}
- if(t.id==="mClose"||t.id==="modal"){closeW();return}
- if(t.id==="mPrev"){openW(cur-1);return}
- if(t.id==="mNext"){openW(cur+1);return}
- if(t.id==="copyLine"){try{await navigator.clipboard.writeText(PROFILE.lineId);toast("คัดลอกไอดีไลน์แล้ว")}catch(err){toast("คัดลอกไม่ได้ ไอดีคือ "+PROFILE.lineId)}}});
-document.addEventListener("keydown",e=>{if($("#modal").hidden)return;if(e.key==="Escape")closeW();else if(e.key==="ArrowLeft")openW(cur-1);else if(e.key==="ArrowRight")openW(cur+1)});
+$("#stars").innerHTML=Array.from({length:80},()=>`<i style="left:${(Math.random()*100).toFixed(2)}%;top:${(Math.random()*100).toFixed(2)}%;--s:${(Math.random()*2+1).toFixed(1)}px;--d:${(2+Math.random()*4).toFixed(1)}s;--dl:${(-Math.random()*5).toFixed(1)}s"></i>`).join("");
 
-drawProfile();drawChips();drawGrid();
+const hero=$("#home");
+if(!reduce)hero.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;const r=hero.getBoundingClientRect();hero.style.setProperty("--mx",((e.clientX-r.left)/r.width-.5).toFixed(3));hero.style.setProperty("--my",((e.clientY-r.top)/r.height-.5).toFixed(3))});
+hero.addEventListener("pointerleave",()=>{hero.style.setProperty("--mx",0);hero.style.setProperty("--my",0)});
+
+const secs=["home","works","hire","contact"],dots=[...document.querySelectorAll("#dots a")];
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const i=secs.indexOf(e.target.id);dots.forEach((d,j)=>d.setAttribute("aria-current",i===j?"true":"false"));$("#num").textContent="0"+(i+1)}})},{rootMargin:"-45% 0px -50% 0px"});
+secs.forEach(id=>io.observe(document.getElementById(id)));
+dots[0].setAttribute("aria-current","true");
+
+document.addEventListener("click",async e=>{if(e.target.id==="copyLine"){try{await navigator.clipboard.writeText(PROFILE.lineId);toast("คัดลอกไอดีไลน์แล้ว")}catch(err){toast("ไอดีไลน์: "+PROFILE.lineId)}}});
+paint();
 }
 </script>
 </body>
