@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# ภาพต้นฉบับจาก GPT/Gemini (ไฟล์ใหญ่) เก็บไว้ในเครื่อง ใช้กับ npm run images
+assets-src/

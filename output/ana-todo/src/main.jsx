@@ -1,0 +1,24 @@
+import "@fontsource/cormorant-garamond/latin-500.css";
+import "@fontsource/cormorant-garamond/latin-600.css";
+import "@fontsource/cormorant-garamond/latin-500-italic.css";
+import "@fontsource/noto-serif-thai/thai-500.css";
+import "@fontsource/noto-serif-thai/thai-700.css";
+import "@fontsource/noto-serif-thai/latin-500.css";
+import "@fontsource/anuphan/thai-400.css";
+import "@fontsource/anuphan/thai-500.css";
+import "@fontsource/anuphan/thai-700.css";
+import "@fontsource/anuphan/latin-400.css";
+import "@fontsource/anuphan/latin-500.css";
+import "@fontsource/anuphan/latin-700.css";
+import "@fontsource/charm/thai-700.css";
+import "@fontsource/charm/latin-700.css";
+import "lenis/dist/lenis.css";
+import "./index.css";
+import { createRoot } from "react-dom/client";
+import { loadLocal, connect } from "./lib/store.js";
+import "./legacy/legacy.js";
+import App from "./App.jsx";
+
+loadLocal();
+createRoot(document.getElementById("root")).render(<App />);
+connect();
