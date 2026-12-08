@@ -1,6 +1,7 @@
 // ระบบหมวดเดิมของเว็บ To Do List ย้ายมาเกือบทั้งหมด (สร้าง HTML แล้วดักคลิกในกล่อง data-legacy และ #modal)
 import { S, KEYS, norm, save, vDate, bus, toast, getCap } from "../lib/store.js";
-import { $, MON, MONL, DAYS, DS, z, ymd, pd, addD, today, daysTo, thD, thL, uid, esc, num, clone, pill, line, empty, okUrl, navigate } from "../lib/util.js";
+import { $, MON, MONL, DAYS, DS, z, ymd, pd, addD, today, daysTo, thD, thL, uid, esc, num, clone, pill, line, empty, okUrl, navigate, yr } from "../lib/util.js";
+import { onLang, text } from "../lib/i18n.js";
 import { scrollToEl } from "../lib/scroll.js";
 
 export { MON, DS, ymd };
@@ -29,6 +30,7 @@ function schedule() { if (isTyping()) { needRender = true; return; } cancelAnima
 export const refresh = schedule;
 document.addEventListener("focusout", () => setTimeout(() => { if (needRender && !isTyping()) { needRender = false; render(); } }, 200));
 bus.on("remote", () => schedule());
+onLang(() => { if (root) render(); });
 
 // ---------- รูปหน้างาน + ส่งออก ----------
 let photoTarget = null;
@@ -40,7 +42,7 @@ async function uploadPhoto(file) {
   if (t.jid) return uploadJ(t.jid, file);
   const s = find("sites", t.sid), l = s && (s.logs || []).find((x) => x.id === t.lid);
   if (!l) { toast("ไม่พบรายการนี้แล้ว"); return; }
-  const assets = await getCap("assets"); if (!assets) { toast("แนบรูปได้เฉพาะตอนเปิดในบัญชีของอนา"); return; }
+  const assets = await getCap("assets"); if (!assets) { toast("แนบรูปได้เฉพาะตอนเปิดในบัญชีเจ้าของ"); return; }
   toast("กำลังแนบรูป…");
   let blob; try { blob = await shrink(file, 1600, 0.82); } catch (e) { if (file.size > 20 * 1024 * 1024) { toast("รูปใหญ่เกินไป"); return; } blob = file; }
   try { const r = await assets.upload(blob); l.photos = (l.photos || []).concat(r.id); save("sites"); render(); toast("แนบรูปแล้ว"); } catch (e) { toast("แนบรูปไม่สำเร็จ" + (e && e.code ? " (" + e.code + ")" : "")); }
@@ -72,7 +74,7 @@ async function exportPng(sid) {
   let hTop = 28; blocks.forEach((b) => (hTop += b.lines.length * b.lh + 10));
   const head = ["#", "วันที่", "รายละเอียดงาน", "ผู้รับผิดชอบ", "สถานะ", "หมายเหตุ"];
   const rows = logs.map((l, i) => {
-    const cells = [String(i + 1), thD(l.date) + " " + ((pd(l.date).getFullYear() + 543) % 100) + "\n" + DAYS[pd(l.date).getDay()], l.detail, l.person || "", l.status || "", [l.note, l.flag && !String(l.note || "").includes("เกินกำหนด") ? "เกินกำหนด" : ""].filter(Boolean).join(" · ")].map((t, k) => wrap(t, cw[k], F3));
+    const cells = [String(i + 1), thD(l.date) + " " + (yr(pd(l.date).getFullYear()) % 100) + "\n" + DAYS[pd(l.date).getDay()], l.detail, l.person || "", l.status || "", [l.note, l.flag && !String(l.note || "").includes("เกินกำหนด") ? "เกินกำหนด" : ""].filter(Boolean).join(" · ")].map((t, k) => wrap(t, cw[k], F3));
     return { cells, h: Math.max(...cells.map((c) => c.length)) * LH + 16, flag: !!l.flag };
   });
   const H = hTop + 46 + rows.reduce((a, r) => a + r.h, 0) + 40;
@@ -189,7 +191,7 @@ const FCATS = ["ทั้งหมด", ...new Set(FOODS.map((f) => f[3]))];
 const DRINKS = { "ชาไทย": [300, 38], "ชาเขียวนม": [280, 35], "ชาไทยปั่น": [380, 45], "ชานมไข่มุก": [350, 38], "ชาดำเย็น": [160, 38], "ชามะนาว": [160, 38], "มัทฉะลาเต้": [220, 22], "กาแฟเย็น (เย็นโบราณ)": [260, 32], "ลาเต้เย็น": [200, 20], "คาปูชิโน่": [170, 15], "มอคค่าเย็น": [300, 32], "อเมริกาโน่": [120, 28], "โกโก้เย็น": [320, 38], "นมชมพู": [280, 40], "นมสดเย็น": [220, 25], "โอวัลตินเย็น": [280, 30], "น้ำแดงโซดา": [180, 45], "น้ำผลไม้ปั่น": [220, 30], "น้ำอ้อย": [250, 60], "น้ำอัดลม 1 กระป๋อง": [140, 35], "เครื่องดื่มชูกำลัง 1 ขวด": [100, 25] };
 const SWEET = [["0%", 0], ["25%", 0.25], ["50%", 0.5], ["หวานปกติ 100%", 1], ["หวานมาก 125%", 1.25]];
 function drinkCalc(n, sw, sz) { const [k, su] = DRINKS[n], m = sz === "22" ? 1.35 : 1, sugar = su * sw * m; return { kcal: Math.round((k - su * 4) * m + sugar * 4), sugar: Math.round(sugar) }; }
-function fgrid() { const q = foodQ.trim(); return FOODS.map((f, i) => [f, i]).filter(([f]) => (foodCat === "ทั้งหมด" || f[3] === foodCat) && (!q || f[0].includes(q))).map(([f, i]) => `<button type="button" data-fadd="${i}">${esc(f[0])}<small>${f[1]} kcal${f[2] ? " · น้ำตาล " + f[2] + " ก." : ""}</small></button>`).join("") || `<p class="meta">ไม่พบเมนู ลองพิมพ์เองในช่องด้านบน</p>`; }
+function fgrid() { const q = foodQ.trim(); return FOODS.map((f, i) => [f, i]).filter(([f]) => (foodCat === "ทั้งหมด" || f[3] === foodCat) && (!q || f[0].includes(q) || text(f[0], true).toLowerCase().includes(q.toLowerCase()))).map(([f, i]) => `<button type="button" data-fadd="${i}">${esc(f[0])}<small>${f[1]} kcal${f[2] ? " · น้ำตาล " + f[2] + " ก." : ""}</small></button>`).join("") || `<p class="meta">ไม่พบเมนู ลองพิมพ์เองในช่องด้านบน</p>`; }
 const MET = { "เดินเร็ว": 4, "เดินป่า": 6, "วิ่ง": 9, "เวท": 5, "โยคะ / ยืดเหยียด": 2.5, "ปั่นจักรยาน": 7, "ว่ายน้ำ": 7, "อื่นๆ": 4 };
 const curKg = () => { const w = S.exercise.weights.slice().sort((a, b) => (a.date < b.date ? -1 : 1)); return w.length ? +w[w.length - 1].kg : 55; };
 
@@ -270,7 +272,7 @@ V.sites = () => `<div class="head"><h2>บันทึกออกหน้า�
   const logs = (s.logs || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1)), fl = logs.filter((l) => l.flag).length, last = logs[logs.length - 1];
   return `<article class="card"><div class="head"><div><h3>${esc(s.text)}</h3><p class="meta">${esc([s.job, s.place].filter(Boolean).join(" · "))}</p></div><button class="icon" data-edit="sites|${s.id}" aria-label="แก้ไขหน้างาน">✎</button></div>
  <div class="chips">${s.status ? pill(s.status, "g") : ""}${pill("เข้าหน้างาน " + logs.length + " วัน")}${fl ? pill("เกินกำหนด " + fl + " วัน", "r") : ""}${last ? pill("ล่าสุด " + thD(last.date)) : ""}</div>${s.cond ? `<p class="warnln">${esc(s.cond)}</p>` : ""}${logs.length ? `<div class="expbar"><button type="button" class="btn ghost sm" data-xpng="${esc(s.id)}">ส่งออกเป็นรูปตาราง</button><button type="button" class="btn ghost sm" data-xcsv="${esc(s.id)}">ส่งออก Excel (CSV)</button></div>` : ""}
- ${logs.length ? `<ol class="loglist">${logs.map((l, i) => `<li class="${l.flag ? "flag" : ""}"><span><b>${i + 1}. ${thD(l.date)} ${(pd(l.date).getFullYear() + 543) % 100} · ${DAYS[pd(l.date).getDay()]}</b>${esc(l.detail)}<small>${esc([l.person, l.status, l.note].filter(Boolean).join(" · "))}</small>${photosHtml(s.id, l)}</span>${l.flag ? pill("เกินกำหนด", "r") : ""}<button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button><button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></li>`).join("")}</ol><div class="scroll logs"><table><thead><tr><th>#</th><th>วันที่</th><th>รายละเอียดงาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>หมายเหตุ</th><th><span hidden>ลบ</span></th></tr></thead><tbody>${logs.map((l, i) => `<tr class="${l.flag ? "flag" : ""}"><td data-l="ลำดับ">${i + 1}</td><td data-l="วันที่">${thD(l.date)} ${(pd(l.date).getFullYear() + 543) % 100}<br><small>${DAYS[pd(l.date).getDay()]}</small></td><td data-l="รายละเอียด">${esc(l.detail)}${photosHtml(s.id, l)}</td><td data-l="ผู้รับผิดชอบ">${esc(l.person || "")}</td><td data-l="สถานะ">${esc(l.status || "")}</td><td data-l="หมายเหตุ">${esc(l.note || "")}${l.flag ? " " + pill("เกินกำหนด", "r") : ""}</td><td data-l=""><button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button> <button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+ ${logs.length ? `<ol class="loglist">${logs.map((l, i) => `<li class="${l.flag ? "flag" : ""}"><span><b>${i + 1}. ${thD(l.date)} ${yr(pd(l.date).getFullYear()) % 100} · ${DAYS[pd(l.date).getDay()]}</b>${esc(l.detail)}<small>${esc([l.person, l.status, l.note].filter(Boolean).join(" · "))}</small>${photosHtml(s.id, l)}</span>${l.flag ? pill("เกินกำหนด", "r") : ""}<button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button><button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></li>`).join("")}</ol><div class="scroll logs"><table><thead><tr><th>#</th><th>วันที่</th><th>รายละเอียดงาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>หมายเหตุ</th><th><span hidden>ลบ</span></th></tr></thead><tbody>${logs.map((l, i) => `<tr class="${l.flag ? "flag" : ""}"><td data-l="ลำดับ">${i + 1}</td><td data-l="วันที่">${thD(l.date)} ${yr(pd(l.date).getFullYear()) % 100}<br><small>${DAYS[pd(l.date).getDay()]}</small></td><td data-l="รายละเอียด">${esc(l.detail)}${photosHtml(s.id, l)}</td><td data-l="ผู้รับผิดชอบ">${esc(l.person || "")}</td><td data-l="สถานะ">${esc(l.status || "")}</td><td data-l="หมายเหตุ">${esc(l.note || "")}${l.flag ? " " + pill("เกินกำหนด", "r") : ""}</td><td data-l=""><button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button> <button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></td></tr>`).join("")}</tbody></table></div>` : ""}
  <details><summary class="btn ghost sm" style="margin-top:10px">+ บันทึกวันเข้าหน้างาน</summary><form class="grid2" data-form="sitelog|${s.id}"><label>วันที่<input type="date" name="date" value="${today()}" required></label><label>รายละเอียดงาน<input name="detail" required></label><label>ผู้รับผิดชอบ<input name="person" value="${esc(last ? last.person : "")}"></label><label>สถานะ<select name="status"><option>เสร็จ</option><option>กำลังทำ</option><option>เลื่อน</option></select></label><label>หมายเหตุ<input name="note"></label><label class="ck"><input type="checkbox" name="flag"> เกินกำหนด / คิดเพิ่ม</label><button class="btn">บันทึก</button></form></details></article>`;
 }).join("") || empty("ยังไม่มีหน้างาน"));
 
@@ -278,7 +280,7 @@ V.cal = () => {
   const t = today(), m = calM || t.slice(0, 7), [Y, Mo] = m.split("-").map(Number), lead = new Date(Y, Mo - 1, 1).getDay(), n = new Date(Y, Mo, 0).getDate(), sel = calSel || t, M = calEvents(), cells = [];
   for (let i = lead; i > 0; i--) cells.push(addD(m + "-01", -i)); for (let i = 1; i <= n; i++) cells.push(m + "-" + z(i)); while (cells.length % 7) cells.push(addD(cells[cells.length - 1], 1));
   const prev = ymd(new Date(Y, Mo - 2, 1)).slice(0, 7), next = ymd(new Date(Y, Mo, 1)).slice(0, 7), list = M[sel] || [];
-  return `<div class="head"><h2>${MONL[Mo - 1]} ${Y + 543}</h2><div class="row" style="margin:0"><button type="button" class="btn ghost sq" data-calm="${prev}" aria-label="เดือนก่อน">‹</button><button type="button" class="btn ghost" data-calm="${t.slice(0, 7)}">เดือนนี้</button><button type="button" class="btn ghost sq" data-calm="${next}" aria-label="เดือนถัดไป">›</button></div></div>
+  return `<div class="head"><h2>${MONL[Mo - 1]} ${yr(Y)}</h2><div class="row" style="margin:0"><button type="button" class="btn ghost sq" data-calm="${prev}" aria-label="เดือนก่อน">‹</button><button type="button" class="btn ghost" data-calm="${t.slice(0, 7)}">เดือนนี้</button><button type="button" class="btn ghost sq" data-calm="${next}" aria-label="เดือนถัดไป">›</button></div></div>
  <div class="legend">${KIND.map((k, i) => `<span><i class="k${i}"></i>${k}</span>`).join("")}<span><i class="k5"></i>To-do / คอนเทนต์</span><span><i class="k6"></i>หน้างาน</span></div>
  <div class="cal">${DS.map((d, i) => `<div class="dh ${i === 0 ? "sun" : ""}">${d}</div>`).join("")}${cells.map((d) => { const ev = M[d] || []; return `<button type="button" class="d ${d.slice(0, 7) !== m ? "out" : ""} ${d === t ? "today" : ""} ${d === sel ? "sel" : ""}" data-day="${d}" aria-label="${thD(d)} มี ${ev.length} รายการ"><span class="n">${+d.slice(8)}</span><span class="evs">${ev.slice(0, 3).map((e) => `<span class="ev k${e.k} ${e.done ? "dn" : ""}"><i></i><b>${esc(e.t)}</b></span>`).join("")}${ev.length > 3 ? `<span class="more">+${ev.length - 3}</span>` : ""}</span></button>`; }).join("")}</div>
  <section class="card"><h3>${thL(sel)}</h3>${list.length ? `<ul class="plain">${list.map((e) => `<li><i class="dot k${e.k}"></i><span>${esc(e.t)}${e.note ? `<small>${esc(e.note)}</small>` : ""}</span>${e.src === "ev" ? `<button class="x" data-del="ev|${e.id}" aria-label="ลบนัดนี้">×</button>` : `<small class="meta">${SRC[e.src]}</small>`}</li>`).join("")}</ul>` : `<p class="meta">ยังไม่มีอะไรในวันนี้</p>`}
@@ -310,7 +312,7 @@ V.food = () => {
 
 V.novel = () => {
   const N = S.novel, t = today(), ch = N.chapters, done = ch.filter((c) => c.done && !c.intro).length, tot = +N.total || 0, dl = daysTo(N.deadline), rem = tot ? Math.max(0, tot - done) : 0, dr = S.drawing.items.slice().sort((a, b) => (a.date < b.date ? 1 : -1)), mm = dr.filter((x) => x.date.slice(0, 7) === t.slice(0, 7)), wk = dr.filter((x) => daysTo(x.date) > -7), mins = (a) => a.reduce((s, x) => s + (+x.min || 0), 0);
-  return `<div class="two"><section class="card"><h2>${esc(N.title)}</h2><p class="meta">เป้า: จบภายใน ${thD(N.deadline)} ${pd(N.deadline).getFullYear() + 543} · ${dl >= 0 ? "เหลืออีก " + dl + " วัน" : "เลยเส้นตายแล้ว"}</p>
+  return `<div class="two"><section class="card"><h2>${esc(N.title)}</h2><p class="meta">เป้า: จบภายใน ${thD(N.deadline)} ${yr(pd(N.deadline).getFullYear())} · ${dl >= 0 ? "เหลืออีก " + dl + " วัน" : "เลยเส้นตายแล้ว"}</p>
  <p class="big">${done}<small> ${tot ? "/ " + tot + " บท" : "บทที่เขียนเสร็จ"}</small></p>
  ${tot ? `<div class="meter"><i style="width:${Math.min(100, (done / tot) * 100)}%"></i></div><p class="meta">${rem ? "เหลือ " + rem + " บท" + (dl > 0 ? " · ต้องได้ประมาณ " + ((rem / dl) * 7).toFixed(1) + " บทต่อสัปดาห์" : "") : "ครบทุกบทแล้ว เก่งมาก"}</p>` : `<p class="tip">ใส่จำนวนบทของภาค 1 ด้านล่าง แล้วจะคำนวณให้ว่าต้องเขียนสัปดาห์ละกี่บท</p>`}
  <div class="chaps">${ch.map((c) => `<label class="chap ${c.done ? "on" : ""}"><input type="checkbox" data-chap="${c.id}" ${c.done ? "checked" : ""}><span>${esc(c.name)}</span></label>`).join("")}<button type="button" class="btn ghost sm" data-addchap="1">+ บทถัดไป</button></div>
@@ -386,7 +388,7 @@ export const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".sl
 export const jList = () => S.journal.items.slice().sort((a, b) => ((a.date || "") < (b.date || "") ? 1 : -1));
 export const WEA = { "แดด": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', "แดดมีเมฆ": '<path d="M8 3v1.5M3.2 5.7l1 1M12.8 5.7l-1 1M1.5 10.5H3"/><path d="M5 11a3.2 3.2 0 0 1 6-1.6"/><path d="M8.5 20h9a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.5A3.3 3.3 0 0 0 8.5 20z"/>', "มีเมฆ": '<path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.2 3.2 0 0 0 7 18z"/>', "ฝน": '<path d="M7 14h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.2 3.2 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>', "หนาว": '<path d="M12 2v20M4 7l16 10M20 7L4 17M9 3l3 3 3-3M9 21l3-3 3 3"/>' };
 export const MOOD = { "มีความสุข": '<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8 14c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/>', "ชิลล์": '<circle cx="12" cy="12" r="9"/><path d="M8 10.5c.6-.7 1.4-.7 2 0M14 10.5c.6-.7 1.4-.7 2 0M9 15h6"/>', "ตื่นเต้น": '<circle cx="12" cy="12" r="9"/><path d="M9 9.5h.01M15 9.5h.01M8.5 13.5h7a3.5 3.5 0 0 1-7 0z"/>', "เหนื่อยแต่คุ้ม": '<circle cx="12" cy="12" r="9"/><path d="M8 10h2.5M13.5 10H16M9.5 15.5c1.6-1 3.4-1 5 0"/>' };
-export const tNo = (e, all) => { const Y = e.date ? pd(e.date).getFullYear() + 543 : "----"; return "T-" + Y + "-" + String(all.length - all.indexOf(e)).padStart(3, "0"); };
+export const tNo = (e, all) => { const Y = e.date ? yr(pd(e.date).getFullYear()) : "----"; return "T-" + Y + "-" + String(all.length - all.indexOf(e)).padStart(3, "0"); };
 export function editJournal(id) {
   const e = id ? find("journal", id) : { title: "", from: "บ้าน", place: "", date: today(), end: "", weather: "", with: "", mood: "", desc: "", quote: "", story: "", rating: 5 }; if (!e) return;
   const sel = (n, o, v) => `<select name="${n}"><option value="">ไม่ระบุ</option>${o.map((x) => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("")}</select>`;
@@ -402,7 +404,7 @@ export function editJournal(id) {
  <div class="actions"><button class="btn">บันทึก</button><button type="button" class="btn ghost" data-close="1">ยกเลิก</button>${id ? `<button type="button" class="btn danger" data-del="journal|${esc(id)}">ลบทริปนี้</button>` : ""}</div></form>`);
 }
 async function uploadJ(jid, file) {
-  const e = find("journal", jid); if (!e) return; const assets = await getCap("assets"); if (!assets) { toast("แนบรูปได้เฉพาะตอนเปิดในบัญชีของอนา"); return; }
+  const e = find("journal", jid); if (!e) return; const assets = await getCap("assets"); if (!assets) { toast("แนบรูปได้เฉพาะตอนเปิดในบัญชีเจ้าของ"); return; }
   toast("กำลังแนบรูป…"); let blob; try { blob = await shrink(file, 1600, 0.82); } catch (er) { if (file.size > 20 * 1024 * 1024) { toast("รูปใหญ่เกินไป"); return; } blob = file; }
   try { const r = await assets.upload(blob); bus.emit("photo", { jid, pid: r.id }); e.photos = (e.photos || []).concat(r.id); save("journal"); toast("แนบรูปแล้ว"); } catch (er) { toast("แนบรูปไม่สำเร็จ" + (er && er.code ? " (" + er.code + ")" : "")); }
 }
@@ -416,7 +418,7 @@ export function delPhotoJ(jid, pid) { if (DEL.jphoto(jid, pid)) { save("journal"
 
 V.backup = () => `<div class="head"><h2>สำรองและย้ายข้อมูล</h2></div><div class="two">
 <section class="card"><h3>ส่งออกข้อมูลทั้งหมด</h3><p>ได้ไฟล์ .json ที่เก็บทุกหมวดในเว็บนี้ ควรกดสัปดาห์ละครั้ง</p><p class="meta">${S.settings.lastBackup ? "สำรองล่าสุด " + thD(String(S.settings.lastBackup).slice(0, 10)) : "ยังไม่เคยสำรอง"}</p><div class="row"><button type="button" class="btn" data-export="file">ดาวน์โหลดไฟล์สำรอง</button><button type="button" class="btn ghost" data-export="text">แสดงเป็นข้อความ</button></div><textarea id="exout" hidden readonly rows="6" aria-label="ข้อมูลสำรอง"></textarea><button type="button" class="btn ghost sm" id="excopy" data-copy="exout" hidden>คัดลอกข้อความ</button></section>
-<section class="card"><h3>นำเข้าไฟล์</h3><p>ใช้กู้คืนจากไฟล์สำรอง หรือย้ายค่ากินกับเช็กลิสต์จาก "ทูดูลิสต์ของอนา" (กดส่งออกที่หน้านั้นก่อน แล้วเลือกไฟล์หรือวางข้อความที่นี่)</p><label>เลือกไฟล์ .json<input type="file" id="imfile" accept=".json,application/json,text/plain"></label><label>หรือวางข้อความ<textarea id="imtext" rows="4"></textarea></label><button type="button" class="btn" data-import="1">ตรวจข้อมูลก่อนนำเข้า</button><div id="impre"></div></section></div>`;
+<section class="card"><h3>นำเข้าไฟล์</h3><p>ใช้กู้คืนจากไฟล์สำรอง หรือย้ายค่ากินกับเช็กลิสต์จาก "ทูดูลิสต์เดิม" (กดส่งออกที่หน้านั้นก่อน แล้วเลือกไฟล์หรือวางข้อความที่นี่)</p><label>เลือกไฟล์ .json<input type="file" id="imfile" accept=".json,application/json,text/plain"></label><label>หรือวางข้อความ<textarea id="imtext" rows="4"></textarea></label><button type="button" class="btn" data-import="1">ตรวจข้อมูลก่อนนำเข้า</button><div id="impre"></div></section></div>`;
 
 // ---------- วาดหน้า ----------
 function render() {
@@ -565,10 +567,10 @@ document.addEventListener("input", (e) => {
 
 // ---------- สำรอง / นำเข้า ----------
 async function doExport(mode) {
-  const data = {}; KEYS.forEach((k) => (data[k] = S[k])); const txt = JSON.stringify({ app: "ผู้ช่วยของอนา", v: 1, exportedAt: new Date().toISOString(), data }, null, 1);
+  const data = {}; KEYS.forEach((k) => (data[k] = S[k])); const txt = JSON.stringify({ app: "To Do List", v: 1, exportedAt: new Date().toISOString(), data }, null, 1);
   if (mode === "file") {
     const dl = await getCap("downloads");
-    if (dl) { try { await dl.save({ filename: "ana-backup-" + today() + ".json", data: txt }); S.settings.lastBackup = new Date().toISOString(); save("settings"); render(); toast("บันทึกไฟล์แล้ว"); return; } catch (e) { if (e && e.code === "declined") { toast("ยกเลิกการดาวน์โหลด"); return; } } }
+    if (dl) { try { await dl.save({ filename: "todolist-backup-" + today() + ".json", data: txt }); S.settings.lastBackup = new Date().toISOString(); save("settings"); render(); toast("บันทึกไฟล์แล้ว"); return; } catch (e) { if (e && e.code === "declined") { toast("ยกเลิกการดาวน์โหลด"); return; } } }
     toast("ดาวน์โหลดไม่ได้ในหน้านี้ เลยแสดงเป็นข้อความให้คัดลอกแทน");
   }
   const ta = $("#exout"); ta.hidden = false; ta.value = txt; $("#excopy").hidden = false; S.settings.lastBackup = new Date().toISOString(); save("settings");

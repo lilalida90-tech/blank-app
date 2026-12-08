@@ -6,6 +6,7 @@ import { useMedia } from "../lib/hooks.js";
 import { todosOn, byTime, closed, PR, PRI, quickAdd, setDone, setStatus, moveLate, openEditor } from "../legacy/legacy.js";
 import Book from "./Book.jsx";
 import PageHead from "./PageHead.jsx";
+import { T, useLang } from "../lib/i18n.js";
 
 export default function TodoBook() {
   useStore();
@@ -19,7 +20,7 @@ export default function TodoBook() {
   return (
     <section className="todo-page">
       <PageHead k="todo">
-        <p className="phead-note">{dn}/{list.length} งานเสร็จ{date === t ? "วันนี้" : ""}</p>
+        <p className="phead-note">{T(date === t ? "{a}/{b} งานเสร็จวันนี้" : "{a}/{b} งานเสร็จ", { a: dn, b: list.length })}</p>
       </PageHead>
       <div className="book-bar glass frost">
         <button type="button" className="btn-round" onClick={() => book.current?.turn(-1)} aria-label="วันก่อน">‹</button>
@@ -43,6 +44,7 @@ export default function TodoBook() {
 
 function DayPage({ date }) {
   const t = today(), d = pd(date);
+  const en = useLang() === "en";
   const items = todosOn(date).sort(byTime);
   const late = date === t ? S.todo.items.filter((x) => !closed(x) && x.date && x.date < t).sort((a, b) => (a.date < b.date ? -1 : 1)) : [];
   return (
@@ -51,7 +53,7 @@ function DayPage({ date }) {
         <span className="pg-num">{z(d.getDate())}</span>
         <div>
           <p className="pg-en">{DAYEN[d.getDay()]}, {MONEN[d.getMonth()]}</p>
-          <p className="pg-th">{thL(date)}{date === t ? " · วันนี้" : ""}</p>
+          <p className="pg-th">{en ? d.getDate() + " " + MONEN[d.getMonth()] + " " + d.getFullYear() : thL(date)}{date === t ? T(" · วันนี้") : ""}</p>
         </div>
       </div>
       <QuickAdd date={date} />
@@ -90,7 +92,7 @@ function QuickAdd({ date }) {
     >
       <input value={v} onChange={(e) => setV(e.target.value)} placeholder="งานใหม่… กด Enter" aria-label="งานใหม่" required />
       <select value={p} onChange={(e) => setP(e.target.value)} aria-label="ความด่วน">
-        {PRI.map((x) => <option key={x}>{x}</option>)}
+        {PRI.map((x) => <option key={x} value={x}>{T(x)}</option>)}
       </select>
       <button type="submit" className="btn-ink">เพิ่ม</button>
     </form>
@@ -114,21 +116,21 @@ function Task({ x, late }) {
   if (PR(x)) tags.push([x.priority, "r"]);
   if (x.cat && x.cat !== "ทั่วไป") tags.push([x.cat, "g"]);
   if (x.status && !["ยังไม่เริ่ม", "เสร็จสิ้น"].includes(x.status)) tags.push([x.status, ""]);
-  if (late) tags.push([thD(x.date) + " · เลยมา " + -daysTo(x.date) + " วัน", "r"]);
+  if (late) tags.push([T("{d} · เลยมา {a} วัน", { d: thD(x.date), a: -daysTo(x.date) }), "r"]);
   return (
     <li className={"task" + (done ? " done" : "")}>
       <span className="tick">
-        <input type="checkbox" checked={!!x.done} onChange={toggle} aria-label={`ทำ “${x.text}” เสร็จแล้ว`} />
+        <input type="checkbox" checked={!!x.done} onChange={toggle} aria-label={T("ทำ “{a}” เสร็จแล้ว", { a: x.text })} />
         {burst ? <LeafBurst key={burst} /> : null}
       </span>
       <div className="task-b">
         <button type="button" className="task-t" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <span className="ink">{x.text}</span>
+          <span className="ink" translate="no">{x.text}</span>
         </button>
         {tags.length > 0 && <div className="task-tags">{tags.map(([l, c], i) => <span key={i} className={"tag " + c}>{l}</span>)}</div>}
         {open && (
           <div className="task-more">
-            {x.note && <p className="task-note">{x.note}</p>}
+            {x.note && <p className="task-note" translate="no">{x.note}</p>}
             {!x.done && (
               <div className="task-sts">
                 {STS.map(([v, l]) => (
@@ -139,7 +141,7 @@ function Task({ x, late }) {
           </div>
         )}
       </div>
-      <button type="button" className="task-edit" onClick={() => openEditor("todo", x.id)} aria-label={`แก้ไข ${x.text}`}>✎</button>
+      <button type="button" className="task-edit" onClick={() => openEditor("todo", x.id)} aria-label={T("แก้ไข {a}", { a: x.text })}>✎</button>
     </li>
   );
 }
@@ -180,7 +182,7 @@ function NotesPage({ date }) {
       <div className="pg-head">
         <div>
           <p className="pg-title">Notes</p>
-          <p className="pg-th">โน้ตของวัน · {thD(date)}</p>
+          <p className="pg-th">{T("โน้ตของวัน · {a}", { a: thD(date) })}</p>
         </div>
       </div>
       <textarea
@@ -197,7 +199,7 @@ function NotesPage({ date }) {
         aria-label="โน้ตของวัน"
       />
       <p className="pg-foot">
-        <span>ทำแล้ว {dn}/{list.length}</span>
+        <span>{T("ทำแล้ว {a}/{b}", { a: dn, b: list.length })}</span>
         <span className="hand">{list.length && dn === list.length ? "ครบแล้ว เก่งมาก" : "ค่อยๆ ทำไปทีละอย่างนะ"}</span>
       </p>
     </div>

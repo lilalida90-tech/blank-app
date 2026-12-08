@@ -2,3 +2,7 @@ node_modules/
 dist/
 # ภาพต้นฉบับจาก GPT/Gemini (ไฟล์ใหญ่) เก็บไว้ในเครื่อง ใช้กับ npm run images
 assets-src/
+# ฟอนต์เดโมใช้ส่วนตัวเท่านั้น ห้ามขึ้น repo สาธารณะ
+public/fonts/
+# .gitignore ชั้นบนสุดตัดโฟลเดอร์ lib/ ทิ้ง (แม่แบบ Python) แต่ src/lib เป็นโค้ดของเว็บนี้
+!src/lib/

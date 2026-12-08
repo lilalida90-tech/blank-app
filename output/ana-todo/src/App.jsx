@@ -4,6 +4,7 @@ import Lenis from "lenis";
 import { useStore, bus, status } from "./lib/store.js";
 import { useRoute } from "./lib/hooks.js";
 import { navigate } from "./lib/util.js";
+import { useLang } from "./lib/i18n.js";
 import { scroller, scrollTop } from "./lib/scroll.js";
 import Background from "./components/Background.jsx";
 import Dock from "./components/Dock.jsx";
@@ -45,6 +46,7 @@ function Page({ route }) {
 
 export default function App() {
   useStore();
+  useLang();
   const route = useRoute();
   const reduce = useReducedMotion();
   useLenis(reduce);
@@ -73,7 +75,7 @@ export default function App() {
         </AnimatePresence>
         <footer className="foot">
           <p className="foot-sync" role="status">{status.sync}</p>
-          <p>เก็บข้อมูลไว้ในเว็บนี้ เปิดได้เฉพาะบัญชีของอนา · กดหมวด “สำรองข้อมูล” เพื่อดาวน์โหลดเก็บไว้</p>
+          <p>เก็บข้อมูลไว้ในเว็บนี้ เปิดได้เฉพาะบัญชีเจ้าของ · กดหมวด “สำรองข้อมูล” เพื่อดาวน์โหลดเก็บไว้</p>
         </footer>
       </main>
       <Mascot hidden={route.name === "home"} />

@@ -4,7 +4,7 @@ import { bus } from "../lib/store.js";
 import { IMG } from "../lib/util.js";
 import { useMedia } from "../lib/hooks.js";
 
-const SAY = { wave: "สวัสดีค่ะอนา สู้ๆ นะ", cheer: "เย้! ครบทุกงานแล้ว" };
+const SAY = { wave: "สวัสดีค่ะ สู้ๆ นะ", cheer: "เย้! ครบทุกงานแล้ว" };
 
 // ภูตใบไม้เดินไปมาที่ขอบล่าง หันกลับที่ขอบจอ แตะแล้วโบกมือ ทำงานครบแล้วดีใจ
 export default function Mascot({ hidden }) {
