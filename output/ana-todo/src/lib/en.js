@@ -6,6 +6,8 @@ export const DICT = {
   "หน้าแรก": "Home",
   "เมนูหมวด": "Sections",
   "เลือกภาษา": "Language",
+  "ซ่อนแถบเมนู": "Hide menu",
+  "แสดงแถบเมนู": "Show menu",
   "ภาษาไทย": "Thai",
   "สมุดบันทึกประจำวัน": "Your daily notebook",
   "หมวดทั้งหมด · ปัดหรือกดลูกศร": "All sections · swipe or use the arrows",

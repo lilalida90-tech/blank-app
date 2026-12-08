@@ -197,6 +197,46 @@ html.modal-open { overflow: hidden; }
   box-shadow: inset 0 1px 0 #fff, 0 2px 6px -2px rgba(0, 25, 10, 0.5);
 }
 .lang button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* ปุ่มซ่อนแถบเมนู (เหมือนพับริบบอนใน Excel) */
+.dock-hide {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 52px;
+  border-radius: 16px;
+  color: rgba(255, 255, 255, 0.9);
+  filter: drop-shadow(0 1px 2px rgba(0, 25, 10, 0.55));
+  transition: background 0.2s, color 0.2s;
+}
+.dock-hide:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.dock-hide:focus-visible, .dock-mini:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* ตอนซ่อน: เหลือปุ่มเล็กมุมขวา (มือถือมุมล่าง จอใหญ่มุมบน) */
+.dock-mini {
+  pointer-events: auto;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 10px 0 12px;
+  border-radius: 26px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.1)), rgba(22, 42, 28, 0.28);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-top-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 16px 30px -16px rgba(8, 26, 14, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transform-origin: 100% 100%;
+}
+.dock-mini .dock-ic { width: 30px; height: 30px; }
+.dock-mini:hover .dock-ic { transform: translateY(-1px) scale(1.06); }
+.dock-chev { display: grid; filter: drop-shadow(0 1px 2px rgba(0, 25, 10, 0.55)); }
+/* ลูกศร: มือถือ (แถบล่าง) ซ่อน = ชี้ลง เปิด = ชี้ขึ้น */
+.dock-chev svg { transform: rotate(180deg); }
 .dock-btn {
   position: relative;
   flex: none;
@@ -226,7 +266,12 @@ html.modal-open { overflow: hidden; }
 .dock-btn:hover .dock-ic { transform: translateY(-2px) scale(1.07); }
 @media (min-width: 900px) {
   .dock { top: 16px; bottom: auto; left: 16px; right: 16px; }
-  .dock-btn { width: 60px; height: 62px; }
+  .dock-hide svg { transform: rotate(180deg); }
+  .dock-chev svg { transform: none; }
+  .dock-mini { top: 0; bottom: auto; transform-origin: 100% 0; }
+  .dock-btn { width: 58px; height: 62px; }
+  .dock-lb { max-width: 56px; }
+  .dock-hide { width: 28px; }
 }
 
 /* ---------- หัวหน้าหมวด ---------- */
