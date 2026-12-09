@@ -942,6 +942,8 @@ html.modal-open { overflow: hidden; }
 .lg .loglist b { display: block; font-weight: 500; font-size: 14px; }
 .lg .loglist small { display: block; color: var(--mute); font-size: 13px; }
 .lg .loglist .pill { flex: none; }
+.lg .rowacts { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; }
+.lg .logs td:last-child { width: 1%; white-space: nowrap; }
 .lg .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .lg .ph { position: relative; display: inline-block; }
 .lg .ph img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 3px solid #fffdf8; display: block; background: #e9e3d2; box-shadow: 0 4px 10px -6px rgba(0, 0, 0, 0.5); }

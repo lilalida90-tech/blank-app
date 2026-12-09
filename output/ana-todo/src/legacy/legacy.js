@@ -48,6 +48,21 @@ async function uploadPhoto(file) {
   try { const r = await assets.upload(blob); l.photos = (l.photos || []).concat(r.id); save("sites"); render(); toast("แนบรูปแล้ว"); } catch (e) { toast("แนบรูปไม่สำเร็จ" + (e && e.code ? " (" + e.code + ")" : "")); }
 }
 async function deleteAsset(pid) { const a = await getCap("assets"); try { if (a) await a.delete(pid); } catch (e) { /* ไฟล์อาจถูกลบไปแล้ว */ } }
+// แก้แถวบันทึกเข้าหน้างาน (วันที่ผิดก็แก้ได้ ไม่ต้องลบแล้วจดใหม่)
+function editSiteLog(sid, lid) {
+  const s = find("sites", sid), l = s && (s.logs || []).find((x) => x.id === lid);
+  if (!l) { toast("ไม่พบรายการนี้แล้ว"); return; }
+  const sts = ["เสร็จ", "กำลังทำ", "เลื่อน"];
+  if (l.status && !sts.includes(l.status)) sts.push(l.status);
+  openSheet(`<form data-form="sitelog|${esc(sid)}|${esc(lid)}"><h3>แก้ไขบันทึกหน้างาน</h3><p class="meta">${esc(s.text)}</p>
+ <label>วันที่<input type="date" name="date" value="${esc(l.date)}" required></label>
+ <label>รายละเอียดงาน<input name="detail" value="${esc(l.detail)}" required></label>
+ <label>ผู้รับผิดชอบ<input name="person" value="${esc(l.person || "")}"></label>
+ <label>สถานะ<select name="status">${sts.map((x) => `<option ${x === l.status ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>
+ <label>หมายเหตุ<input name="note" value="${esc(l.note || "")}"></label>
+ <label class="ck"><input type="checkbox" name="flag" ${l.flag ? "checked" : ""}> เกินกำหนด / คิดเพิ่ม</label>
+ <div class="actions"><button class="btn">บันทึก</button><button type="button" class="btn ghost" data-close="1">ยกเลิก</button><button type="button" class="btn danger" data-del="sitelog|${esc(sid)}|${esc(lid)}">ลบแถวนี้</button></div></form>`);
+}
 function siteLogs(sid) { const s = find("sites", sid); return s ? { s, logs: (s.logs || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1)) } : null; }
 const fileName = (s, ext) => ("หน้างาน-" + s.text + "-" + today() + "." + ext).replace(/[\\/:*?"<>|\r\n]/g, "").slice(0, 200);
 async function saveFile(name, data, ok) { const dl = await getCap("downloads"); if (!dl) { toast("บันทึกไฟล์จากหน้านี้ไม่ได้"); return; } try { await dl.save({ filename: name, data }); toast(ok); } catch (e) { toast(e && e.code === "declined" ? "ยกเลิกการบันทึก" : "บันทึกไม่ได้ ลองอีกครั้ง"); } }
@@ -272,7 +287,7 @@ V.sites = () => `<div class="head"><h2>บันทึกออกหน้า�
   const logs = (s.logs || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1)), fl = logs.filter((l) => l.flag).length, last = logs[logs.length - 1];
   return `<article class="card"><div class="head"><div><h3>${esc(s.text)}</h3><p class="meta">${esc([s.job, s.place].filter(Boolean).join(" · "))}</p></div><button class="icon" data-edit="sites|${s.id}" aria-label="แก้ไขหน้างาน">✎</button></div>
  <div class="chips">${s.status ? pill(s.status, "g") : ""}${pill("เข้าหน้างาน " + logs.length + " วัน")}${fl ? pill("เกินกำหนด " + fl + " วัน", "r") : ""}${last ? pill("ล่าสุด " + thD(last.date)) : ""}</div>${s.cond ? `<p class="warnln">${esc(s.cond)}</p>` : ""}${logs.length ? `<div class="expbar"><button type="button" class="btn ghost sm" data-xpng="${esc(s.id)}">ส่งออกเป็นรูปตาราง</button><button type="button" class="btn ghost sm" data-xcsv="${esc(s.id)}">ส่งออก Excel (CSV)</button></div>` : ""}
- ${logs.length ? `<ol class="loglist">${logs.map((l, i) => `<li class="${l.flag ? "flag" : ""}"><span><b>${i + 1}. ${thD(l.date)} ${yr(pd(l.date).getFullYear()) % 100} · ${DAYS[pd(l.date).getDay()]}</b>${esc(l.detail)}<small>${esc([l.person, l.status, l.note].filter(Boolean).join(" · "))}</small>${photosHtml(s.id, l)}</span>${l.flag ? pill("เกินกำหนด", "r") : ""}<button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button><button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></li>`).join("")}</ol><div class="scroll logs"><table><thead><tr><th>#</th><th>วันที่</th><th>รายละเอียดงาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>หมายเหตุ</th><th><span hidden>ลบ</span></th></tr></thead><tbody>${logs.map((l, i) => `<tr class="${l.flag ? "flag" : ""}"><td data-l="ลำดับ">${i + 1}</td><td data-l="วันที่">${thD(l.date)} ${yr(pd(l.date).getFullYear()) % 100}<br><small>${DAYS[pd(l.date).getDay()]}</small></td><td data-l="รายละเอียด">${esc(l.detail)}${photosHtml(s.id, l)}</td><td data-l="ผู้รับผิดชอบ">${esc(l.person || "")}</td><td data-l="สถานะ">${esc(l.status || "")}</td><td data-l="หมายเหตุ">${esc(l.note || "")}${l.flag ? " " + pill("เกินกำหนด", "r") : ""}</td><td data-l=""><button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button> <button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+ ${logs.length ? `<ol class="loglist">${logs.map((l, i) => `<li class="${l.flag ? "flag" : ""}"><span><b>${i + 1}. ${thD(l.date)} ${yr(pd(l.date).getFullYear()) % 100} · ${DAYS[pd(l.date).getDay()]}</b>${esc(l.detail)}<small>${esc([l.person, l.status, l.note].filter(Boolean).join(" · "))}</small>${photosHtml(s.id, l)}</span>${l.flag ? pill("เกินกำหนด", "r") : ""}<span class="rowacts"><button type="button" class="btn ghost sm" data-logedit="${esc(s.id)}|${esc(l.id)}" aria-label="แก้ไขแถวนี้" title="แก้ไขแถวนี้">✎</button><button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button><button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></span></li>`).join("")}</ol><div class="scroll logs"><table><thead><tr><th>#</th><th>วันที่</th><th>รายละเอียดงาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>หมายเหตุ</th><th><span hidden>แก้ไข / ลบ</span></th></tr></thead><tbody>${logs.map((l, i) => `<tr class="${l.flag ? "flag" : ""}"><td data-l="ลำดับ">${i + 1}</td><td data-l="วันที่">${thD(l.date)} ${yr(pd(l.date).getFullYear()) % 100}<br><small>${DAYS[pd(l.date).getDay()]}</small></td><td data-l="รายละเอียด">${esc(l.detail)}${photosHtml(s.id, l)}</td><td data-l="ผู้รับผิดชอบ">${esc(l.person || "")}</td><td data-l="สถานะ">${esc(l.status || "")}</td><td data-l="หมายเหตุ">${esc(l.note || "")}${l.flag ? " " + pill("เกินกำหนด", "r") : ""}</td><td data-l=""><span class="rowacts"><button type="button" class="btn ghost sm" data-logedit="${esc(s.id)}|${esc(l.id)}" aria-label="แก้ไขแถวนี้" title="แก้ไขแถวนี้">✎</button><button type="button" class="btn ghost sm" data-photo="${esc(s.id)}|${esc(l.id)}" aria-label="แนบรูป">📷</button><button class="x" data-del="sitelog|${s.id}|${l.id}" aria-label="ลบแถว">×</button></span></td></tr>`).join("")}</tbody></table></div>` : ""}
  <details><summary class="btn ghost sm" style="margin-top:10px">+ บันทึกวันเข้าหน้างาน</summary><form class="grid2" data-form="sitelog|${s.id}"><label>วันที่<input type="date" name="date" value="${today()}" required></label><label>รายละเอียดงาน<input name="detail" required></label><label>ผู้รับผิดชอบ<input name="person" value="${esc(last ? last.person : "")}"></label><label>สถานะ<select name="status"><option>เสร็จ</option><option>กำลังทำ</option><option>เลื่อน</option></select></label><label>หมายเหตุ<input name="note"></label><label class="ck"><input type="checkbox" name="flag"> เกินกำหนด / คิดเพิ่ม</label><button class="btn">บันทึก</button></form></details></article>`;
 }).join("") || empty("ยังไม่มีหน้างาน"));
 
@@ -459,7 +474,15 @@ const FORMS = {
   subadd(fd, sec, id) { const it = find(sec, id); if (!it || !fd.t.trim()) return; (it.subs = it.subs || []).push({ id: uid(), text: fd.t.trim(), done: false }); save(sec); },
   edit(fd, sec, id) { const c = F[sec]; let it = id ? find(sec, id) : null; if (!it) { it = { id: uid(), done: false, subs: [] }; if (sec === "sites") it.logs = []; S[sec].items.push(it); } c.f.forEach(([k]) => { if (k in fd) it[k] = String(fd[k]).trim(); }); if (c.done) it.done = it.status === c.done; closeModal(); save(sec); },
   baht(fd, date) { const a = parseFloat(fd.amt); if (!(a >= 0)) return; S.baht.items.push({ id: uid(), date, amount: a, note: (fd.note || "").trim() }); save("baht"); tickDaily(date, "d2"); toast("จดแล้ว " + num(a) + " บาท"); },
-  sitelog(fd, sid) { const s = find("sites", sid); if (!s) return; (s.logs = s.logs || []).push({ id: uid(), date: fd.date, detail: fd.detail.trim(), person: (fd.person || "").trim(), status: fd.status, note: (fd.note || "").trim(), flag: !!fd.flag }); save("sites"); },
+  sitelog(fd, sid, lid) {
+    const s = find("sites", sid); if (!s) return;
+    const v = { date: fd.date, detail: fd.detail.trim(), person: (fd.person || "").trim(), status: fd.status, note: (fd.note || "").trim(), flag: !!fd.flag };
+    if (lid) { // แก้แถวเดิม (รูปที่แนบไว้ยังอยู่)
+      const l = (s.logs || []).find((x) => x.id === lid); if (!l) { closeModal(); toast("ไม่พบรายการนี้แล้ว"); return; }
+      Object.assign(l, v); closeModal(); save("sites"); toast("แก้ไขแล้ว"); return;
+    }
+    (s.logs = s.logs || []).push({ id: uid(), ...v }); save("sites");
+  },
   ev(fd, date) { if (!fd.text.trim()) return; S.calendar.items.push({ id: uid(), date, end: fd.end && fd.end > date ? fd.end : "", time: fd.time || "", text: fd.text.trim(), kind: fd.kind }); save("calendar"); },
   dailydef(fd) { S.daily.defs.push({ id: "c" + uid(), text: fd.t.trim(), sub: "" }); save("daily"); },
   draw(fd) { S.drawing.items.push({ id: uid(), date: fd.date, what: fd.what.trim(), min: +fd.min || 0 }); save("drawing"); tickDaily(fd.date, "d4"); },
@@ -489,7 +512,7 @@ const DEL = {
   weight(d) { S.exercise.weights = S.exercise.weights.filter((x) => x.date !== d); return "exercise"; },
   draw(id) { S.drawing.items = S.drawing.items.filter((x) => x.id !== id); return "drawing"; },
   ev(id) { S.calendar.items = S.calendar.items.filter((x) => x.id !== id); return "calendar"; },
-  sitelog(sid, lid) { const s = find("sites", sid); if (s) s.logs = (s.logs || []).filter((l) => l.id !== lid); return "sites"; },
+  sitelog(sid, lid) { const s = find("sites", sid); if (s) s.logs = (s.logs || []).filter((l) => l.id !== lid); closeModal(); return "sites"; },
   money(id) { S.money.items = S.money.items.filter((x) => x.id !== id); return "money"; },
   dailydef(id) { S.daily.defs = S.daily.defs.filter((x) => x.id !== id); return "daily"; },
   manual(id) { S.manuals.items = S.manuals.items.filter((x) => x.id !== id); closeModal(); return "manuals"; },
@@ -501,6 +524,7 @@ const DEL = {
 // ---------- คลิก ----------
 const ACT = {
   photo: (v) => { const [sid, lid] = v.split("|"); pickPhoto({ sid, lid }); },
+  logedit: (v) => { const [sid, lid] = v.split("|"); editSiteLog(sid, lid); },
   pdel: (v, b) => ACT.del("photo|" + v, b),
   xpng: (v) => exportPng(v),
   xcsv: (v) => exportCsv(v),
