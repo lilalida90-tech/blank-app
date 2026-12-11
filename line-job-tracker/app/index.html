@@ -241,7 +241,7 @@ render();
 (async()=>{
   const t=setTimeout(()=>{if(!db){jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)')}},10000);
   try{db=window.claude&&await window.claude.use('db')}catch{db=null}
-  if(!db){clearTimeout(t);jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น ต้องเข้าสู่ระบบ claude.ai ถึงจะเห็นงานร่วมกับทีม');return}
+  if(!db){clearTimeout(t);jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)');return}
   db.collection('jobs').onSnapshot(snap=>{clearTimeout(t);jobs=snap.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{clearTimeout(t);status('โหลดข้อมูลทีมไม่ได้ ลองเปิดหน้าใหม่อีกครั้ง')});
 })();
 }
