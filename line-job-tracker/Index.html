@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#1f1d1a; --muted:#7a736b; --accent:#d9765a; --red:#d64545; --line:#e6e0d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Sarabun", "Noto Sans Thai", system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:15px; }
+  header { position:sticky; top:0; background:var(--bg); padding:14px 16px 8px; border-bottom:1px solid var(--line); z-index:5; }
+  h1 { font-size:19px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  h1 small { font-size:13px; color:var(--muted); font-weight:normal; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; }
+  .chip { flex:none; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+  .chip b { margin-left:4px; }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .filters input { flex:1 1 160px; }
+  main { padding:12px 16px 90px; max-width:900px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; cursor:pointer; }
+  .card.urgent { border-left:4px solid var(--red); }
+  .row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .title { font-weight:600; }
+  .meta { color:var(--muted); font-size:13px; margin-top:4px; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:999px; background:#eee; white-space:nowrap; }
+  .tag.ใหม่ { background:#e3f0ff; } .tag.กำลังทำ { background:#fff3d6; } .tag.ค้าง { background:#ffe1dc; } .tag.เสร็จ { background:#dff3e3; }
+  .bar { height:6px; background:#eee; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .fab { position:fixed; right:18px; bottom:18px; background:var(--accent); color:#fff; border:0; border-radius:999px; padding:14px 20px; font:inherit; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer; }
+  dialog { border:0; border-radius:14px; padding:0; width:min(560px, 94vw); }
+  dialog form { padding:18px; display:grid; gap:10px; }
+  dialog label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
+  button.btn { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .empty { text-align:center; color:var(--muted); padding:40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ระบบติดตามงาน <small id="me"></small></h1>
+  <div class="chips" id="chips"></div>
+  <div class="filters">
+    <input id="q" placeholder="ค้นหาโครงการ / รายละเอียด">
+    <select id="fType"><option value="">ทุกประเภท</option></select>
+    <select id="fOwner"><option value="">ทุกคน</option></select>
+    <select id="fStatus"><option value="">ยังไม่เสร็จ</option><option value="*">ทั้งหมด</option></select>
+  </div>
+</header>
+<main id="list"><div class="empty">กำลังโหลด…</div></main>
+<button class="fab" onclick="openForm()">+ เพิ่มงาน</button>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <div class="row"><b id="formTitle">เพิ่มงาน</b><span class="meta" id="formMeta"></span></div>
+    <input type="hidden" name="id">
+    <div class="two">
+      <label>ประเภทงาน<select name="type"></select></label>
+      <label>สถานะ<select name="status"></select></label>
+    </div>
+    <label>โครงการ / ลูกค้า<input name="project" required></label>
+    <label>รายละเอียด<textarea name="detail" rows="2"></textarea></label>
+    <div class="two">
+      <label>เจ้าของงาน<select name="owner"></select></label>
+      <label>ความคืบหน้า (%)<input name="progress" type="number" min="0" max="100"></label>
+    </div>
+    <div class="two">
+      <label>วันนัดหมาย<input name="apptDate" type="date"></label>
+      <label>เวลานัด<input name="apptTime" type="time"></label>
+    </div>
+    <div class="two">
+      <label>สถานที่<input name="place"></label>
+      <label>กำหนดส่ง<input name="due" type="date"></label>
+    </div>
+    <label>หมายเหตุล่าสุด<textarea name="note" rows="2"></textarea></label>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="urgent"> งานด่วน</label>
+    <div class="actions">
+      <button class="btn" type="button" onclick="dlg.close()">ยกเลิก</button>
+      <button class="btn primary" type="submit" id="saveBtn">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+let DATA = null, chip = '';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const opts = (arr, first) => (first ? '<option value="">' + first + '</option>' : '') + arr.map(v => '<option>' + esc(v) + '</option>').join('');
+
+function load() {
+  google.script.run.withSuccessHandler(d => {
+    DATA = d;
+    $('me').textContent = 'สวัสดี ' + d.me;
+    $('fType').innerHTML = opts(d.types, 'ทุกประเภท');
+    $('fOwner').innerHTML = opts(d.team, 'ทุกคน');
+    $('fStatus').innerHTML = '<option value="">ยังไม่เสร็จ</option><option value="*">ทั้งหมด</option>' + opts(d.statuses);
+    const f = $('form');
+    f.type.innerHTML = opts(d.types, '-'); f.status.innerHTML = opts(d.statuses);
+    f.owner.innerHTML = opts(d.team, '-');
+    render();
+  }).withFailureHandler(e => { $('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }).getData();
+}
+
+const CHIPS = [
+  ['', 'ทั้งหมด', j => j.status !== 'เสร็จ'],
+  ['urgent', '🔴 ด่วน', j => j.urgent && j.status !== 'เสร็จ'],
+  ['stuck', '⏳ ค้าง', j => j.status === 'ค้าง'],
+  ['new', '🆕 ใหม่', j => j.status === 'ใหม่'],
+  ['appt', '📅 นัดวันนี้', j => j.apptDate === DATA.today],
+  ['mine', '👤 งานของฉัน', j => j.owner === DATA.me && j.status !== 'เสร็จ'],
+];
+
+function render() {
+  $('chips').innerHTML = CHIPS.map(c =>
+    '<span class="chip ' + (chip === c[0] ? 'on' : '') + '" data-k="' + c[0] + '">' + c[1] +
+    '<b>' + DATA.jobs.filter(c[2]).length + '</b></span>').join('');
+  const q = $('q').value.trim().toLowerCase(), ft = $('fType').value, fo = $('fOwner').value, fs = $('fStatus').value;
+  const chipFn = CHIPS.find(c => c[0] === chip)[2];
+  let jobs = DATA.jobs.filter(j =>
+    (chip ? chipFn(j) : true) &&
+    (!q || (j.project + ' ' + j.detail + ' ' + j.place).toLowerCase().includes(q)) &&
+    (!ft || j.type === ft) && (!fo || j.owner === fo) &&
+    (fs === '*' ? true : fs ? j.status === fs : j.status !== 'เสร็จ'));
+  jobs.sort((a, b) => (b.urgent - a.urgent) || String(a.due || '9').localeCompare(String(b.due || '9')) || b.id - a.id);
+  $('list').innerHTML = jobs.length ? jobs.map(j => {
+    const bits = [j.type, j.owner && '👤 ' + j.owner, j.apptDate && '📅 ' + j.apptDate + ' ' + j.apptTime,
+      j.due && 'ส่ง ' + j.due].filter(Boolean).map(esc).join(' · ');
+    const p = Number(j.progress) || 0;
+    return '<div class="card ' + (j.urgent ? 'urgent' : '') + '" data-id="' + j.id + '">' +
+      '<div class="row"><span class="title">#' + j.id + ' ' + esc(j.project) + '</span>' +
+      '<span class="tag ' + esc(j.status) + '">' + esc(j.status) + '</span></div>' +
+      (j.detail ? '<div>' + esc(j.detail) + '</div>' : '') +
+      '<div class="meta">' + bits + '</div>' +
+      (j.note ? '<div class="meta">📝 ' + esc(j.note) + '</div>' : '') +
+      '<div class="bar"><i style="width:' + p + '%"></i></div></div>';
+  }).join('') : '<div class="empty">ไม่มีงานในมุมมองนี้</div>';
+}
+
+function openForm(id) {
+  const f = $('form'); f.reset();
+  const j = id ? DATA.jobs.find(x => x.id === id) : { status: 'ใหม่', owner: DATA.me, progress: 0 };
+  $('formTitle').textContent = id ? 'แก้ไขงาน #' + id : 'เพิ่มงาน';
+  $('formMeta').textContent = id && j.updatedAt ? 'อัปเดต ' + j.updatedAt + ' โดย ' + j.updatedBy : '';
+  ['id','type','status','project','detail','owner','progress','apptDate','apptTime','place','due','note']
+    .forEach(k => { f[k].value = j[k] == null ? '' : j[k]; });
+  f.urgent.checked = !!j.urgent;
+  $('dlg').showModal();
+}
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, job = {};
+  ['id','type','status','project','detail','owner','progress','apptDate','apptTime','place','due','note']
+    .forEach(k => { job[k] = f[k].value; });
+  job.id = job.id ? Number(job.id) : 0;
+  job.urgent = f.urgent.checked;
+  $('saveBtn').disabled = true;
+  google.script.run.withSuccessHandler(() => { $('saveBtn').disabled = false; $('dlg').close(); load(); })
+    .withFailureHandler(err => { $('saveBtn').disabled = false; alert(err.message); }).saveJob(job);
+});
+
+$('chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { chip = c.dataset.k; render(); } });
+$('list').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openForm(Number(c.dataset.id)); });
+['q','fType','fOwner','fStatus'].forEach(id => $(id).addEventListener('input', render));
+load();
+</script>
+</body>
+</html>
