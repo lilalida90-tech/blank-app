@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คัดลอกโค้ดระบบงาน</title>
+<meta name="claude:search" content="หน้าสำหรับคัดลอกโค้ด Apps Script ของระบบติดตามงานกับบอท LINE ลงในมือถือ มีสองกล่องโค้ดพร้อมปุ่มคัดลอก และขั้นตอนสั้น ๆ ว่าวางโค้ดตรงไหน">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap">
+<style>
+/* VOICE: calm, step by step, for a phone
+   IDEA: a work order slip: numbered steps, each with its own copy button
+   PICTURE: the two code boxes themselves
+   COLOUR and TYPE: white ground, ink text, LINE green for copy actions; IBM Plex Sans Thai
+   LAYOUT: one column, steps top to bottom */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121413);--ink:light-dark(#1a1c1b,#eef0ee);--mut:light-dark(#5d635f,#a8aea9);--line:light-dark(#dfe3e0,#2c302d);--box:light-dark(#f4f6f5,#1c1f1d);--go:#06c755}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 20px}
+.step{border-top:1px solid var(--line);padding:18px 0}
+.step h2{font-size:19px;margin:0 0 6px;display:flex;gap:10px;align-items:baseline}
+.n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-grid;place-items:center;font-size:14px}
+.step p,.step li{color:var(--mut)}
+ol{padding-left:20px;margin:6px 0}
+textarea{width:100%;height:150px;font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+button{font:600 16px/1 inherit;font-family:inherit;min-height:48px;width:100%;margin-top:10px;border:0;border-radius:10px;background:var(--go);color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.done{background:var(--ink);color:var(--bg)}
+code{background:var(--box);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>คัดลอกโค้ดระบบงาน</h1>
+<p class="sub">ทำทีละขั้นในโทรศัพท์ กดปุ่มเขียวเพื่อคัดลอก แล้วไปวางใน Apps Script</p>
+
+<section class="step"><h2><span class="n">1</span>โค้ดหลัก (Code.gs)</h2>
+<ol><li>กดปุ่มเขียวด้านล่าง</li><li>ใน Apps Script กดค้างในพื้นที่โค้ด เลือก <b>เลือกทั้งหมด</b> แล้วกด <b>วาง</b> ทับโค้ดเดิม</li><li>กดไอคอนบันทึก</li></ol>
+<textarea id="c1" readonly>/**
+ * ระบบติดตามงาน (รับเหมา / เขียนแบบ) + บอท LINE
+ * - ข้อมูลอยู่ในชีต &quot;งาน&quot;
+ * - เว็บจัดการงาน: doGet (เฉพาะอีเมลที่อยู่ในชีต &quot;ทีม&quot;)
+ * - บอท LINE: doPost (webhook) + ส่งสรุปให้เจ้านายหลัง 16:50 ทุกวัน
+ */
+
+// ===== ตั้งค่าที่แก้ได้ =====
+const SUMMARY_TIME = &#x27;16:50&#x27;;   // ส่งสรุปตั้งแต่เวลานี้เป็นต้นไป (วันละครั้ง)
+const SKIP_DAYS = [0];          // วันที่ไม่ส่งสรุป 0=อาทิตย์ 6=เสาร์ ใส่ [] ถ้าส่งทุกวัน
+const TZ = &#x27;Asia/Bangkok&#x27;;
+const SHEET_ID = &#x27;1bci0MtQh4Ir8oRX1EiWnCtbGzNYAPendpIQ90It__gQ&#x27;; // ไอดี Google Sheet ที่เก็บงาน
+
+// ===== ค่าคงที่ =====
+const SHEET_JOBS = &#x27;งาน&#x27;;
+const SHEET_TEAM = &#x27;ทีม&#x27;;
+const SHEET_LOG = &#x27;บันทึกจากไลน์&#x27;;
+const STATUSES = [&#x27;ใหม่&#x27;, &#x27;กำลังทำ&#x27;, &#x27;ค้าง&#x27;, &#x27;เสร็จ&#x27;];
+const TYPES = [&#x27;รับเหมา&#x27;, &#x27;เขียนแบบ&#x27;];
+const HEADERS = [&#x27;รหัส&#x27;, &#x27;ประเภทงาน&#x27;, &#x27;โครงการ/ลูกค้า&#x27;, &#x27;รายละเอียด&#x27;, &#x27;สถานะ&#x27;, &#x27;ด่วน&#x27;,
+  &#x27;เจ้าของงาน&#x27;, &#x27;วันนัดหมาย&#x27;, &#x27;เวลานัด&#x27;, &#x27;สถานที่&#x27;, &#x27;ความคืบหน้า (%)&#x27;, &#x27;กำหนดส่ง&#x27;,
+  &#x27;หมายเหตุล่าสุด&#x27;, &#x27;อัปเดตล่าสุด&#x27;, &#x27;อัปเดตโดย&#x27;, &#x27;วันที่สร้าง&#x27;];
+const KEYS = [&#x27;id&#x27;, &#x27;type&#x27;, &#x27;project&#x27;, &#x27;detail&#x27;, &#x27;status&#x27;, &#x27;urgent&#x27;,
+  &#x27;owner&#x27;, &#x27;apptDate&#x27;, &#x27;apptTime&#x27;, &#x27;place&#x27;, &#x27;progress&#x27;, &#x27;due&#x27;,
+  &#x27;note&#x27;, &#x27;updatedAt&#x27;, &#x27;updatedBy&#x27;, &#x27;createdAt&#x27;];
+const TEAM_HEADERS = [&#x27;ชื่อ&#x27;, &#x27;อีเมล (Gmail)&#x27;, &#x27;LINE userId&#x27;, &#x27;บทบาท&#x27;];
+
+// ===== เมนูในชีต =====
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu(&#x27;ระบบงาน&#x27;)
+    .addItem(&#x27;1) ตั้งค่าครั้งแรก&#x27;, &#x27;setup&#x27;)
+    .addItem(&#x27;ส่งสรุปให้เจ้านายตอนนี้ (ทดสอบ)&#x27;, &#x27;sendSummaryNow&#x27;)
+    .addToUi();
+}
+
+function setup() {
+  const ss = ss_();
+  ss.setSpreadsheetTimeZone(TZ);
+
+  const team = getOrCreate_(ss, SHEET_TEAM, TEAM_HEADERS);
+  if (team.getLastRow() &lt; 2) {
+    team.getRange(2, 1, 4, 4).setValues([
+      [&#x27;เจ้านาย&#x27;, &#x27;&#x27;, &#x27;&#x27;, &#x27;เจ้านาย&#x27;],
+      [&#x27;อานา&#x27;, &#x27;&#x27;, &#x27;&#x27;, &#x27;ทีม&#x27;],
+      [&#x27;เอิร์น&#x27;, &#x27;&#x27;, &#x27;&#x27;, &#x27;ทีม&#x27;],
+      [&#x27;ข้าว&#x27;, &#x27;&#x27;, &#x27;&#x27;, &#x27;ทีม&#x27;],
+    ]);
+  }
+  team.getRange(&#x27;D2:D50&#x27;).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList([&#x27;เจ้านาย&#x27;, &#x27;ทีม&#x27;]).build());
+
+  const jobs = getOrCreate_(ss, SHEET_JOBS, HEADERS);
+  const col = (k) =&gt; KEYS.indexOf(k) + 1;
+  const list = (arr) =&gt; SpreadsheetApp.newDataValidation().requireValueInList(arr).build();
+  jobs.getRange(2, col(&#x27;type&#x27;), 999).setDataValidation(list(TYPES));
+  jobs.getRange(2, col(&#x27;status&#x27;), 999).setDataValidation(list(STATUSES));
+  jobs.getRange(2, col(&#x27;urgent&#x27;), 999).insertCheckboxes();
+  jobs.getRange(2, col(&#x27;owner&#x27;), 999).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInRange(team.getRange(&#x27;A2:A50&#x27;)).build());
+  jobs.getRange(2, col(&#x27;apptTime&#x27;), 999).setNumberFormat(&#x27;@&#x27;);
+  jobs.setFrozenRows(1);
+
+  getOrCreate_(ss, SHEET_LOG, [&#x27;เวลา&#x27;, &#x27;ชื่อ&#x27;, &#x27;ข้อความ&#x27;]);
+
+  ScriptApp.getProjectTriggers()
+    .filter(t =&gt; t.getHandlerFunction() === &#x27;checkDailySummary&#x27;)
+    .forEach(t =&gt; ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger(&#x27;checkDailySummary&#x27;).timeBased().everyMinutes(5).create();
+
+  console.log(&#x27;ตั้งค่าเสร็จแล้ว ต่อไปกรอกอีเมลในชีต &quot;ทีม&quot; และใส่ LINE_TOKEN ใน Script properties&#x27;);
+}
+
+function getOrCreate_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(headers);
+    sh.getRange(1, 1, 1, headers.length).setFontWeight(&#x27;bold&#x27;).setBackground(&#x27;#f3e9dc&#x27;);
+  }
+  return sh;
+}
+
+// ===== อ่าน/เขียนข้อมูล =====
+function ss_() {
+  return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function getTeam_() {
+  const sh = ss_().getSheetByName(SHEET_TEAM);
+  if (!sh || sh.getLastRow() &lt; 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues()
+    .filter(r =&gt; r[0])
+    .map(r =&gt; ({ name: String(r[0]).trim(), email: String(r[1]).trim().toLowerCase(),
+      lineId: String(r[2]).trim(), role: String(r[3]).trim() }));
+}
+
+function fmtDate_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;yyyy-MM-dd&#x27;);
+  return v ? String(v).trim() : &#x27;&#x27;;
+}
+function fmtTime_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, &#x27;HH:mm&#x27;);
+  return v ? String(v).trim() : &#x27;&#x27;;
+}
+function today_(offsetDays) {
+  const d = new Date(Date.now() + (offsetDays || 0) * 86400000);
+  return Utilities.formatDate(d, TZ, &#x27;yyyy-MM-dd&#x27;);
+}
+
+function readJobs_() {
+  const sh = ss_().getSheetByName(SHEET_JOBS);
+  if (!sh || sh.getLastRow() &lt; 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, KEYS.length).getValues()
+    .map((r, i) =&gt; {
+      const j = { row: i + 2 };
+      KEYS.forEach((k, c) =&gt; { j[k] = r[c]; });
+      j.id = Number(j.id) || 0;
+      j.urgent = j.urgent === true || j.urgent === &#x27;TRUE&#x27;;
+      j.progress = j.progress === &#x27;&#x27; ? &#x27;&#x27; : Number(j.progress);
+      [&#x27;apptDate&#x27;, &#x27;due&#x27;, &#x27;updatedAt&#x27;, &#x27;createdAt&#x27;].forEach(k =&gt; { j[k] = fmtDate_(j[k]); });
+      j.apptTime = fmtTime_(j.apptTime);
+      [&#x27;type&#x27;, &#x27;project&#x27;, &#x27;detail&#x27;, &#x27;status&#x27;, &#x27;owner&#x27;, &#x27;place&#x27;, &#x27;note&#x27;, &#x27;updatedBy&#x27;]
+        .forEach(k =&gt; { j[k] = String(j[k] || &#x27;&#x27;).trim(); });
+      return j;
+    })
+    .filter(j =&gt; j.id);
+}
+
+function writeJob_(job, byName) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = ss_().getSheetByName(SHEET_JOBS);
+    const jobs = readJobs_();
+    const existing = job.id ? jobs.find(j =&gt; j.id === Number(job.id)) : null;
+    const merged = Object.assign({}, existing || {
+      id: jobs.reduce((m, j) =&gt; Math.max(m, j.id), 0) + 1,
+      status: &#x27;ใหม่&#x27;, createdAt: new Date(), urgent: false, progress: 0,
+    }, job);
+    merged.id = existing ? existing.id : merged.id;
+    merged.updatedAt = new Date();
+    merged.updatedBy = byName || &#x27;&#x27;;
+    if (Number(merged.progress) &gt;= 100) merged.status = &#x27;เสร็จ&#x27;;
+    const row = KEYS.map(k =&gt; (merged[k] === undefined || merged[k] === null) ? &#x27;&#x27; : merged[k]);
+    if (existing) sh.getRange(existing.row, 1, 1, KEYS.length).setValues([row]);
+    else sh.appendRow(row);
+    return merged.id;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ===== เว็บจัดการงาน =====
+function currentMember_() {
+  const email = (Session.getActiveUser().getEmail() || &#x27;&#x27;).toLowerCase();
+  if (!email) return null;
+  return getTeam_().find(m =&gt; m.email === email) || null;
+}
+
+function doGet() {
+  const me = currentMember_();
+  if (!me) {
+    return HtmlService.createHtmlOutput(
+      &#x27;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&#x27; +
+      &#x27;&lt;p style=&quot;font-family:sans-serif;padding:24px&quot;&gt;ไม่มีสิทธิ์เข้าใช้งาน &#x27; +
+      &#x27;กรุณาเข้าสู่ระบบด้วย Gmail ที่แอดมินลงทะเบียนไว้&lt;/p&gt;&#x27;);
+  }
+  return HtmlService.createHtmlOutputFromFile(&#x27;Index&#x27;)
+    .setTitle(&#x27;ระบบติดตามงาน&#x27;)
+    .addMetaTag(&#x27;viewport&#x27;, &#x27;width=device-width, initial-scale=1&#x27;);
+}
+
+function getData() {
+  const me = currentMember_();
+  if (!me) throw new Error(&#x27;ไม่มีสิทธิ์เข้าใช้งาน&#x27;);
+  return {
+    me: me.name,
+    today: today_(0),
+    jobs: readJobs_().map(j =&gt; { delete j.row; return j; }),
+    team: getTeam_().map(m =&gt; m.name),
+    statuses: STATUSES,
+    types: TYPES,
+  };
+}
+
+function saveJob(job) {
+  const me = currentMember_();
+  if (!me) throw new Error(&#x27;ไม่มีสิทธิ์เข้าใช้งาน&#x27;);
+  const clean = {};
+  KEYS.forEach(k =&gt; { if (k in job &amp;&amp; ![&#x27;updatedAt&#x27;, &#x27;updatedBy&#x27;, &#x27;createdAt&#x27;].includes(k)) clean[k] = job[k]; });
+  clean.urgent = !!job.urgent;
+  clean.progress = job.progress === &#x27;&#x27; ? &#x27;&#x27; : Math.max(0, Math.min(100, Number(job.progress) || 0));
+  return writeJob_(clean, me.name);
+}
+
+// ===== บอท LINE =====
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+    (body.events || []).forEach(ev =&gt; {
+      if (ev.type === &#x27;message&#x27; &amp;&amp; ev.message.type === &#x27;text&#x27;) {
+        handleText_(ev.message.text, ev.source.userId, ev.replyToken);
+      }
+    });
+  } catch (err) {
+    console.error(err);
+  }
+  return ContentService.createTextOutput(&#x27;ok&#x27;);
+}
+
+const HELP = [
+  &#x27;วิธีใช้บอท&#x27;,
+  &#x27;• สรุป – ดูสรุปงานตอนนี้&#x27;,
+  &#x27;• งานของฉัน – งานที่ยังไม่เสร็จของเรา&#x27;,
+  &#x27;• งาน 12 60% – อัปเดตความคืบหน้า&#x27;,
+  &#x27;• งาน 12 เสร็จ / ค้าง / กำลังทำ – เปลี่ยนสถานะ&#x27;,
+  &#x27;• งาน 12 ด่วน / ไม่ด่วน&#x27;,
+  &#x27;• งาน 12 ข้อความอะไรก็ได้ – เป็นหมายเหตุ&#x27;,
+  &#x27;• ใหม่/รับเหมา/ชื่อโครงการ/รายละเอียด/เจ้าของงาน – เพิ่มงาน&#x27;,
+  &#x27;• ข้อความอื่น ๆ จะถูกบันทึกเป็นรายงาน&#x27;,
+].join(&#x27;\n&#x27;);
+
+function handleText_(text, userId, replyToken) {
+  const t = String(text || &#x27;&#x27;).trim();
+  if (/^(myid|ไอดี)$/i.test(t)) return reply_(replyToken, &#x27;LINE userId ของคุณคือ\n&#x27; + userId + &#x27;\nส่งรหัสนี้ให้แอดมินเพื่อลงทะเบียน&#x27;);
+
+  const member = getTeam_().find(m =&gt; m.lineId &amp;&amp; m.lineId === userId);
+  if (!member) return reply_(replyToken, &#x27;ยังไม่ได้ลงทะเบียน พิมพ์ myid แล้วส่งรหัสให้แอดมินค่ะ&#x27;);
+
+  if (/^(วิธีใช้|help)$/i.test(t)) return reply_(replyToken, HELP);
+  if (t === &#x27;สรุป&#x27;) return reply_(replyToken, buildSummary_());
+  if (t === &#x27;งานของฉัน&#x27;) {
+    const mine = readJobs_().filter(j =&gt; j.owner === member.name &amp;&amp; j.status !== &#x27;เสร็จ&#x27;);
+    return reply_(replyToken, mine.length ? &#x27;งานของ &#x27; + member.name + &#x27;\n&#x27; + listLines_(mine, 20) : &#x27;ไม่มีงานค้างเลย 🎉&#x27;);
+  }
+
+  let m = t.match(/^งาน\s*#?(\d+)\s+([\s\S]+)$/);
+  if (m) {
+    const job = readJobs_().find(j =&gt; j.id === Number(m[1]));
+    if (!job) return reply_(replyToken, &#x27;ไม่พบงานรหัส &#x27; + m[1]);
+    const rest = m[2].trim();
+    const upd = { id: job.id };
+    let msg;
+    const pct = rest.match(/^(\d{1,3})\s*%$/);
+    if (pct) { upd.progress = Math.min(100, Number(pct[1])); msg = &#x27;ความคืบหน้า &#x27; + upd.progress + &#x27;%&#x27;; }
+    else if (STATUSES.includes(rest)) { upd.status = rest; msg = &#x27;สถานะ: &#x27; + rest; }
+    else if (rest === &#x27;ด่วน&#x27; || rest === &#x27;ไม่ด่วน&#x27;) { upd.urgent = rest === &#x27;ด่วน&#x27;; msg = rest; }
+    else { upd.note = rest; msg = &#x27;หมายเหตุ: &#x27; + rest; }
+    writeJob_(upd, member.name);
+    logLine_(member.name, t);
+    return reply_(replyToken, &#x27;✅ อัปเดตงาน #&#x27; + job.id + &#x27; &#x27; + job.project + &#x27;\n&#x27; + msg);
+  }
+
+  m = t.match(/^ใหม่\s*\/([\s\S]+)$/);
+  if (m) {
+    const p = m[1].split(&#x27;/&#x27;).map(s =&gt; s.trim());
+    const type = TYPES.includes(p[0]) ? p.shift() : &#x27;&#x27;;
+    const id = writeJob_({ type: type, project: p[0] || &#x27;&#x27;, detail: p[1] || &#x27;&#x27;,
+      owner: p[2] || member.name }, member.name);
+    logLine_(member.name, t);
+    return reply_(replyToken, &#x27;🆕 เพิ่มงาน #&#x27; + id + &#x27; แล้ว&#x27;);
+  }
+
+  logLine_(member.name, t);
+  return reply_(replyToken, &#x27;📝 บันทึกรายงานแล้ว (พิมพ์ &quot;วิธีใช้&quot; เพื่อดูคำสั่ง)&#x27;);
+}
+
+function logLine_(name, text) {
+  ss_().getSheetByName(SHEET_LOG).appendRow([new Date(), name, text]);
+}
+
+// ===== สรุปงาน =====
+function jobLine_(j) {
+  let s = &#x27;#&#x27; + j.id + &#x27; &#x27; + (j.project || &#x27;-&#x27;);
+  if (j.detail) s += &#x27; – &#x27; + j.detail;
+  if (j.owner) s += &#x27; (&#x27; + j.owner + &#x27;)&#x27;;
+  if (j.progress !== &#x27;&#x27; &amp;&amp; j.status !== &#x27;เสร็จ&#x27;) s += &#x27; &#x27; + j.progress + &#x27;%&#x27;;
+  return s;
+}
+function listLines_(jobs, max) {
+  const lines = jobs.slice(0, max).map(jobLine_);
+  if (jobs.length &gt; max) lines.push(&#x27;…และอีก &#x27; + (jobs.length - max) + &#x27; งาน&#x27;);
+  return lines.join(&#x27;\n&#x27;);
+}
+function apptLine_(j) {
+  return (j.apptTime ? j.apptTime + &#x27; &#x27; : &#x27;&#x27;) + (j.project || &#x27;-&#x27;) +
+    (j.place ? &#x27; @&#x27; + j.place : &#x27;&#x27;) + (j.owner ? &#x27; (&#x27; + j.owner + &#x27;)&#x27; : &#x27;&#x27;);
+}
+
+function buildSummary_() {
+  const today = today_(0), tomorrow = today_(1), soon = today_(3);
+  const jobs = readJobs_();
+  const open = jobs.filter(j =&gt; j.status !== &#x27;เสร็จ&#x27;);
+  const section = (title, arr, fn) =&gt; arr.length ? &#x27;\n\n&#x27; + title + &#x27; (&#x27; + arr.length + &#x27;)\n&#x27; +
+    arr.slice(0, 10).map(fn).join(&#x27;\n&#x27;) + (arr.length &gt; 10 ? &#x27;\n…และอีก &#x27; + (arr.length - 10) : &#x27;&#x27;) : &#x27;&#x27;;
+
+  let out = &#x27;📋 สรุปงาน &#x27; + Utilities.formatDate(new Date(), TZ, &#x27;dd/MM/yyyy&#x27;);
+  out += &#x27;\nยังไม่เสร็จ &#x27; + open.length + &#x27; งาน&#x27;;
+  out += section(&#x27;🔴 งานด่วน&#x27;, open.filter(j =&gt; j.urgent), jobLine_);
+  out += section(&#x27;⏳ งานค้าง&#x27;, open.filter(j =&gt; j.status === &#x27;ค้าง&#x27;), jobLine_);
+  out += section(&#x27;🆕 งานใหม่วันนี้&#x27;, jobs.filter(j =&gt; j.createdAt === today), jobLine_);
+  out += section(&#x27;✅ เสร็จวันนี้&#x27;, jobs.filter(j =&gt; j.status === &#x27;เสร็จ&#x27; &amp;&amp; j.updatedAt === today), jobLine_);
+  out += section(&#x27;⚠️ ใกล้กำหนดส่ง/เลยกำหนด&#x27;, open.filter(j =&gt; j.due &amp;&amp; j.due &lt;= soon),
+    j =&gt; j.due + &#x27; &#x27; + jobLine_(j));
+  const byTime = (a, b) =&gt; a.apptTime.localeCompare(b.apptTime);
+  out += section(&#x27;📅 นัดวันนี้&#x27;, jobs.filter(j =&gt; j.apptDate === today).sort(byTime), apptLine_);
+  out += section(&#x27;📅 นัดพรุ่งนี้&#x27;, jobs.filter(j =&gt; j.apptDate === tomorrow).sort(byTime), apptLine_);
+
+  const owners = {};
+  open.forEach(j =&gt; { const k = j.owner || &#x27;ไม่ระบุ&#x27;; owners[k] = (owners[k] || 0) + 1; });
+  const ownerText = Object.keys(owners).map(k =&gt; k + &#x27; &#x27; + owners[k]).join(&#x27; · &#x27;);
+  if (ownerText) out += &#x27;\n\n👥 งานที่ถือ: &#x27; + ownerText;
+
+  return out.length &gt; 4900 ? out.slice(0, 4890) + &#x27;\n…&#x27; : out;
+}
+
+function checkDailySummary() {
+  const now = new Date();
+  const day = Number(Utilities.formatDate(now, TZ, &#x27;u&#x27;)) % 7; // 0=อาทิตย์
+  if (SKIP_DAYS.includes(day)) return;
+  if (Utilities.formatDate(now, TZ, &#x27;HH:mm&#x27;) &lt; SUMMARY_TIME) return;
+  const props = PropertiesService.getScriptProperties();
+  const today = today_(0);
+  if (props.getProperty(&#x27;LAST_SUMMARY&#x27;) === today) return;
+  if (sendSummary_()) props.setProperty(&#x27;LAST_SUMMARY&#x27;, today);
+}
+
+function sendSummaryNow() { sendSummary_(); }
+
+function sendSummary_() {
+  const bosses = getTeam_().filter(m =&gt; m.role === &#x27;เจ้านาย&#x27; &amp;&amp; m.lineId);
+  if (!bosses.length) { console.warn(&#x27;ยังไม่มี LINE userId ของเจ้านายในชีต ทีม&#x27;); return false; }
+  const text = buildSummary_();
+  return bosses.map(b =&gt; push_(b.lineId, text)).every(Boolean);
+}
+
+// ===== LINE API =====
+function lineCall_(path, payload) {
+  const token = PropertiesService.getScriptProperties().getProperty(&#x27;LINE_TOKEN&#x27;);
+  if (!token) { console.error(&#x27;ยังไม่ได้ตั้งค่า LINE_TOKEN&#x27;); return false; }
+  const res = UrlFetchApp.fetch(&#x27;https://api.line.me/v2/bot/message/&#x27; + path, {
+    method: &#x27;post&#x27;, contentType: &#x27;application/json&#x27;,
+    headers: { Authorization: &#x27;Bearer &#x27; + token },
+    payload: JSON.stringify(payload), muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) { console.error(path, res.getResponseCode(), res.getContentText()); return false; }
+  return true;
+}
+function reply_(replyToken, text) {
+  return lineCall_(&#x27;reply&#x27;, { replyToken: replyToken, messages: [{ type: &#x27;text&#x27;, text: text }] });
+}
+function push_(to, text) {
+  return lineCall_(&#x27;push&#x27;, { to: to, messages: [{ type: &#x27;text&#x27;, text: text }] });
+}
+</textarea>
+<button data-t="c1">คัดลอกโค้ดหลัก</button></section>
+
+<section class="step"><h2><span class="n">2</span>หน้าเว็บ (Index)</h2>
+<ol><li>ใน Apps Script กด <b>+</b> ข้างคำว่า ไฟล์ แล้วเลือก <b>HTML</b></li><li>ตั้งชื่อว่า <code>Index</code> (ไม่ต้องพิมพ์ .html)</li><li>ลบโค้ดเดิมในไฟล์นั้น แล้ววางโค้ดนี้ จากนั้นกดบันทึก</li></ol>
+<textarea id="c2" readonly>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+&lt;base target=&quot;_top&quot;&gt;
+&lt;style&gt;
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#1f1d1a; --muted:#7a736b; --accent:#d9765a; --red:#d64545; --line:#e6e0d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: &quot;Sarabun&quot;, &quot;Noto Sans Thai&quot;, system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:15px; }
+  header { position:sticky; top:0; background:var(--bg); padding:14px 16px 8px; border-bottom:1px solid var(--line); z-index:5; }
+  h1 { font-size:19px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  h1 small { font-size:13px; color:var(--muted); font-weight:normal; }
+  .chips { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; }
+  .chip { flex:none; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+  .chip b { margin-left:4px; }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .filters input { flex:1 1 160px; }
+  main { padding:12px 16px 90px; max-width:900px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; cursor:pointer; }
+  .card.urgent { border-left:4px solid var(--red); }
+  .row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .title { font-weight:600; }
+  .meta { color:var(--muted); font-size:13px; margin-top:4px; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:999px; background:#eee; white-space:nowrap; }
+  .tag.ใหม่ { background:#e3f0ff; } .tag.กำลังทำ { background:#fff3d6; } .tag.ค้าง { background:#ffe1dc; } .tag.เสร็จ { background:#dff3e3; }
+  .bar { height:6px; background:#eee; border-radius:3px; margin-top:8px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .fab { position:fixed; right:18px; bottom:18px; background:var(--accent); color:#fff; border:0; border-radius:999px; padding:14px 20px; font:inherit; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer; }
+  dialog { border:0; border-radius:14px; padding:0; width:min(560px, 94vw); }
+  dialog form { padding:18px; display:grid; gap:10px; }
+  dialog label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
+  button.btn { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .empty { text-align:center; color:var(--muted); padding:40px 0; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header&gt;
+  &lt;h1&gt;ระบบติดตามงาน &lt;small id=&quot;me&quot;&gt;&lt;/small&gt;&lt;/h1&gt;
+  &lt;div class=&quot;chips&quot; id=&quot;chips&quot;&gt;&lt;/div&gt;
+  &lt;div class=&quot;filters&quot;&gt;
+    &lt;input id=&quot;q&quot; placeholder=&quot;ค้นหาโครงการ / รายละเอียด&quot;&gt;
+    &lt;select id=&quot;fType&quot;&gt;&lt;option value=&quot;&quot;&gt;ทุกประเภท&lt;/option&gt;&lt;/select&gt;
+    &lt;select id=&quot;fOwner&quot;&gt;&lt;option value=&quot;&quot;&gt;ทุกคน&lt;/option&gt;&lt;/select&gt;
+    &lt;select id=&quot;fStatus&quot;&gt;&lt;option value=&quot;&quot;&gt;ยังไม่เสร็จ&lt;/option&gt;&lt;option value=&quot;*&quot;&gt;ทั้งหมด&lt;/option&gt;&lt;/select&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+&lt;main id=&quot;list&quot;&gt;&lt;div class=&quot;empty&quot;&gt;กำลังโหลด…&lt;/div&gt;&lt;/main&gt;
+&lt;button class=&quot;fab&quot; onclick=&quot;openForm()&quot;&gt;+ เพิ่มงาน&lt;/button&gt;
+
+&lt;dialog id=&quot;dlg&quot;&gt;
+  &lt;form id=&quot;form&quot; method=&quot;dialog&quot;&gt;
+    &lt;div class=&quot;row&quot;&gt;&lt;b id=&quot;formTitle&quot;&gt;เพิ่มงาน&lt;/b&gt;&lt;span class=&quot;meta&quot; id=&quot;formMeta&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+    &lt;input type=&quot;hidden&quot; name=&quot;id&quot;&gt;
+    &lt;div class=&quot;two&quot;&gt;
+      &lt;label&gt;ประเภทงาน&lt;select name=&quot;type&quot;&gt;&lt;/select&gt;&lt;/label&gt;
+      &lt;label&gt;สถานะ&lt;select name=&quot;status&quot;&gt;&lt;/select&gt;&lt;/label&gt;
+    &lt;/div&gt;
+    &lt;label&gt;โครงการ / ลูกค้า&lt;input name=&quot;project&quot; required&gt;&lt;/label&gt;
+    &lt;label&gt;รายละเอียด&lt;textarea name=&quot;detail&quot; rows=&quot;2&quot;&gt;&lt;/textarea&gt;&lt;/label&gt;
+    &lt;div class=&quot;two&quot;&gt;
+      &lt;label&gt;เจ้าของงาน&lt;select name=&quot;owner&quot;&gt;&lt;/select&gt;&lt;/label&gt;
+      &lt;label&gt;ความคืบหน้า (%)&lt;input name=&quot;progress&quot; type=&quot;number&quot; min=&quot;0&quot; max=&quot;100&quot;&gt;&lt;/label&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;two&quot;&gt;
+      &lt;label&gt;วันนัดหมาย&lt;input name=&quot;apptDate&quot; type=&quot;date&quot;&gt;&lt;/label&gt;
+      &lt;label&gt;เวลานัด&lt;input name=&quot;apptTime&quot; type=&quot;time&quot;&gt;&lt;/label&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;two&quot;&gt;
+      &lt;label&gt;สถานที่&lt;input name=&quot;place&quot;&gt;&lt;/label&gt;
+      &lt;label&gt;กำหนดส่ง&lt;input name=&quot;due&quot; type=&quot;date&quot;&gt;&lt;/label&gt;
+    &lt;/div&gt;
+    &lt;label&gt;หมายเหตุล่าสุด&lt;textarea name=&quot;note&quot; rows=&quot;2&quot;&gt;&lt;/textarea&gt;&lt;/label&gt;
+    &lt;label style=&quot;display:flex;gap:8px;align-items:center;color:var(--ink)&quot;&gt;&lt;input type=&quot;checkbox&quot; name=&quot;urgent&quot;&gt; งานด่วน&lt;/label&gt;
+    &lt;div class=&quot;actions&quot;&gt;
+      &lt;button class=&quot;btn&quot; type=&quot;button&quot; onclick=&quot;dlg.close()&quot;&gt;ยกเลิก&lt;/button&gt;
+      &lt;button class=&quot;btn primary&quot; type=&quot;submit&quot; id=&quot;saveBtn&quot;&gt;บันทึก&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/form&gt;
+&lt;/dialog&gt;
+
+&lt;script&gt;
+let DATA = null, chip = &#x27;&#x27;;
+const $ = (id) =&gt; document.getElementById(id);
+const esc = (s) =&gt; String(s == null ? &#x27;&#x27; : s).replace(/[&amp;&lt;&gt;&quot;&#x27;]/g, c =&gt; ({&#x27;&amp;&#x27;:&#x27;&amp;amp;&#x27;,&#x27;&lt;&#x27;:&#x27;&amp;lt;&#x27;,&#x27;&gt;&#x27;:&#x27;&amp;gt;&#x27;,&#x27;&quot;&#x27;:&#x27;&amp;quot;&#x27;,&quot;&#x27;&quot;:&#x27;&amp;#39;&#x27;}[c]));
+const opts = (arr, first) =&gt; (first ? &#x27;&lt;option value=&quot;&quot;&gt;&#x27; + first + &#x27;&lt;/option&gt;&#x27; : &#x27;&#x27;) + arr.map(v =&gt; &#x27;&lt;option&gt;&#x27; + esc(v) + &#x27;&lt;/option&gt;&#x27;).join(&#x27;&#x27;);
+
+function load() {
+  google.script.run.withSuccessHandler(d =&gt; {
+    DATA = d;
+    $(&#x27;me&#x27;).textContent = &#x27;สวัสดี &#x27; + d.me;
+    $(&#x27;fType&#x27;).innerHTML = opts(d.types, &#x27;ทุกประเภท&#x27;);
+    $(&#x27;fOwner&#x27;).innerHTML = opts(d.team, &#x27;ทุกคน&#x27;);
+    $(&#x27;fStatus&#x27;).innerHTML = &#x27;&lt;option value=&quot;&quot;&gt;ยังไม่เสร็จ&lt;/option&gt;&lt;option value=&quot;*&quot;&gt;ทั้งหมด&lt;/option&gt;&#x27; + opts(d.statuses);
+    const f = $(&#x27;form&#x27;);
+    f.type.innerHTML = opts(d.types, &#x27;-&#x27;); f.status.innerHTML = opts(d.statuses);
+    f.owner.innerHTML = opts(d.team, &#x27;-&#x27;);
+    render();
+  }).withFailureHandler(e =&gt; { $(&#x27;list&#x27;).innerHTML = &#x27;&lt;div class=&quot;empty&quot;&gt;&#x27; + esc(e.message) + &#x27;&lt;/div&gt;&#x27;; }).getData();
+}
+
+const CHIPS = [
+  [&#x27;&#x27;, &#x27;ทั้งหมด&#x27;, j =&gt; j.status !== &#x27;เสร็จ&#x27;],
+  [&#x27;urgent&#x27;, &#x27;🔴 ด่วน&#x27;, j =&gt; j.urgent &amp;&amp; j.status !== &#x27;เสร็จ&#x27;],
+  [&#x27;stuck&#x27;, &#x27;⏳ ค้าง&#x27;, j =&gt; j.status === &#x27;ค้าง&#x27;],
+  [&#x27;new&#x27;, &#x27;🆕 ใหม่&#x27;, j =&gt; j.status === &#x27;ใหม่&#x27;],
+  [&#x27;appt&#x27;, &#x27;📅 นัดวันนี้&#x27;, j =&gt; j.apptDate === DATA.today],
+  [&#x27;mine&#x27;, &#x27;👤 งานของฉัน&#x27;, j =&gt; j.owner === DATA.me &amp;&amp; j.status !== &#x27;เสร็จ&#x27;],
+];
+
+function render() {
+  $(&#x27;chips&#x27;).innerHTML = CHIPS.map(c =&gt;
+    &#x27;&lt;span class=&quot;chip &#x27; + (chip === c[0] ? &#x27;on&#x27; : &#x27;&#x27;) + &#x27;&quot; data-k=&quot;&#x27; + c[0] + &#x27;&quot;&gt;&#x27; + c[1] +
+    &#x27;&lt;b&gt;&#x27; + DATA.jobs.filter(c[2]).length + &#x27;&lt;/b&gt;&lt;/span&gt;&#x27;).join(&#x27;&#x27;);
+  const q = $(&#x27;q&#x27;).value.trim().toLowerCase(), ft = $(&#x27;fType&#x27;).value, fo = $(&#x27;fOwner&#x27;).value, fs = $(&#x27;fStatus&#x27;).value;
+  const chipFn = CHIPS.find(c =&gt; c[0] === chip)[2];
+  let jobs = DATA.jobs.filter(j =&gt;
+    (chip ? chipFn(j) : true) &amp;&amp;
+    (!q || (j.project + &#x27; &#x27; + j.detail + &#x27; &#x27; + j.place).toLowerCase().includes(q)) &amp;&amp;
+    (!ft || j.type === ft) &amp;&amp; (!fo || j.owner === fo) &amp;&amp;
+    (fs === &#x27;*&#x27; ? true : fs ? j.status === fs : j.status !== &#x27;เสร็จ&#x27;));
+  jobs.sort((a, b) =&gt; (b.urgent - a.urgent) || String(a.due || &#x27;9&#x27;).localeCompare(String(b.due || &#x27;9&#x27;)) || b.id - a.id);
+  $(&#x27;list&#x27;).innerHTML = jobs.length ? jobs.map(j =&gt; {
+    const bits = [j.type, j.owner &amp;&amp; &#x27;👤 &#x27; + j.owner, j.apptDate &amp;&amp; &#x27;📅 &#x27; + j.apptDate + &#x27; &#x27; + j.apptTime,
+      j.due &amp;&amp; &#x27;ส่ง &#x27; + j.due].filter(Boolean).map(esc).join(&#x27; · &#x27;);
+    const p = Number(j.progress) || 0;
+    return &#x27;&lt;div class=&quot;card &#x27; + (j.urgent ? &#x27;urgent&#x27; : &#x27;&#x27;) + &#x27;&quot; data-id=&quot;&#x27; + j.id + &#x27;&quot;&gt;&#x27; +
+      &#x27;&lt;div class=&quot;row&quot;&gt;&lt;span class=&quot;title&quot;&gt;#&#x27; + j.id + &#x27; &#x27; + esc(j.project) + &#x27;&lt;/span&gt;&#x27; +
+      &#x27;&lt;span class=&quot;tag &#x27; + esc(j.status) + &#x27;&quot;&gt;&#x27; + esc(j.status) + &#x27;&lt;/span&gt;&lt;/div&gt;&#x27; +
+      (j.detail ? &#x27;&lt;div&gt;&#x27; + esc(j.detail) + &#x27;&lt;/div&gt;&#x27; : &#x27;&#x27;) +
+      &#x27;&lt;div class=&quot;meta&quot;&gt;&#x27; + bits + &#x27;&lt;/div&gt;&#x27; +
+      (j.note ? &#x27;&lt;div class=&quot;meta&quot;&gt;📝 &#x27; + esc(j.note) + &#x27;&lt;/div&gt;&#x27; : &#x27;&#x27;) +
+      &#x27;&lt;div class=&quot;bar&quot;&gt;&lt;i style=&quot;width:&#x27; + p + &#x27;%&quot;&gt;&lt;/i&gt;&lt;/div&gt;&lt;/div&gt;&#x27;;
+  }).join(&#x27;&#x27;) : &#x27;&lt;div class=&quot;empty&quot;&gt;ไม่มีงานในมุมมองนี้&lt;/div&gt;&#x27;;
+}
+
+function openForm(id) {
+  const f = $(&#x27;form&#x27;); f.reset();
+  const j = id ? DATA.jobs.find(x =&gt; x.id === id) : { status: &#x27;ใหม่&#x27;, owner: DATA.me, progress: 0 };
+  $(&#x27;formTitle&#x27;).textContent = id ? &#x27;แก้ไขงาน #&#x27; + id : &#x27;เพิ่มงาน&#x27;;
+  $(&#x27;formMeta&#x27;).textContent = id &amp;&amp; j.updatedAt ? &#x27;อัปเดต &#x27; + j.updatedAt + &#x27; โดย &#x27; + j.updatedBy : &#x27;&#x27;;
+  [&#x27;id&#x27;,&#x27;type&#x27;,&#x27;status&#x27;,&#x27;project&#x27;,&#x27;detail&#x27;,&#x27;owner&#x27;,&#x27;progress&#x27;,&#x27;apptDate&#x27;,&#x27;apptTime&#x27;,&#x27;place&#x27;,&#x27;due&#x27;,&#x27;note&#x27;]
+    .forEach(k =&gt; { f[k].value = j[k] == null ? &#x27;&#x27; : j[k]; });
+  f.urgent.checked = !!j.urgent;
+  $(&#x27;dlg&#x27;).showModal();
+}
+
+$(&#x27;form&#x27;).addEventListener(&#x27;submit&#x27;, e =&gt; {
+  e.preventDefault();
+  const f = e.target, job = {};
+  [&#x27;id&#x27;,&#x27;type&#x27;,&#x27;status&#x27;,&#x27;project&#x27;,&#x27;detail&#x27;,&#x27;owner&#x27;,&#x27;progress&#x27;,&#x27;apptDate&#x27;,&#x27;apptTime&#x27;,&#x27;place&#x27;,&#x27;due&#x27;,&#x27;note&#x27;]
+    .forEach(k =&gt; { job[k] = f[k].value; });
+  job.id = job.id ? Number(job.id) : 0;
+  job.urgent = f.urgent.checked;
+  $(&#x27;saveBtn&#x27;).disabled = true;
+  google.script.run.withSuccessHandler(() =&gt; { $(&#x27;saveBtn&#x27;).disabled = false; $(&#x27;dlg&#x27;).close(); load(); })
+    .withFailureHandler(err =&gt; { $(&#x27;saveBtn&#x27;).disabled = false; alert(err.message); }).saveJob(job);
+});
+
+$(&#x27;chips&#x27;).addEventListener(&#x27;click&#x27;, e =&gt; { const c = e.target.closest(&#x27;.chip&#x27;); if (c) { chip = c.dataset.k; render(); } });
+$(&#x27;list&#x27;).addEventListener(&#x27;click&#x27;, e =&gt; { const c = e.target.closest(&#x27;.card&#x27;); if (c) openForm(Number(c.dataset.id)); });
+[&#x27;q&#x27;,&#x27;fType&#x27;,&#x27;fOwner&#x27;,&#x27;fStatus&#x27;].forEach(id =&gt; $(id).addEventListener(&#x27;input&#x27;, render));
+load();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</textarea>
+<button data-t="c2">คัดลอกโค้ดหน้าเว็บ</button></section>
+
+<section class="step"><h2><span class="n">3</span>รันตั้งค่าครั้งแรก</h2>
+<ol><li>เปิดไฟล์ <code>Code.gs</code></li><li>ที่แถบด้านบน เลือกฟังก์ชัน <code>setup</code> แล้วกด <b>เรียกใช้</b></li><li>กดอนุญาตสิทธิ์ ถ้ามีคำเตือนให้กด ขั้นสูง แล้วไปที่โปรเจกต์</li><li>เปิด Google Sheet จะมีแท็บ งาน ทีม และบันทึกจากไลน์ เพิ่มขึ้นมา</li></ol></section>
+</main>
+<script>{
+document.querySelectorAll('button[data-t]').forEach(b=>b.addEventListener('click',async()=>{
+  const t=document.getElementById(b.dataset.t), label=b.textContent;
+  try{await navigator.clipboard.writeText(t.value);b.textContent='คัดลอกแล้ว ✓';}
+  catch(e){t.focus();t.select();b.textContent='กดค้างในกล่อง แล้วเลือก คัดลอก';}
+  b.classList.add('done');setTimeout(()=>{b.textContent=label;b.classList.remove('done');},2500);
+}));
+}</script></body></html>

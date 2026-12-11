@@ -9,6 +9,7 @@
 const SUMMARY_TIME = '16:50';   // ส่งสรุปตั้งแต่เวลานี้เป็นต้นไป (วันละครั้ง)
 const SKIP_DAYS = [0];          // วันที่ไม่ส่งสรุป 0=อาทิตย์ 6=เสาร์ ใส่ [] ถ้าส่งทุกวัน
 const TZ = 'Asia/Bangkok';
+const SHEET_ID = '1bci0MtQh4Ir8oRX1EiWnCtbGzNYAPendpIQ90It__gQ'; // ไอดี Google Sheet ที่เก็บงาน
 
 // ===== ค่าคงที่ =====
 const SHEET_JOBS = 'งาน';
@@ -33,8 +34,7 @@ function onOpen() {
 }
 
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
+  const ss = ss_();
   ss.setSpreadsheetTimeZone(TZ);
 
   const team = getOrCreate_(ss, SHEET_TEAM, TEAM_HEADERS);
@@ -67,7 +67,7 @@ function setup() {
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('checkDailySummary').timeBased().everyMinutes(5).create();
 
-  SpreadsheetApp.getUi().alert('ตั้งค่าเสร็จแล้ว ต่อไปกรอกอีเมลในชีต "ทีม" และใส่ LINE_TOKEN ใน Script properties');
+  console.log('ตั้งค่าเสร็จแล้ว ต่อไปกรอกอีเมลในชีต "ทีม" และใส่ LINE_TOKEN ใน Script properties');
 }
 
 function getOrCreate_(ss, name, headers) {
@@ -82,8 +82,7 @@ function getOrCreate_(ss, name, headers) {
 
 // ===== อ่าน/เขียนข้อมูล =====
 function ss_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
-  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+  return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
 }
 
 function getTeam_() {
