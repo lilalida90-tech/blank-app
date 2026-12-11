@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบงานเลขาอานา</title>
+<meta name="claude:search" content="โปรแกรมติดตามงานบนเว็บสำหรับทีมรับเหมาและเขียนแบบ ใช้บนมือถือ เพิ่มงาน กำหนดเจ้าของงาน สถานะ ความคืบหน้า งานด่วน นัดหมาย และกำหนดส่ง กรองงานตามสถานะและคน แล้วสร้างข้อความสรุปประจำวันเพื่อส่งเข้าไลน์ คล้ายบอร์ดงานหรือตัวติดตามงานของทีม">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical team tool in plain Thai, fast on a phone
+   IDEA: a site foreman's job board: blueprint-navy header, cards like job tickets
+   PICTURE: the job list itself, opening mid-use, with today's counts on top
+   COLOUR and TYPE: blueprint navy + safety yellow, LINE green only for the send button; Prompt + Sarabun
+   LAYOUT: one column on phones; counts, filters, cards; summary panel at the bottom */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#0d131e);--ink:light-dark(#13203a,#e6ecf5);--mut:light-dark(#56637b,#9aa7bd);
+--card:light-dark(#fff,#172030);--line:light-dark(#d5dce7,#2a3446);--soft:light-dark(#f4f6fa,#111827);
+--navy:#12305a;--yel:#ffc629;--grn:#06c755;--red:#d93a2b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sarabun,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,.n{font-family:Prompt,Sarabun,sans-serif}
+header{background:var(--navy);color:#fff;padding:18px max(4vw,14px) 16px;
+background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);background-size:20px 20px}
+.in{max-width:860px;margin:0 auto}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(24px,5vw,32px);line-height:1.1;margin:0;font-weight:600}
+.me{display:flex;align-items:center;gap:6px;font-size:14px}
+select,input,textarea{font:16px Sarabun,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+header select{width:auto;background:#ffffff18;color:#fff;border-color:#ffffff40}
+header select option{color:#13203a}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.st{background:#ffffff14;border:1px solid #ffffff26;border-radius:12px;padding:8px 10px;text-align:left;color:#fff;cursor:pointer;min-height:44px}
+.st .n{font-size:clamp(24px,6vw,32px);font-weight:600;line-height:1.1;display:block}
+.st small{font-size:13px;opacity:.85}
+.st.hot{background:var(--yel);color:var(--navy);border-color:var(--yel)}
+main{max-width:860px;margin:0 auto;padding:14px max(4vw,12px) 40px}
+.bar{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0 12px}
+.add{position:fixed;right:max(16px,calc(50vw - 414px));bottom:18px;z-index:5;min-height:54px;padding:0 22px;border-radius:28px;border:0;background:var(--yel);color:var(--navy);font-size:17px;font-weight:600;box-shadow:0 8px 24px -8px #0008;cursor:pointer}
+.list{display:grid;gap:10px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;width:100%;color:inherit;font:inherit}
+.job.urg{border-left:5px solid var(--red)}
+.jt{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.jt h3{margin:0;font-size:17px;font-weight:600;line-height:1.3}
+.no{color:var(--mut);font-weight:600;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tg{font-size:13px;padding:1px 9px;border-radius:10px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.tg.s-ค้าง{background:#fde8e5;color:#9b2316;border-color:#f3c1ba}.tg.s-ใหม่{background:#fff3cc;color:#6b4e00;border-color:#f5dc8a}
+.tg.s-กำลังทำ{background:#e3ecfb;color:#163e7a;border-color:#c0d3f3}.tg.s-เสร็จ{background:#e2f6ea;color:#16683a;border-color:#b9e6cb}
+.tg.r{background:var(--red);color:#fff;border-color:var(--red)}
+.det{color:var(--mut);font-size:15px;margin:0}
+.pg{height:8px;border-radius:4px;background:var(--soft);border:1px solid var(--line);margin-top:8px;overflow:hidden}
+.pg i{display:block;height:100%;background:var(--navy)}
+:root[data-theme=dark] .pg i{background:var(--yel)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pg i{background:var(--yel)}}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mut);margin-top:6px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px;border:2px dashed var(--line);border-radius:14px}
+.sum{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.sum h2{margin:0 0 8px;font-size:20px}
+.sum pre{white-space:pre-wrap;font:15px/1.55 Sarabun,sans-serif;background:var(--soft);border-radius:10px;padding:12px;margin:0 0 10px;max-height:340px;overflow:auto}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.b{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.b.g{background:var(--grn);border-color:var(--grn);color:#fff}.b.y{background:var(--yel);border-color:var(--yel);color:var(--navy)}
+.b.d{color:var(--red)}
+.ban{background:var(--yel);color:var(--navy);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600;display:none}
+.ban.on{display:block}
+.msg{font-size:13px;color:var(--mut);margin-top:8px}
+/* sheet */
+.ov{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:10}
+.ov.on{display:flex}
+.sh{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 16px 24px}
+.sh h2{margin:0 0 10px;font-size:20px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:600}
+.f .w{grid-column:1/-1}
+.ck{display:flex!important;align-items:center;gap:10px;min-height:44px;color:var(--ink)!important}
+.ck input{width:24px;height:24px;min-height:0}
+input[type=range]{padding:0;border:0;background:none}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media(min-width:600px){.ov{align-items:center}.sh{border-radius:18px}}
+@media(max-width:380px){.f{grid-template-columns:minmax(0,1fr)}.st small{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="hd"><h1>ระบบงานเลขาอานา</h1>
+    <label class="me">ฉันคือ <select id="me"></select></label></div>
+  <div class="stats" id="stats"></div>
+</div></header>
+
+<main>
+  <div class="ban" id="ban">⏰ เลย 16:50 แล้ว อย่าลืมกด “ส่งสรุปเข้าไลน์” ด้านล่างนะคะ</div>
+  <div class="bar" id="fs" role="group" aria-label="กรองสถานะ"></div>
+  <div class="row2">
+    <select id="fo" aria-label="กรองเจ้าของงาน"></select>
+    <select id="ft" aria-label="กรองประเภทงาน"><option value="">ทุกประเภท</option><option>รับเหมา</option><option>เขียนแบบ</option></select>
+  </div>
+  <div class="list" id="list"><div class="empty">กำลังโหลดงาน…</div></div>
+
+  <section class="sum">
+    <h2>สรุปวันนี้ สำหรับส่งเจ้านาย</h2>
+    <pre id="sum"></pre>
+    <div class="btns">
+      <a class="b g" id="line" href="https://line.me/R/share" target="_blank" rel="noopener">ส่งสรุปเข้าไลน์</a>
+      <button class="b" id="copy">คัดลอกข้อความ</button>
+    </div>
+    <p class="msg" id="st"></p>
+  </section>
+</main>
+<button class="add" id="add">+ เพิ่มงาน</button>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="fh">
+  <form class="sh" id="form">
+    <h2 id="fh">เพิ่มงาน</h2>
+    <div class="f">
+      <label>ประเภท<select name="type"><option>รับเหมา</option><option>เขียนแบบ</option></select></label>
+      <label>เจ้าของงาน<select name="owner" id="fown"></select></label>
+      <label class="w">ชื่อโครงการ / ลูกค้า<input name="project" required placeholder="เช่น บ้านคุณสมชาย บางนา"></label>
+      <label class="w">รายละเอียดงาน<input name="detail" placeholder="เช่น ปูกระเบื้องห้องน้ำชั้น 2"></label>
+      <label>สถานะ<select name="status"><option>ใหม่</option><option>กำลังทำ</option><option>ค้าง</option><option>เสร็จ</option></select></label>
+      <label>กำหนดส่ง<input type="date" name="due"></label>
+      <label class="w ck"><input type="checkbox" name="urgent"> 🔥 งานด่วน</label>
+      <label class="w">ความคืบหน้า <span id="pv">0%</span><input type="range" name="progress" min="0" max="100" step="10" value="0"></label>
+      <label>วันนัด<input type="date" name="apptDate"></label>
+      <label>เวลานัด<input type="time" name="apptTime"></label>
+      <label class="w">สถานที่นัด<input name="place" placeholder="เช่น หน้างาน / ออฟฟิศลูกค้า"></label>
+      <label class="w">โน้ต<textarea name="note" rows="2" placeholder="เช่น รอลูกค้าเลือกกระเบื้อง"></textarea></label>
+    </div>
+    <div class="acts"><button type="button" class="b" id="cancel">ยกเลิก</button><button class="b y">บันทึก</button></div>
+    <div class="acts" id="delrow"><button type="button" class="b d" id="del">ลบงานนี้</button><span></span></div>
+  </form>
+</div>
+
+<script>
+{
+const TEAM=['เจ้านาย','อานา','เอิร์น','ข้าว'],STS=['ใหม่','กำลังทำ','ค้าง','เสร็จ'];
+const TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const ds=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmt=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return d+' '+TH[m-1]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let jobs=[],db=null,me=ls.get('me','อานา'),fS=ls.get('fS','งานที่ยังไม่เสร็จ'),fO='',fT='',editId=null;
+const status=t=>{$('#st').textContent=t};
+
+/* ---------- storage: shared db, or this phone only ---------- */
+const local={save(j){jobs=jobs.filter(x=>x.id!==j.id).concat(j);ls.set('jobs',jobs);render()},del(id){jobs=jobs.filter(x=>x.id!==id);ls.set('jobs',jobs);render()}};
+async function save(j){j.updatedAt=Date.now();j.updatedBy=me;
+  if(!db)return local.save(j);
+  try{await db.doc('jobs/'+j.id).set(j);status('บันทึกแล้ว ทุกคนในทีมเห็นทันที')}catch(e){status('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}}
+async function remove(id){if(!db)return local.del(id);try{await db.doc('jobs/'+id).delete()}catch(e){status('ลบไม่สำเร็จ')}}
+
+/* ---------- UI ---------- */
+const open=()=>jobs.filter(j=>j.status!=='เสร็จ');
+function drawStats(){
+  const o=open(),c=[['🔥 ด่วน',o.filter(j=>j.urgent).length,'ด่วน',1],['ค้าง',o.filter(j=>j.status==='ค้าง').length,'ค้าง'],['ใหม่',o.filter(j=>j.status==='ใหม่').length,'ใหม่'],['นัดพรุ่งนี้',o.filter(j=>j.apptDate===ds(1)).length,'นัด']];
+  $('#stats').innerHTML=c.map(([l,n,f,h])=>'<button class="st'+(h?' hot':'')+'" data-f="'+f+'"><span class="n">'+n+'</span><small>'+l+'</small></button>').join('');
+}
+const FILTERS=['งานที่ยังไม่เสร็จ','ด่วน','ค้าง','ใหม่','กำลังทำ','นัด','เสร็จ','ทั้งหมด'];
+function drawFilters(){$('#fs').innerHTML=FILTERS.map(f=>'<button class="chip" aria-pressed="'+(f===fS)+'">'+f+'</button>').join('')}
+function pass(j){
+  if(fO&&j.owner!==fO)return false;if(fT&&j.type!==fT)return false;
+  switch(fS){case'ทั้งหมด':return true;case'งานที่ยังไม่เสร็จ':return j.status!=='เสร็จ';case'ด่วน':return j.urgent&&j.status!=='เสร็จ';
+   case'นัด':return j.apptDate&&j.apptDate>=ds(0)&&j.status!=='เสร็จ';default:return j.status===fS}}
+function card(j){
+  const late=j.due&&j.due<ds(0)&&j.status!=='เสร็จ';
+  return '<button class="job'+(j.urgent&&j.status!=='เสร็จ'?' urg':'')+'" data-id="'+esc(j.id)+'">'+
+  '<div class="jt"><h3>'+esc(j.project)+'</h3><span class="no">#'+esc(j.no)+'</span></div>'+
+  '<div class="tags">'+(j.urgent&&j.status!=='เสร็จ'?'<span class="tg r">ด่วน</span>':'')+'<span class="tg s-'+esc(j.status)+'">'+esc(j.status)+'</span><span class="tg">'+esc(j.type)+'</span><span class="tg">👤 '+esc(j.owner)+'</span></div>'+
+  (j.detail?'<p class="det">'+esc(j.detail)+'</p>':'')+
+  '<div class="pg" aria-label="ความคืบหน้า '+(+j.progress||0)+'%"><i style="width:'+(+j.progress||0)+'%"></i></div>'+
+  '<div class="meta"><span>'+(+j.progress||0)+'%</span>'+(j.due?'<span'+(late?' style="color:var(--red);font-weight:600"':'')+'>ส่ง '+fmt(j.due)+(late?' (เลยกำหนด)':'')+'</span>':'')+
+  (j.apptDate?'<span>📅 นัด '+fmt(j.apptDate)+' '+esc(j.apptTime||'')+' '+esc(j.place||'')+'</span>':'')+(j.note?'<span>📝 '+esc(j.note)+'</span>':'')+'</div></button>';
+}
+function render(){
+  drawStats();drawFilters();
+  const a=jobs.filter(pass).sort((x,y)=>(y.urgent&&y.status!=='เสร็จ')-(x.urgent&&x.status!=='เสร็จ')||STS.indexOf(x.status)-STS.indexOf(y.status)||(x.due||'9').localeCompare(y.due||'9'));
+  $('#list').innerHTML=a.length?a.map(card).join(''):'<div class="empty">'+(jobs.length?'ไม่มีงานในหมวดนี้':'ยังไม่มีงาน กด “+ เพิ่มงาน” เพื่อเริ่มได้เลยค่ะ')+'</div>';
+  const s=summary();$('#sum').textContent=s;$('#line').href='https://line.me/R/share?text='+encodeURIComponent(s);
+  const n=new Date();$('#ban').classList.toggle('on',n.getHours()*60+n.getMinutes()>=16*60+50&&n.getDay()!==0);
+}
+function summary(){
+  const o=open(),L=j=>'#'+j.no+' '+j.project+' ('+j.type+') · '+j.owner+' · '+(+j.progress||0)+'%'+(j.note?'\n   📝 '+j.note:'');
+  const sec=(h,a,f=L)=>a.length?'\n\n'+h+' ('+a.length+')\n'+a.map(f).join('\n'):'';
+  let s='📋 สรุปงานวันที่ '+fmt(ds(0));
+  s+=sec('🔥 งานด่วน',o.filter(j=>j.urgent));
+  s+=sec('⏳ งานค้าง',o.filter(j=>j.status==='ค้าง'));
+  s+=sec('🆕 งานใหม่',o.filter(j=>j.status==='ใหม่'));
+  s+=sec('✅ เสร็จวันนี้',jobs.filter(j=>j.status==='เสร็จ'&&j.doneAt===ds(0)),j=>'#'+j.no+' '+j.project+' · '+j.owner);
+  s+=sec('⚠️ ใกล้/เลยกำหนดส่ง',o.filter(j=>j.due&&j.due<=ds(2)),j=>'#'+j.no+' '+j.project+' ส่ง '+fmt(j.due)+(j.due<ds(0)?' (เลยแล้ว)':''));
+  s+=sec('📅 นัดพรุ่งนี้',o.filter(j=>j.apptDate===ds(1)).sort((a,b)=>(a.apptTime||'').localeCompare(b.apptTime||'')),j=>'⏰ '+(j.apptTime||'-')+' '+j.project+(j.place?' 📍 '+j.place:'')+' · '+j.owner);
+  s+='\n\n👥 งานที่ถือ: '+TEAM.map(p=>p+' '+o.filter(j=>j.owner===p).length).join(' · ');
+  return s+(jobs.length?'':'\n\n(ยังไม่มีงานในระบบ)');
+}
+
+/* ---------- form ---------- */
+const F=$('#form');
+function openForm(j){
+  editId=j?j.id:null;$('#fh').textContent=j?'แก้ไขงาน #'+j.no:'เพิ่มงาน';$('#delrow').style.display=j?'':'none';
+  const v=j||{type:'รับเหมา',owner:me==='เจ้านาย'?'อานา':me,status:'ใหม่',progress:0};
+  for(const el of F.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!v[el.name];else el.value=v[el.name]??''}
+  F.progress.value=+v.progress||0;$('#pv').textContent=F.progress.value+'%';
+  $('#ov').classList.add('on');setTimeout(()=>F.project.focus(),50);
+}
+const close=()=>{$('#ov').classList.remove('on');editId=null};
+F.progress.addEventListener('input',()=>{$('#pv').textContent=F.progress.value+'%'});
+F.addEventListener('submit',e=>{e.preventDefault();
+  const old=jobs.find(x=>x.id===editId),j=old?{...old}:{id:'j'+Date.now()+Math.random().toString(36).slice(2,6),no:Math.max(0,...jobs.map(x=>+x.no||0))+1,createdAt:ds(0)};
+  for(const el of F.elements){if(!el.name)continue;j[el.name]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value.trim()}
+  if(j.progress===100&&j.status!=='เสร็จ')j.status='เสร็จ';
+  if(j.status==='เสร็จ'){j.progress=100;if(!old||old.status!=='เสร็จ')j.doneAt=ds(0)}else{j.doneAt='';if(j.status==='ใหม่'&&j.progress>0)j.status='กำลังทำ'}
+  close();save(j);
+});
+$('#cancel').addEventListener('click',close);
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+let armed=0;$('#del').addEventListener('click',()=>{if(!armed){armed=1;$('#del').textContent='กดอีกครั้งเพื่อยืนยันลบ';setTimeout(()=>{armed=0;$('#del').textContent='ลบงานนี้'},3000);return}
+  const id=editId;armed=0;$('#del').textContent='ลบงานนี้';close();remove(id)});
+
+/* ---------- events ---------- */
+$('#me').innerHTML=TEAM.map(p=>'<option'+(p===me?' selected':'')+'>'+p+'</option>').join('');
+$('#fown').innerHTML=TEAM.map(p=>'<option>'+p+'</option>').join('');
+$('#fo').innerHTML='<option value="">ทุกคน</option>'+TEAM.map(p=>'<option>'+p+'</option>').join('');
+$('#me').addEventListener('change',e=>{me=e.target.value;ls.set('me',me)});
+$('#fo').addEventListener('change',e=>{fO=e.target.value;render()});
+$('#ft').addEventListener('change',e=>{fT=e.target.value;render()});
+$('#fs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;fS=b.textContent;ls.set('fS',fS);render()});
+$('#stats').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;fS=b.dataset.f;render();$('#fs').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.job');if(b)openForm(jobs.find(j=>j.id===b.dataset.id))});
+$('#add').addEventListener('click',()=>openForm(null));
+$('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(summary());status('คัดลอกแล้ว ไปวางในแชทเจ้านายได้เลย')}catch{status('คัดลอกไม่ได้ กดค้างที่ข้อความสรุปแล้วเลือกคัดลอกแทนนะคะ')}});
+setInterval(render,60000);
+
+/* ---------- start ---------- */
+render();
+(async()=>{
+  const t=setTimeout(()=>{if(!db){jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)')}},10000);
+  try{db=window.claude&&await window.claude.use('db')}catch{db=null}
+  if(!db){clearTimeout(t);jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น ต้องเข้าสู่ระบบ claude.ai ถึงจะเห็นงานร่วมกับทีม');return}
+  db.collection('jobs').onSnapshot(snap=>{clearTimeout(t);jobs=snap.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{clearTimeout(t);status('โหลดข้อมูลทีมไม่ได้ ลองเปิดหน้าใหม่อีกครั้ง')});
+})();
+}
+</script>
+</body>
+</html>
