@@ -28,9 +28,27 @@ jobs:
           cache-dependency-path: output/ana-todo/package-lock.json
       - run: npm ci
       - run: npm run build:web
+      # เว็บเดิมของ repo นี้ (line-job-tracker) เคยถูกเผยแพร่จากสาขา ccr-ede7601c-j12icp
+      # ดึงมาไว้ที่รากของเว็บเหมือนเดิม จะได้ไม่หายตอนเปลี่ยนมาใช้ GitHub Actions
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: ccr-ede7601c-j12icp
+          path: legacy-site
+      - name: Assemble site
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p _site
+          if [ -d legacy-site ]; then
+            rm -rf legacy-site/.git legacy-site/.github legacy-site/output
+            cp -a legacy-site/. _site/
+          fi
+          mkdir -p _site/todo
+          cp -a output/ana-todo/dist-web/. _site/todo/
+          touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: output/ana-todo/dist-web
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest

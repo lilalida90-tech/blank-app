@@ -22,7 +22,7 @@
 7. **Project settings > Your apps > ไอคอน `</>` (Web)** ลงทะเบียนแอป แล้วคัดลอก `firebaseConfig` มาใส่ใน `src/firebase-config.js`
 8. **Authentication > Settings > Authorized domains** กด Add domain ใส่ `lilalida90-tech.github.io`
 9. บน GitHub: **Settings > Pages > Source = GitHub Actions** แล้ว merge โค้ดเข้า `main` เว็บจะขึ้นที่
-   `https://lilalida90-tech.github.io/blank-app/`
+   `https://lilalida90-tech.github.io/blank-app/todo/`
 
 ## ย้ายข้อมูลจากเว็บใน Claude มาเว็บใหม่
 1. เว็บใน Claude: หมวด **สำรองข้อมูล > ดาวน์โหลดไฟล์สำรอง**
