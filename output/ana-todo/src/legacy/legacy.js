@@ -1,5 +1,5 @@
 // ระบบหมวดเดิมของเว็บ To Do List ย้ายมาเกือบทั้งหมด (สร้าง HTML แล้วดักคลิกในกล่อง data-legacy และ #modal)
-import { S, KEYS, norm, save, vDate, bus, toast, getCap } from "../lib/store.js";
+import { S, KEYS, norm, save, vDate, bus, toast, getCap, blobUrl } from "../lib/store.js";
 import { $, MON, MONL, DAYS, DS, z, ymd, pd, addD, today, daysTo, thD, thL, uid, esc, num, clone, pill, line, empty, okUrl, navigate, yr } from "../lib/util.js";
 import { onLang, text } from "../lib/i18n.js";
 import { scrollToEl } from "../lib/scroll.js";
@@ -34,7 +34,7 @@ onLang(() => { if (root) render(); });
 
 // ---------- รูปหน้างาน + ส่งออก ----------
 let photoTarget = null;
-const photosHtml = (sid, l) => (l.photos && l.photos.length) ? `<div class="photos">${l.photos.map((p) => `<span class="ph"><img src="/_blob/${esc(p)}" alt="รูปหน้างาน" loading="lazy"><button class="x" data-pdel="${esc(sid)}|${esc(l.id)}|${esc(p)}" aria-label="ลบรูป">×</button></span>`).join("")}</div>` : "";
+const photosHtml = (sid, l) => (l.photos && l.photos.length) ? `<div class="photos">${l.photos.map((p) => `<span class="ph"><img src="${esc(blobUrl(p))}" alt="รูปหน้างาน" loading="lazy"><button class="x" data-pdel="${esc(sid)}|${esc(l.id)}|${esc(p)}" aria-label="ลบรูป">×</button></span>`).join("")}</div>` : "";
 function shrink(file, max, q) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), img = new Image(); img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((b) => (b ? res(b) : rej(new Error("blob"))), "image/jpeg", q); }; img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("img")); }; img.src = u; }); }
 export function pickPhoto(t) { photoTarget = t; const i = $("#photoIn"); i.value = ""; i.click(); }
 async function uploadPhoto(file) {

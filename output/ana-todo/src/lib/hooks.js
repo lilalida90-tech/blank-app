@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { SECTION_KEYS } from "./util.js";
 
 // ---------- hash routing: #/ , #/todo , #/journal/:id ... ----------
@@ -42,14 +42,29 @@ export function useMedia(q) {
 
 // ---------- ช่วงเวลาของวัน ----------
 export const periodOf = (h) => (h >= 6 && h < 10 ? "morning" : h >= 10 && h < 17 ? "day" : h >= 17 && h < 19 ? "evening" : "night");
+// ผู้ใช้เลือกเองได้: auto = ตามเวลาจริง · day = กลางวัน · night = กลางคืน (จำไว้ในเครื่อง)
+const TKEY = "todo-tod";
+let pref = "auto";
+try { const v = localStorage.getItem(TKEY); if (v === "day" || v === "night") pref = v; } catch (e) { /* ใช้ตามเวลาจริง */ }
+const tsubs = new Set();
+export const getTodPref = () => pref;
+export function setTodPref(v) {
+  pref = v === "day" || v === "night" ? v : "auto";
+  try { localStorage.setItem(TKEY, pref); } catch (e) { /* ไม่เป็นไร */ }
+  tsubs.forEach((f) => f());
+}
+const onTod = (f) => { tsubs.add(f); return () => tsubs.delete(f); };
+export const useTodPref = () => useSyncExternalStore(onTod, getTodPref, getTodPref);
+
 export function useTimeOfDay() {
   const forced = new URLSearchParams(location.search).get("tod");
   const valid = ["morning", "day", "evening", "night"].includes(forced) ? forced : null;
+  const mine = useTodPref();
   const [p, setP] = useState(() => valid || periodOf(new Date().getHours()));
   useEffect(() => {
     if (valid) return;
     const t = setInterval(() => setP(periodOf(new Date().getHours())), 30000);
     return () => clearInterval(t);
   }, [valid]);
-  return p;
+  return mine !== "auto" ? mine : p;
 }

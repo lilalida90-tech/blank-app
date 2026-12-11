@@ -1,0 +1,42 @@
+# เผยแพร่เว็บ To Do List (เวอร์ชันแยกที่ต้องล็อกอิน) ขึ้น GitHub Pages
+# ต้องเปิดก่อน: Settings > Pages > Source = GitHub Actions
+name: Deploy To Do List to Pages
+on:
+  push:
+    branches: [main]
+    paths: ["output/ana-todo/**", ".github/workflows/pages-todo.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: output/ana-todo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: output/ana-todo/package-lock.json
+      - run: npm ci
+      - run: npm run build:web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: output/ana-todo/dist-web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -16,6 +16,8 @@ import Mascot from "./components/Mascot.jsx";
 import Celebrate from "./components/Celebrate.jsx";
 import Toast from "./components/Toast.jsx";
 import Cursor from "./components/Cursor.jsx";
+import Music from "./components/Music.jsx";
+import { STANDALONE } from "./lib/standalone.js";
 
 function useLenis(reduce) {
   useEffect(() => {
@@ -35,6 +37,12 @@ function useLenis(reduce) {
     mo.observe(modal, { attributes: true, attributeFilter: ["hidden"] });
     return () => { cancelAnimationFrame(id); mo.disconnect(); if (l) l.destroy(); scroller.lenis = null; };
   }, [reduce]);
+}
+
+async function signOutAndClear() {
+  try { await (await import("./lib/backend-firebase.js")).logout(); } catch (e) { /* ไม่เป็นไร */ }
+  try { localStorage.removeItem("ana-site-v1"); } catch (e) { /* ไม่เป็นไร */ }
+  location.reload(); // ล้างข้อมูลที่ค้างในเครื่อง แล้วกลับหน้าล็อกอิน
 }
 
 function Page({ route }) {
@@ -76,9 +84,11 @@ export default function App() {
         <footer className="foot">
           <p className="foot-sync" role="status">{status.sync}</p>
           <p>เก็บข้อมูลไว้ในเว็บนี้ เปิดได้เฉพาะบัญชีเจ้าของ · กดหมวด “สำรองข้อมูล” เพื่อดาวน์โหลดเก็บไว้</p>
+          {STANDALONE && <button type="button" className="btn-pill sm" onClick={signOutAndClear}>ออกจากระบบ</button>}
         </footer>
       </main>
       <Mascot hidden={route.name === "home"} />
+      <Music />
       <Celebrate />
       <Toast />
       <Cursor />

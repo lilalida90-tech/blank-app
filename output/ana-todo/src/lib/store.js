@@ -1,3 +1,4 @@
+/* global __STANDALONE__ */
 import { useSyncExternalStore } from "react";
 import { clone, z } from "./util.js";
 
@@ -76,13 +77,25 @@ export function save(k) {
 }
 
 export async function getCap(n) {
-  try { return window.claude && window.claude.use ? await window.claude.use(n) : null; } catch (e) { return null; }
+  try {
+    if (__STANDALONE__) return (await import("./backend-firebase.js")).cap(n);
+    return window.claude && window.claude.use ? await window.claude.use(n) : null;
+  } catch (e) { return null; }
 }
+
+// ที่อยู่รูปที่แนบ: ในอาร์ติแฟกต์ใช้ /_blob/<id> ส่วนเว็บเวอร์ชันแยกอ่านจากรูปที่โหลดไว้
+let photoUrlFn = null;
+export const blobUrl = (id) => (__STANDALONE__ ? (photoUrlFn ? photoUrlFn(id) : "") : "/_blob/" + id);
 
 export async function connect() {
   db = await getCap("db");
   if (!db) { setSync("เปิดแบบออฟไลน์ ข้อมูลอยู่ในเครื่องนี้เท่านั้น"); return; }
   setSync("เชื่อมต่อที่เก็บออนไลน์แล้ว");
+  if (__STANDALONE__) {
+    const b = await import("./backend-firebase.js");
+    photoUrlFn = b.photoUrl;
+    b.watchPhotos(() => { bus.emit("remote", "photos"); emit(); });
+  }
   KEYS.forEach((k) => {
     db.doc("app/" + k).onSnapshot(
       (snap) => {

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-web/
 # ภาพต้นฉบับจาก GPT/Gemini (ไฟล์ใหญ่) เก็บไว้ในเครื่อง ใช้กับ npm run images
 assets-src/
 # ฟอนต์เดโมใช้ส่วนตัวเท่านั้น ห้ามขึ้น repo สาธารณะ

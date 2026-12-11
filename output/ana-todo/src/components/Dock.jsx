@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { SECTIONS, IMG } from "../lib/util.js";
 import { T, useLang, setLang } from "../lib/i18n.js";
 import { useMedia } from "../lib/hooks.js";
+import DayNight from "./DayNight.jsx";
 
 const SPRING = { type: "spring", stiffness: 380, damping: 30 };
 const KEY = "todo-dock";
@@ -79,6 +80,7 @@ export default function Dock({ active }) {
                 </button>
               ))}
             </div>
+            <DayNight />
             <button type="button" className="dock-hide" onClick={() => setMin(true)} aria-expanded="true" aria-label={T("ซ่อนแถบเมนู")} title={T("ซ่อนแถบเมนู")}>
               <Chev />
             </button>

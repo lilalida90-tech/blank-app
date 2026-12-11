@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { S, useStore, bus } from "../lib/store.js";
+import { S, useStore, bus, blobUrl } from "../lib/store.js";
 import { today, pd, thD, z, ymd, addD, MONL, DS, navigate, yr } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { useMedia } from "../lib/hooks.js";
@@ -141,7 +141,7 @@ function Polaroid({ e, pid, i, isNew }) {
       animate={{ y: 0, opacity: 1, rotate: tilt, scale: 1 }}
       transition={{ type: "spring", stiffness: 170, damping: 14, mass: 0.9 }}
     >
-      <span className="pola-img"><img src={"/_blob/" + pid} alt={T("รูปที่ {a} ของทริป {b}", { a: i + 1, b: e.title })} loading="lazy" /></span>
+      <span className="pola-img"><img src={blobUrl(pid)} alt={T("รูปที่ {a} ของทริป {b}", { a: i + 1, b: e.title })} loading="lazy" /></span>
       <motion.span
         className="tape"
         aria-hidden="true"
