@@ -63,18 +63,25 @@ function editSiteLog(sid, lid) {
  <label class="ck"><input type="checkbox" name="flag" ${l.flag ? "checked" : ""}> เกินกำหนด / คิดเพิ่ม</label>
  <div class="actions"><button class="btn">บันทึก</button><button type="button" class="btn ghost" data-close="1">ยกเลิก</button><button type="button" class="btn danger" data-del="sitelog|${esc(sid)}|${esc(lid)}">ลบแถวนี้</button></div></form>`);
 }
-function siteLogs(sid) { const s = find("sites", sid); return s ? { s, logs: (s.logs || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1)) } : null; }
+function siteLogs(sid, from, to) { const s = find("sites", sid); return s ? { s, logs: (s.logs || []).filter((l) => (!from || l.date >= from) && (!to || l.date <= to)).sort((a, b) => (a.date < b.date ? -1 : 1)) } : null; }
+// เลือกช่วงวันที่ก่อนส่งออก (ตัดแถวนอกช่วงออกจากไฟล์ ข้อมูลในเว็บไม่ถูกลบ)
+function openExport(sid, kind) {
+  const d = siteLogs(sid); if (!d || !d.logs.length) { toast("ยังไม่มีรายการให้ส่งออก"); return; }
+  openSheet(`<form data-form="sxport|${esc(sid)}|${kind}"><h3>${kind === "png" ? "ส่งออกเป็นรูปตาราง" : "ส่งออก Excel (CSV)"}</h3><p class="meta">${esc(d.s.text)} · เลือกช่วงวันที่ที่จะใส่ในไฟล์ (แถวนอกช่วงจะไม่ถูกส่งออก แต่ไม่ถูกลบ)</p>
+ <label>ตั้งแต่วันที่<input type="date" name="from" value="${d.logs[0].date}"></label><label>ถึงวันที่<input type="date" name="to" value="${d.logs[d.logs.length - 1].date}"></label>
+ <div class="actions"><button class="btn">ส่งออก</button><button type="button" class="btn ghost" data-close="1">ยกเลิก</button></div></form>`);
+}
 const fileName = (s, ext) => ("หน้างาน-" + s.text + "-" + today() + "." + ext).replace(/[\\/:*?"<>|\r\n]/g, "").slice(0, 200);
 async function saveFile(name, data, ok) { const dl = await getCap("downloads"); if (!dl) { toast("บันทึกไฟล์จากหน้านี้ไม่ได้"); return; } try { await dl.save({ filename: name, data }); toast(ok); } catch (e) { toast(e && e.code === "declined" ? "ยกเลิกการบันทึก" : "บันทึกไม่ได้ ลองอีกครั้ง"); } }
-async function exportCsv(sid) {
-  const d = siteLogs(sid); if (!d || !d.logs.length) { toast("ยังไม่มีรายการให้ส่งออก"); return; }
+async function exportCsv(sid, from, to) {
+  const d = siteLogs(sid, from, to); if (!d || !d.logs.length) { toast("ยังไม่มีรายการให้ส่งออก"); return; }
   const q = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
   const head = ["ลำดับ", "วันที่", "วัน", "รายละเอียดงาน", "ผู้รับผิดชอบ", "สถานะ", "หมายเหตุ", "เกินกำหนด", "จำนวนรูป"];
   const rows = d.logs.map((l, i) => [i + 1, l.date, DAYS[pd(l.date).getDay()], l.detail, l.person, l.status, l.note, l.flag ? "ใช่" : "", (l.photos || []).length].map(q).join(","));
   await saveFile(fileName(d.s, "csv"), "﻿" + [head.map(q).join(","), ...rows].join("\r\n") + "\r\n", "บันทึก Excel (CSV) แล้ว");
 }
-async function exportPng(sid) {
-  const d = siteLogs(sid); if (!d || !d.logs.length) { toast("ยังไม่มีรายการให้ส่งออก"); return; }
+async function exportPng(sid, from, to) {
+  const d = siteLogs(sid, from, to); if (!d || !d.logs.length) { toast("ยังไม่มีรายการให้ส่งออก"); return; }
   const { s, logs } = d;
   try { await Promise.race([document.fonts.load('20px "Anuphan"'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* ใช้ฟอนต์ระบบ */ }
   const PX = 2, W = 1100, M = 32, TW = W - 2 * M, cw = [56, 140, 380, 160, 100]; cw.push(TW - cw.reduce((a, b) => a + b, 0));
@@ -474,6 +481,7 @@ const FORMS = {
   subadd(fd, sec, id) { const it = find(sec, id); if (!it || !fd.t.trim()) return; (it.subs = it.subs || []).push({ id: uid(), text: fd.t.trim(), done: false }); save(sec); },
   edit(fd, sec, id) { const c = F[sec]; let it = id ? find(sec, id) : null; if (!it) { it = { id: uid(), done: false, subs: [] }; if (sec === "sites") it.logs = []; S[sec].items.push(it); } c.f.forEach(([k]) => { if (k in fd) it[k] = String(fd[k]).trim(); }); if (c.done) it.done = it.status === c.done; closeModal(); save(sec); },
   baht(fd, date) { const a = parseFloat(fd.amt); if (!(a >= 0)) return; S.baht.items.push({ id: uid(), date, amount: a, note: (fd.note || "").trim() }); save("baht"); tickDaily(date, "d2"); toast("จดแล้ว " + num(a) + " บาท"); },
+  sxport(fd, sid, kind) { closeModal(); (kind === "png" ? exportPng : exportCsv)(sid, fd.from, fd.to); },
   sitelog(fd, sid, lid) {
     const s = find("sites", sid); if (!s) return;
     const v = { date: fd.date, detail: fd.detail.trim(), person: (fd.person || "").trim(), status: fd.status, note: (fd.note || "").trim(), flag: !!fd.flag };
@@ -526,8 +534,8 @@ const ACT = {
   photo: (v) => { const [sid, lid] = v.split("|"); pickPhoto({ sid, lid }); },
   logedit: (v) => { const [sid, lid] = v.split("|"); editSiteLog(sid, lid); },
   pdel: (v, b) => ACT.del("photo|" + v, b),
-  xpng: (v) => exportPng(v),
-  xcsv: (v) => exportCsv(v),
+  xpng: (v) => openExport(v, "png"),
+  xcsv: (v) => openExport(v, "csv"),
   go: (v) => { const [t, d] = v.split("|"); if (t === "overdue") { scrollToEl(document.getElementById("od")); return; } go(t, d); },
   edit: (v) => { const [s, id] = v.split("|"); openEditor(s, id); },
   new: (v) => { const [s, d] = v.split("|"); openEditor(s, null, d ? { date: d } : s === "secretary" ? { date: today() } : {}); },
