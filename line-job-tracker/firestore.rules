@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function names() {
+      return {
+        'dtdesingteam001@dtteam.app': 'เจ้านาย',
+        'dtdesingteam002@dtteam.app': 'อานา',
+        'dtdesingteam003@dtteam.app': 'เอิร์น',
+        'dtdesingteam004@dtteam.app': 'ข้าว'
+      };
+    }
+    function signedIn() { return request.auth != null && request.auth.token.email in names(); }
+    function me() { return names()[request.auth.token.email]; }
+    function isAdmin() { return signedIn() && me() in ['เจ้านาย', 'อานา']; }
+
+    match /jobs/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || (signedIn() && request.resource.data.owner == me());
+      allow update: if isAdmin() || (signedIn() && resource.data.owner == me() && request.resource.data.owner == me());
+      allow delete: if isAdmin();
+    }
+  }
+}

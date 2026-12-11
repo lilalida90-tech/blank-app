@@ -84,17 +84,52 @@ input[type=range]{padding:0;border:0;background:none}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 @media(min-width:600px){.ov{align-items:center}.sh{border-radius:18px}}
 @media(max-width:380px){.f{grid-template-columns:minmax(0,1fr)}.st small{font-size:12px}}
+/* login + account */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--navy);
+background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);background-size:20px 20px}
+.lg{background:var(--card);border-radius:18px;padding:22px 20px;width:100%;max-width:380px;display:grid;gap:12px;box-shadow:0 20px 50px -20px #000a}
+.lg h1{color:var(--ink);font-size:26px}
+.lg label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+.err{color:var(--red);font-weight:600;min-height:1.5em;margin:0}
+.acc{display:flex;align-items:center;gap:8px}
+.acc button{min-height:40px;border-radius:20px;border:1.5px solid #ffffff40;background:#ffffff18;color:#fff;padding:0 14px;font-size:14px;font-weight:600;cursor:pointer}
+.role{font-size:12px;background:var(--yel);color:var(--navy);border-radius:8px;padding:1px 7px;font-weight:600}
+.menu{position:absolute;right:max(4vw,14px);top:64px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;display:none;z-index:8;min-width:200px;box-shadow:0 10px 30px -10px #0008}
+.menu.on{display:grid}
+.menu button{min-height:44px;text-align:left;padding:0 12px;border:0;background:none;color:var(--ink);font-size:15px;border-radius:8px;cursor:pointer}
+.menu button:hover{background:var(--soft)}
+header{position:relative}
+.ro{font-size:14px;color:var(--mut);background:var(--soft);border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.team{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.team li{display:flex;justify-content:space-between;gap:8px;background:var(--soft);border-radius:10px;padding:10px 12px;flex-wrap:wrap}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div class="login" id="login">
+  <form class="lg" id="lf">
+    <h1>ระบบงานเลขาอานา</h1>
+    <label>ชื่อผู้ใช้<input id="lu" autocomplete="username" autocapitalize="none" placeholder="เช่น Dtdesingteam002" required></label>
+    <label>รหัสผ่าน<input id="lp" type="password" autocomplete="current-password" inputmode="numeric" required></label>
+    <p class="err" id="le"></p>
+    <button class="b y">เข้าสู่ระบบ</button>
+  </form>
+</div>
+
+<div id="appv" hidden>
 <header><div class="in">
   <div class="hd"><h1>ระบบงานเลขาอานา</h1>
-    <label class="me">ฉันคือ <select id="me"></select></label></div>
+    <div class="acc"><span id="who"></span><button id="mb" aria-expanded="false">บัญชี ▾</button></div></div>
+  <div class="menu" id="menu">
+    <button id="mpw">เปลี่ยนรหัสผ่าน</button>
+    <button id="mteam" data-admin>ทีมและสิทธิ์</button>
+    <button id="mout">ออกจากระบบ</button>
+  </div>
   <div class="stats" id="stats"></div>
 </div></header>
 
 <main>
-  <div class="ban" id="ban">⏰ เลย 16:50 แล้ว อย่าลืมกด “ส่งสรุปเข้าไลน์” ด้านล่างนะคะ</div>
+  <div class="ban" id="ban" data-admin>⏰ เลย 16:50 แล้ว อย่าลืมกด “ส่งสรุปเข้าไลน์” ด้านล่างนะคะ</div>
   <div class="bar" id="fs" role="group" aria-label="กรองสถานะ"></div>
   <div class="row2">
     <select id="fo" aria-label="กรองเจ้าของงาน"></select>
@@ -102,21 +137,23 @@ input[type=range]{padding:0;border:0;background:none}
   </div>
   <div class="list" id="list"><div class="empty">กำลังโหลดงาน…</div></div>
 
-  <section class="sum">
+  <section class="sum" data-admin>
     <h2>สรุปวันนี้ สำหรับส่งเจ้านาย</h2>
     <pre id="sum"></pre>
     <div class="btns">
       <a class="b g" id="line" href="https://line.me/R/share" target="_blank" rel="noopener">ส่งสรุปเข้าไลน์</a>
       <button class="b" id="copy">คัดลอกข้อความ</button>
     </div>
-    <p class="msg" id="st"></p>
   </section>
+  <p class="msg" id="st"></p>
 </main>
 <button class="add" id="add">+ เพิ่มงาน</button>
+</div>
 
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="fh">
   <form class="sh" id="form">
     <h2 id="fh">เพิ่มงาน</h2>
+    <p class="ro" id="rot" hidden>งานนี้เป็นของคนอื่น ดูได้อย่างเดียว</p>
     <div class="f">
       <label>ประเภท<select name="type"><option>รับเหมา</option><option>เขียนแบบ</option></select></label>
       <label>เจ้าของงาน<select name="owner" id="fown"></select></label>
@@ -131,29 +168,86 @@ input[type=range]{padding:0;border:0;background:none}
       <label class="w">สถานที่นัด<input name="place" placeholder="เช่น หน้างาน / ออฟฟิศลูกค้า"></label>
       <label class="w">โน้ต<textarea name="note" rows="2" placeholder="เช่น รอลูกค้าเลือกกระเบื้อง"></textarea></label>
     </div>
-    <div class="acts"><button type="button" class="b" id="cancel">ยกเลิก</button><button class="b y">บันทึก</button></div>
+    <div class="acts"><button type="button" class="b" id="cancel">ปิด</button><button class="b y" id="savebtn">บันทึก</button></div>
     <div class="acts" id="delrow"><button type="button" class="b d" id="del">ลบงานนี้</button><span></span></div>
   </form>
 </div>
 
+<div class="ov" id="pwo" role="dialog" aria-modal="true" aria-labelledby="pwh">
+  <form class="sh" id="pwf">
+    <h2 id="pwh">เปลี่ยนรหัสผ่าน</h2>
+    <div class="f">
+      <label class="w">รหัสผ่านเดิม<input type="password" id="p0" autocomplete="current-password" required></label>
+      <label class="w">รหัสผ่านใหม่ (อย่างน้อย 4 ตัว)<input type="password" id="p1" autocomplete="new-password" minlength="4" required></label>
+      <label class="w">พิมพ์รหัสผ่านใหม่อีกครั้ง<input type="password" id="p2" autocomplete="new-password" required></label>
+    </div>
+    <p class="err" id="pe"></p>
+    <div class="acts"><button type="button" class="b" data-close>ยกเลิก</button><button class="b y">บันทึกรหัสใหม่</button></div>
+  </form>
+</div>
+
+<div class="ov" id="tmo" role="dialog" aria-modal="true" aria-labelledby="tmh">
+  <div class="sh">
+    <h2 id="tmh">ทีมและสิทธิ์</h2>
+    <ul class="team" id="tml"></ul>
+    <p class="note" style="font-size:14px;color:var(--mut)">หัวหน้า (เจ้านาย, อานา): เห็นและแก้ทุกงาน ลบงานได้ เห็นสรุปและส่งเข้าไลน์<br>ทีม (เอิร์น, ข้าว): เห็นทุกงาน แต่แก้ได้เฉพาะงานของตัวเอง เพิ่มงานให้ตัวเองได้ ลบงานไม่ได้ ไม่เห็นหน้าสรุป</p>
+    <div class="acts"><button type="button" class="b" data-close>ปิด</button><span></span></div>
+  </div>
+</div>
+
+<script>
+/* ===== ตั้งค่า Firebase: วางค่าจาก Firebase ตรงนี้ (ยังว่าง = บันทึกในเครื่องนี้เท่านั้น) ===== */
+const FIREBASE_CONFIG = null;
+const MAIL_DOMAIN = 'dtteam.app';
+</script>
 <script>
 {
-const TEAM=['เจ้านาย','อานา','เอิร์น','ข้าว'],STS=['ใหม่','กำลังทำ','ค้าง','เสร็จ'];
+const USERS=[
+ {code:'dtdesingteam001',name:'เจ้านาย',role:'admin'},
+ {code:'dtdesingteam002',name:'อานา',role:'admin'},
+ {code:'dtdesingteam003',name:'เอิร์น',role:'staff'},
+ {code:'dtdesingteam004',name:'ข้าว',role:'staff'}];
+const TEAM=USERS.map(u=>u.name),STS=['ใหม่','กำลังทำ','ค้าง','เสร็จ'];
 const TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const ds=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmt=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return d+' '+TH[m-1]};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
-const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let jobs=[],db=null,me=ls.get('me','อานา'),fS=ls.get('fS','งานที่ยังไม่เสร็จ'),fO='',fT='',editId=null;
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+let jobs=[],user=null,fS='งานที่ยังไม่เสร็จ',fO='',fT='',editId=null,unsub=null;
+const isAdmin=()=>user&&user.role==='admin';
+const canEdit=j=>isAdmin()||(j&&j.owner===user.name);
 const status=t=>{$('#st').textContent=t};
+const fbPw=p=>'dt#'+p+'#team';            /* Firebase ต้องการรหัสอย่างน้อย 6 ตัว */
+const findUser=c=>USERS.find(u=>u.code===String(c).trim().toLowerCase());
 
-/* ---------- storage: shared db, or this phone only ---------- */
-const local={save(j){jobs=jobs.filter(x=>x.id!==j.id).concat(j);ls.set('jobs',jobs);render()},del(id){jobs=jobs.filter(x=>x.id!==id);ls.set('jobs',jobs);render()}};
-async function save(j){j.updatedAt=Date.now();j.updatedBy=me;
-  if(!db)return local.save(j);
-  try{await db.doc('jobs/'+j.id).set(j);status('บันทึกแล้ว ทุกคนในทีมเห็นทันที')}catch(e){status('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}}
-async function remove(id){if(!db)return local.del(id);try{await db.doc('jobs/'+id).delete()}catch(e){status('ลบไม่สำเร็จ')}}
+/* ---------- backend: Firebase (shared) or this device only ---------- */
+const hash=async s=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch{return 'p:'+s}};
+const LocalB={
+  async login(u,p){const saved=ls.get('pw:'+u.code,null);const ok=saved?saved===await hash(u.code+':'+p):p===u.code.slice(-3);if(!ok)throw 0;ls.set('sess',u.code);return u},
+  async resume(){const u=findUser(ls.get('sess',''));return u||null},
+  async logout(){ls.del('sess')},
+  async changePw(u,o,n){await this.login(u,o);ls.set('pw:'+u.code,await hash(u.code+':'+n))},
+  watch(cb){cb(ls.get('jobs',[]));return()=>{}},
+  async save(j){jobs=jobs.filter(x=>x.id!==j.id).concat(j);ls.set('jobs',jobs);render()},
+  async del(id){jobs=jobs.filter(x=>x.id!==id);ls.set('jobs',jobs);render()}};
+let FB=null;
+async function loadFirebase(){
+  const v='10.12.5',load=s=>new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://www.gstatic.com/firebasejs/'+v+'/firebase-'+s+'-compat.js';e.onload=ok;e.onerror=no;document.head.append(e)});
+  await load('app');await load('auth');await load('firestore');
+  firebase.initializeApp(FIREBASE_CONFIG);const auth=firebase.auth(),fs=firebase.firestore();
+  const mail=u=>u.code+'@'+MAIL_DOMAIN;
+  FB={
+    async login(u,p){await auth.signInWithEmailAndPassword(mail(u),fbPw(p));return u},
+    resume(){return new Promise(ok=>{const off=auth.onAuthStateChanged(a=>{off();ok(a?USERS.find(u=>mail(u)===a.email)||null:null)})})},
+    async logout(){await auth.signOut()},
+    async changePw(u,o,n){const a=auth.currentUser;await a.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(mail(u),fbPw(o)));await a.updatePassword(fbPw(n))},
+    watch(cb,err){return fs.collection('jobs').onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),err)},
+    async save(j){await fs.collection('jobs').doc(j.id).set(j)},
+    async del(id){await fs.collection('jobs').doc(id).delete()}};
+  return FB;
+}
+let B=LocalB;
 
 /* ---------- UI ---------- */
 const open=()=>jobs.filter(j=>j.status!=='เสร็จ');
@@ -161,28 +255,29 @@ function drawStats(){
   const o=open(),c=[['🔥 ด่วน',o.filter(j=>j.urgent).length,'ด่วน',1],['ค้าง',o.filter(j=>j.status==='ค้าง').length,'ค้าง'],['ใหม่',o.filter(j=>j.status==='ใหม่').length,'ใหม่'],['นัดพรุ่งนี้',o.filter(j=>j.apptDate===ds(1)).length,'นัด']];
   $('#stats').innerHTML=c.map(([l,n,f,h])=>'<button class="st'+(h?' hot':'')+'" data-f="'+f+'"><span class="n">'+n+'</span><small>'+l+'</small></button>').join('');
 }
-const FILTERS=['งานที่ยังไม่เสร็จ','ด่วน','ค้าง','ใหม่','กำลังทำ','นัด','เสร็จ','ทั้งหมด'];
+const FILTERS=['งานที่ยังไม่เสร็จ','งานของฉัน','ด่วน','ค้าง','ใหม่','กำลังทำ','นัด','เสร็จ','ทั้งหมด'];
 function drawFilters(){$('#fs').innerHTML=FILTERS.map(f=>'<button class="chip" aria-pressed="'+(f===fS)+'">'+f+'</button>').join('')}
 function pass(j){
   if(fO&&j.owner!==fO)return false;if(fT&&j.type!==fT)return false;
-  switch(fS){case'ทั้งหมด':return true;case'งานที่ยังไม่เสร็จ':return j.status!=='เสร็จ';case'ด่วน':return j.urgent&&j.status!=='เสร็จ';
-   case'นัด':return j.apptDate&&j.apptDate>=ds(0)&&j.status!=='เสร็จ';default:return j.status===fS}}
+  switch(fS){case'ทั้งหมด':return true;case'งานที่ยังไม่เสร็จ':return j.status!=='เสร็จ';case'งานของฉัน':return j.owner===user.name&&j.status!=='เสร็จ';
+   case'ด่วน':return j.urgent&&j.status!=='เสร็จ';case'นัด':return j.apptDate&&j.apptDate>=ds(0)&&j.status!=='เสร็จ';default:return j.status===fS}}
 function card(j){
-  const late=j.due&&j.due<ds(0)&&j.status!=='เสร็จ';
-  return '<button class="job'+(j.urgent&&j.status!=='เสร็จ'?' urg':'')+'" data-id="'+esc(j.id)+'">'+
+  const late=j.due&&j.due<ds(0)&&j.status!=='เสร็จ',u=j.urgent&&j.status!=='เสร็จ',p=Math.max(0,Math.min(100,+j.progress||0));
+  return '<button class="job'+(u?' urg':'')+'" data-id="'+esc(j.id)+'">'+
   '<div class="jt"><h3>'+esc(j.project)+'</h3><span class="no">#'+esc(j.no)+'</span></div>'+
-  '<div class="tags">'+(j.urgent&&j.status!=='เสร็จ'?'<span class="tg r">ด่วน</span>':'')+'<span class="tg s-'+esc(j.status)+'">'+esc(j.status)+'</span><span class="tg">'+esc(j.type)+'</span><span class="tg">👤 '+esc(j.owner)+'</span></div>'+
+  '<div class="tags">'+(u?'<span class="tg r">ด่วน</span>':'')+'<span class="tg s-'+esc(j.status)+'">'+esc(j.status)+'</span><span class="tg">'+esc(j.type)+'</span><span class="tg">👤 '+esc(j.owner)+'</span></div>'+
   (j.detail?'<p class="det">'+esc(j.detail)+'</p>':'')+
-  '<div class="pg" aria-label="ความคืบหน้า '+(+j.progress||0)+'%"><i style="width:'+(+j.progress||0)+'%"></i></div>'+
-  '<div class="meta"><span>'+(+j.progress||0)+'%</span>'+(j.due?'<span'+(late?' style="color:var(--red);font-weight:600"':'')+'>ส่ง '+fmt(j.due)+(late?' (เลยกำหนด)':'')+'</span>':'')+
+  '<div class="pg" aria-label="ความคืบหน้า '+p+'%"><i style="width:'+p+'%"></i></div>'+
+  '<div class="meta"><span>'+p+'%</span>'+(j.due?'<span'+(late?' style="color:var(--red);font-weight:600"':'')+'>ส่ง '+fmt(j.due)+(late?' (เลยกำหนด)':'')+'</span>':'')+
   (j.apptDate?'<span>📅 นัด '+fmt(j.apptDate)+' '+esc(j.apptTime||'')+' '+esc(j.place||'')+'</span>':'')+(j.note?'<span>📝 '+esc(j.note)+'</span>':'')+'</div></button>';
 }
 function render(){
+  if(!user)return;
   drawStats();drawFilters();
   const a=jobs.filter(pass).sort((x,y)=>(y.urgent&&y.status!=='เสร็จ')-(x.urgent&&x.status!=='เสร็จ')||STS.indexOf(x.status)-STS.indexOf(y.status)||(x.due||'9').localeCompare(y.due||'9'));
   $('#list').innerHTML=a.length?a.map(card).join(''):'<div class="empty">'+(jobs.length?'ไม่มีงานในหมวดนี้':'ยังไม่มีงาน กด “+ เพิ่มงาน” เพื่อเริ่มได้เลยค่ะ')+'</div>';
-  const s=summary();$('#sum').textContent=s;$('#line').href='https://line.me/R/share?text='+encodeURIComponent(s);
-  const n=new Date();$('#ban').classList.toggle('on',n.getHours()*60+n.getMinutes()>=16*60+50&&n.getDay()!==0);
+  if(isAdmin()){const s=summary();$('#sum').textContent=s;$('#line').href='https://line.me/R/share?text='+encodeURIComponent(s);
+    const n=new Date();$('#ban').classList.toggle('on',n.getHours()*60+n.getMinutes()>=16*60+50&&n.getDay()!==0)}
 }
 function summary(){
   const o=open(),L=j=>'#'+j.no+' '+j.project+' ('+j.type+') · '+j.owner+' · '+(+j.progress||0)+'%'+(j.note?'\n   📝 '+j.note:'');
@@ -198,38 +293,68 @@ function summary(){
   return s+(jobs.length?'':'\n\n(ยังไม่มีงานในระบบ)');
 }
 
-/* ---------- form ---------- */
-const F=$('#form');
+/* ---------- job form ---------- */
+const F=$('#form'),show=id=>$(id).classList.add('on'),hide=id=>$(id).classList.remove('on');
 function openForm(j){
-  editId=j?j.id:null;$('#fh').textContent=j?'แก้ไขงาน #'+j.no:'เพิ่มงาน';$('#delrow').style.display=j?'':'none';
-  const v=j||{type:'รับเหมา',owner:me==='เจ้านาย'?'อานา':me,status:'ใหม่',progress:0};
-  for(const el of F.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!v[el.name];else el.value=v[el.name]??''}
+  editId=j?j.id:null;const ed=!j||canEdit(j);
+  $('#fh').textContent=j?(ed?'แก้ไขงาน #':'งาน #')+j.no:'เพิ่มงาน';
+  $('#rot').hidden=ed;$('#savebtn').hidden=!ed;$('#delrow').style.display=j&&isAdmin()?'':'none';
+  const v=j||{type:'รับเหมา',owner:user.role==='admin'&&user.name==='เจ้านาย'?'อานา':user.name,status:'ใหม่',progress:0};
+  for(const el of F.elements){if(!el.name)continue;el.disabled=!ed;if(el.type==='checkbox')el.checked=!!v[el.name];else el.value=v[el.name]??''}
+  F.owner.disabled=!isAdmin();
   F.progress.value=+v.progress||0;$('#pv').textContent=F.progress.value+'%';
-  $('#ov').classList.add('on');setTimeout(()=>F.project.focus(),50);
+  show('#ov');if(ed)setTimeout(()=>F.project.focus(),50);
 }
-const close=()=>{$('#ov').classList.remove('on');editId=null};
+const close=()=>{hide('#ov');hide('#pwo');hide('#tmo');editId=null};
 F.progress.addEventListener('input',()=>{$('#pv').textContent=F.progress.value+'%'});
-F.addEventListener('submit',e=>{e.preventDefault();
-  const old=jobs.find(x=>x.id===editId),j=old?{...old}:{id:'j'+Date.now()+Math.random().toString(36).slice(2,6),no:Math.max(0,...jobs.map(x=>+x.no||0))+1,createdAt:ds(0)};
+F.addEventListener('submit',async e=>{e.preventDefault();
+  const old=jobs.find(x=>x.id===editId);if(old&&!canEdit(old))return;
+  const j=old?{...old}:{id:'j'+Date.now()+Math.random().toString(36).slice(2,6),no:Math.max(0,...jobs.map(x=>+x.no||0))+1,createdAt:ds(0)};
   for(const el of F.elements){if(!el.name)continue;j[el.name]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value.trim()}
+  if(!isAdmin())j.owner=user.name;
   if(j.progress===100&&j.status!=='เสร็จ')j.status='เสร็จ';
   if(j.status==='เสร็จ'){j.progress=100;if(!old||old.status!=='เสร็จ')j.doneAt=ds(0)}else{j.doneAt='';if(j.status==='ใหม่'&&j.progress>0)j.status='กำลังทำ'}
-  close();save(j);
+  j.updatedAt=Date.now();j.updatedBy=user.name;close();
+  try{await B.save(j);status(B===LocalB?'บันทึกแล้ว (ในเครื่องนี้)':'บันทึกแล้ว ทุกคนในทีมเห็นทันที')}catch{status('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}
 });
-$('#cancel').addEventListener('click',close);
-$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-let armed=0;$('#del').addEventListener('click',()=>{if(!armed){armed=1;$('#del').textContent='กดอีกครั้งเพื่อยืนยันลบ';setTimeout(()=>{armed=0;$('#del').textContent='ลบงานนี้'},3000);return}
-  const id=editId;armed=0;$('#del').textContent='ลบงานนี้';close();remove(id)});
+let armed=0;$('#del').addEventListener('click',async()=>{if(!isAdmin())return;if(!armed){armed=1;$('#del').textContent='กดอีกครั้งเพื่อยืนยันลบ';setTimeout(()=>{armed=0;$('#del').textContent='ลบงานนี้'},3000);return}
+  const id=editId;armed=0;$('#del').textContent='ลบงานนี้';close();try{await B.del(id)}catch{status('ลบไม่สำเร็จ')}});
 
-/* ---------- events ---------- */
-$('#me').innerHTML=TEAM.map(p=>'<option'+(p===me?' selected':'')+'>'+p+'</option>').join('');
+/* ---------- login / account ---------- */
+function enter(u){
+  user=u;$('#login').hidden=true;$('#appv').hidden=false;
+  $('#who').innerHTML=esc(u.name)+(u.role==='admin'?' <span class="role">หัวหน้า</span>':'');
+  document.querySelectorAll('[data-admin]').forEach(e=>e.hidden=u.role!=='admin');
+  fS=u.role==='admin'?'งานที่ยังไม่เสร็จ':'งานของฉัน';
+  if(unsub)unsub();
+  const t=setTimeout(()=>status('โหลดข้อมูลช้า ลองเปิดหน้าใหม่อีกครั้ง'),10000);
+  unsub=B.watch(a=>{clearTimeout(t);jobs=a;render()},()=>{clearTimeout(t);status('โหลดข้อมูลไม่ได้ ลองออกแล้วเข้าสู่ระบบใหม่')});
+  if(B===LocalB)status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)');
+  render();
+}
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#le').textContent='';
+  const u=findUser($('#lu').value);if(!u){$('#le').textContent='ไม่พบชื่อผู้ใช้นี้';return}
+  try{await B.login(u,$('#lp').value);$('#lp').value='';enter(u)}catch{$('#le').textContent='รหัสผ่านไม่ถูกต้อง'}});
+$('#mb').addEventListener('click',()=>{const on=$('#menu').classList.toggle('on');$('#mb').setAttribute('aria-expanded',String(on))});
+document.addEventListener('click',e=>{if(!e.target.closest('#menu,#mb'))$('#menu').classList.remove('on')});
+$('#mout').addEventListener('click',async()=>{await B.logout();if(unsub)unsub();user=null;jobs=[];$('#appv').hidden=true;$('#login').hidden=false;$('#menu').classList.remove('on')});
+$('#mpw').addEventListener('click',()=>{$('#menu').classList.remove('on');$('#pwf').reset();$('#pe').textContent='';show('#pwo')});
+$('#pwf').addEventListener('submit',async e=>{e.preventDefault();const n=$('#p1').value;
+  if(n!==$('#p2').value){$('#pe').textContent='รหัสใหม่ 2 ช่องไม่ตรงกัน';return}
+  try{await B.changePw(user,$('#p0').value,n);close();status('เปลี่ยนรหัสผ่านแล้ว ครั้งหน้าใช้รหัสใหม่นะคะ')}catch{$('#pe').textContent='รหัสผ่านเดิมไม่ถูกต้อง'}});
+$('#mteam').addEventListener('click',()=>{$('#menu').classList.remove('on');
+  $('#tml').innerHTML=USERS.map(u=>'<li><span><b>'+esc(u.name)+'</b> · '+(u.role==='admin'?'หัวหน้า':'ทีม')+'</span><span>'+esc(u.code)+'</span></li>').join('');show('#tmo')});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+$('#cancel').addEventListener('click',close);
+for(const o of ['#ov','#pwo','#tmo'])$(o).addEventListener('click',e=>{if(e.target===$(o))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+/* ---------- filters / buttons ---------- */
 $('#fown').innerHTML=TEAM.map(p=>'<option>'+p+'</option>').join('');
 $('#fo').innerHTML='<option value="">ทุกคน</option>'+TEAM.map(p=>'<option>'+p+'</option>').join('');
-$('#me').addEventListener('change',e=>{me=e.target.value;ls.set('me',me)});
 $('#fo').addEventListener('change',e=>{fO=e.target.value;render()});
 $('#ft').addEventListener('change',e=>{fT=e.target.value;render()});
-$('#fs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;fS=b.textContent;ls.set('fS',fS);render()});
+$('#fs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;fS=b.textContent;render()});
 $('#stats').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;fS=b.dataset.f;render();$('#fs').scrollIntoView({behavior:'smooth',block:'start'})});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('.job');if(b)openForm(jobs.find(j=>j.id===b.dataset.id))});
 $('#add').addEventListener('click',()=>openForm(null));
@@ -237,12 +362,9 @@ $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writ
 setInterval(render,60000);
 
 /* ---------- start ---------- */
-render();
 (async()=>{
-  const t=setTimeout(()=>{if(!db){jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)')}},10000);
-  try{db=window.claude&&await window.claude.use('db')}catch{db=null}
-  if(!db){clearTimeout(t);jobs=ls.get('jobs',[]);render();status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)');return}
-  db.collection('jobs').onSnapshot(snap=>{clearTimeout(t);jobs=snap.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{clearTimeout(t);status('โหลดข้อมูลทีมไม่ได้ ลองเปิดหน้าใหม่อีกครั้ง')});
+  if(FIREBASE_CONFIG){try{B=await loadFirebase()}catch{B=LocalB;$('#le').textContent='เชื่อมต่อฐานข้อมูลไม่ได้ ตอนนี้ใช้แบบในเครื่องไปก่อน'}}
+  const u=await B.resume();if(u)enter(u);
 })();
 }
 </script>
