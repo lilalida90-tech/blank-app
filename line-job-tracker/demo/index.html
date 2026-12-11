@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตัวอย่างบอทเลขาอานา</title>
+<meta name="claude:search" content="ตัวอย่างบอทไลน์สำหรับติดตามงานรับเหมาและเขียนแบบ จำลองหน้าแชท LINE Official Account พร้อมริชเมนู 6 ปุ่มด้านล่าง กดปุ่มแล้วบอทตอบสรุปงาน งานด่วน งานค้าง และงานของฉัน พิมพ์คำสั่งอัปเดตความคืบหน้าได้ และกดจำลองการส่งสรุปอัตโนมัติตอนเย็น คล้ายแชทบอทร้านค้าในไลน์">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly office tool, plain Thai, shows exactly what the team will see
+   IDEA: the LINE chat itself, with a blueprint-style rich menu (drafting + contracting work)
+   PICTURE: a working phone with chat + 6-button menu, the page's main object
+   COLOUR and TYPE: blueprint navy + safety yellow menu, LINE green bubbles; Prompt for headings, Sarabun body
+   LAYOUT: phone first; short how-to beside it on wide screens, below it on phones */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2f7,#0e1420);--ink:light-dark(#13203a,#e6ecf5);--mut:light-dark(#55627a,#9aa7bd);
+--card:light-dark(#fff,#18202e);--line:light-dark(#d6dde8,#2a3446);
+--navy:#12305a;--navy2:#1c4580;--yel:#ffc629;--grn:#06c755;
+--chat:light-dark(#8aa6cf,#1b2331);--bot:light-dark(#fff,#2c3546);--botink:light-dark(#13203a,#e9eef6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.rm b,.top b{font-family:Prompt,Sarabun,sans-serif;font-weight:600}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,12px);display:grid;grid-template-columns:400px minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 18px}
+/* phone */
+.ph{background:#0b0f17;border-radius:34px;padding:10px;box-shadow:0 20px 50px -20px #0b1a3a88}
+.scr{border-radius:26px;overflow:hidden;display:flex;flex-direction:column;height:min(780px,88vh);background:var(--chat)}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px;background:light-dark(#fff,#151b26);color:var(--ink);border-bottom:1px solid var(--line)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--navy);display:grid;place-items:center;flex:none}
+.top small{display:block;color:var(--grn);font-size:13px;line-height:1.2}
+.msgs{flex:1;overflow-y:auto;padding:14px 10px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:84%;padding:9px 12px;border-radius:16px;white-space:pre-wrap;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.b{align-self:flex-start;background:var(--bot);color:var(--botink);border-top-left-radius:4px}
+.u{align-self:flex-end;background:var(--grn);color:#fff;border-top-right-radius:4px}
+.who{font-size:12px;color:light-dark(#fff,#9aa7bd);margin:4px 2px -4px;align-self:flex-start}
+.who.r{align-self:flex-end}
+.push{align-self:center;font-size:12px;background:#0006;color:#fff;padding:3px 10px;border-radius:10px}
+.in{display:flex;gap:6px;padding:8px;background:light-dark(#fff,#151b26);border-top:1px solid var(--line)}
+.in input{flex:1;font:16px Sarabun,sans-serif;padding:9px 12px;border-radius:20px;border:1px solid var(--line);background:light-dark(#f3f5f9,#0e1420);color:var(--ink)}
+.in button,.tg{font:600 15px Prompt,sans-serif;border:0;cursor:pointer}
+.in button{background:var(--grn);color:#fff;border-radius:20px;padding:0 16px;min-height:44px}
+/* rich menu */
+.rm{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;background:var(--navy);
+background-image:linear-gradient(#ffffff0d 1px,transparent 1px),linear-gradient(90deg,#ffffff0d 1px,transparent 1px);background-size:18px 18px}
+.rm.off{display:none}
+.rm button{min-height:84px;border:1.5px solid #ffffff2e;border-radius:12px;background:#ffffff12;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 14px Prompt,sans-serif;padding:6px}
+.rm button.hot{background:var(--yel);color:var(--navy);border-color:var(--yel)}
+.rm button:active{transform:scale(.96)}
+.rm svg{width:28px;height:28px}
+.tg{width:100%;background:light-dark(#fff,#151b26);color:var(--ink);padding:10px;border-top:1px solid var(--line);min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+/* side */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+h2{font-size:19px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 15px Prompt,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.big{width:100%;min-height:50px;border-radius:12px;border:0;background:var(--yel);color:var(--navy);font:600 16px Prompt,sans-serif;cursor:pointer;margin-top:6px}
+.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+ol,ul{margin:6px 0 0;padding-left:20px}li{margin:3px 0}
+code{background:light-dark(#eef2f7,#0e1420);padding:1px 6px;border-radius:6px;font-family:Sarabun,sans-serif;font-weight:600;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.ph{max-width:420px;margin:0 auto;width:100%}}
+@media(max-width:460px){.ph{padding:6px;border-radius:26px}.scr{border-radius:20px}.rm button{min-height:74px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.m{animation:pop .22s ease-out}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="ph"><div class="scr">
+      <div class="top">
+        <div class="av"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffc629" stroke-width="2.2"><path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5"/></svg></div>
+        <div><b>เลขาอานา</b><small>บัญชีทางการ · ตัวอย่าง</small></div>
+      </div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <form class="in" id="f"><input id="t" placeholder="พิมพ์ เช่น งาน 2 80%" autocomplete="off" aria-label="พิมพ์ข้อความ"><button>ส่ง</button></form>
+      <div class="rm" id="rm">
+        <button class="hot" data-c="สรุป"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>สรุปวันนี้</button>
+        <button data-c="งานด่วน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 2 1 3 3 3 3"/></svg>งานด่วน</button>
+        <button data-c="งานค้าง"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>งานค้าง</button>
+        <button data-c="งานของฉัน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>งานของฉัน</button>
+        <button data-c="นัดหมาย"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>นัดหมาย</button>
+        <button data-c="เพิ่มงาน"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>เพิ่มงาน</button>
+      </div>
+      <button class="tg" id="tg" aria-expanded="true">เมนู ▾</button>
+    </div></div>
+  </div>
+
+  <div>
+    <h1>ตัวอย่างบอทเลขาอานา</h1>
+    <p class="sub">ลองกดปุ่มเมนูในโทรศัพท์ได้เลย ข้อความที่เห็นคือสิ่งที่ทีมจะเห็นในไลน์จริง</p>
+
+    <div class="card">
+      <h2>ตอนนี้คุณคือ</h2>
+      <div class="chips" id="who"></div>
+      <p class="note">เปลี่ยนคน แล้วกด “งานของฉัน” จะเห็นงานของคนนั้น</p>
+    </div>
+
+    <div class="card">
+      <h2>ส่งสรุปเองตอน 16:50</h2>
+      <p style="margin:0">ของจริงบอทส่งเข้าแชทเจ้านายเองทุกวัน (เว้นวันอาทิตย์) ไม่ต้องกด</p>
+      <button class="big" id="auto">จำลองเวลา 16:50</button>
+    </div>
+
+    <div class="card">
+      <h2>พิมพ์อัปเดตงานได้แบบนี้</h2>
+      <ul>
+        <li><code>งาน 2 80%</code> อัปเดตความคืบหน้า</li>
+        <li><code>งาน 3 เสร็จ</code> หรือ <code>ค้าง</code> / <code>กำลังทำ</code></li>
+        <li><code>งาน 4 ด่วน</code> หรือ <code>ไม่ด่วน</code></li>
+        <li><code>งาน 1 รอลูกค้าเลือกกระเบื้อง</code> จดโน้ต</li>
+        <li><code>ใหม่/เขียนแบบ/บ้านคุณเอ/แบบขยายห้องครัว/ข้าว</code> เพิ่มงาน</li>
+      </ul>
+      <button class="big ghost" id="reset">เริ่มใหม่</button>
+      <p class="note">งานในหน้านี้เป็นข้อมูลตัวอย่าง ไม่ได้ส่งไปที่ไลน์จริง</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const TEAM=['อานา','เอิร์น','ข้าว','เจ้านาย'];
+const d0=new Date();const ds=n=>{const d=new Date(d0);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const TH=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const fmt=s=>{const[y,m,d]=s.split('-').map(Number);return d+' '+TH[m-1]};
+const seed=()=>[
+ {id:1,type:'รับเหมา',project:'บ้านคุณสมชาย บางนา',detail:'ปูกระเบื้องห้องน้ำชั้น 2',status:'กำลังทำ',urgent:true,owner:'เอิร์น',progress:60,due:ds(2),appt:{date:ds(1),time:'09:30',place:'หน้างานบางนา'},note:''},
+ {id:2,type:'เขียนแบบ',project:'ร้านกาแฟ ซอยอารีย์',detail:'แบบตกแต่งภายใน + ผังไฟ',status:'กำลังทำ',urgent:false,owner:'อานา',progress:40,due:ds(5),appt:null,note:''},
+ {id:3,type:'รับเหมา',project:'ทาวน์โฮม รามอินทรา',detail:'ซ่อมหลังคารั่ว',status:'ค้าง',urgent:false,owner:'ข้าว',progress:20,due:ds(-1),appt:null,note:'รอช่างหลังคาว่าง'},
+ {id:4,type:'เขียนแบบ',project:'อาคารพาณิชย์ 3 ชั้น นนทบุรี',detail:'แบบขออนุญาตก่อสร้าง',status:'ใหม่',urgent:true,owner:'อานา',progress:0,due:ds(3),appt:{date:ds(1),time:'14:00',place:'ออฟฟิศลูกค้า นนทบุรี'},note:''},
+ {id:5,type:'รับเหมา',project:'คอนโด สุขุมวิท 50',detail:'ติดตั้งบิวท์อินห้องนอน',status:'เสร็จ',urgent:false,owner:'เอิร์น',progress:100,due:ds(0),appt:null,note:'',doneToday:true},
+ {id:6,type:'เขียนแบบ',project:'บ้านพักตากอากาศ หัวหิน',detail:'แก้แบบตามคอมเมนต์รอบ 2',status:'ค้าง',urgent:false,owner:'ข้าว',progress:70,due:ds(4),appt:null,note:'รอลูกค้าตอบ'}];
+let jobs=seed(),me='อานา';
+const $=s=>document.querySelector(s),box=$('#msgs');
+const add=(txt,cls,who)=>{if(who){const w=document.createElement('div');w.className='who'+(cls==='u'?' r':'');w.textContent=who;box.append(w)}const m=document.createElement('div');m.className='m '+cls;m.textContent=txt;box.append(m);box.scrollTop=box.scrollHeight};
+const tag=j=>(j.urgent?'🔥':'')+'#'+j.id+' '+j.project+' ('+j.type+')';
+const line=j=>tag(j)+'\n   '+j.detail+' · '+j.owner+' · '+j.progress+'%'+(j.note?'\n   📝 '+j.note:'');
+const sec=(h,a,f=line)=>a.length?'\n\n'+h+' ('+a.length+')\n'+a.map(f).join('\n'):'';
+const open=()=>jobs.filter(j=>j.status!=='เสร็จ');
+const apptLine=j=>'⏰ '+j.appt.time+' '+j.project+'\n   📍 '+j.appt.place+' · '+j.owner;
+function summary(){
+  const o=open(),late=o.filter(j=>j.due<=ds(2));
+  let s='📋 สรุปงานวันที่ '+fmt(ds(0));
+  s+=sec('🔥 งานด่วน',o.filter(j=>j.urgent));
+  s+=sec('⏳ งานค้าง',o.filter(j=>j.status==='ค้าง'));
+  s+=sec('🆕 งานใหม่',o.filter(j=>j.status==='ใหม่'));
+  s+=sec('✅ เสร็จวันนี้',jobs.filter(j=>j.doneToday),j=>'#'+j.id+' '+j.project+' · '+j.owner);
+  s+=sec('⚠️ ใกล้/เลยกำหนดส่ง',late,j=>'#'+j.id+' '+j.project+' ส่ง '+fmt(j.due)+(j.due<ds(0)?' (เลยแล้ว)':''));
+  s+=sec('📅 นัดพรุ่งนี้',o.filter(j=>j.appt&&j.appt.date===ds(1)),apptLine);
+  s+='\n\n👥 งานที่ถือ: '+TEAM.map(p=>p+' '+o.filter(j=>j.owner===p).length).join(' · ');
+  return s;
+}
+function bot(t){
+  t=t.trim();let m;
+  if(t==='สรุป')return summary();
+  if(t==='งานด่วน'){const a=open().filter(j=>j.urgent);return a.length?'🔥 งานด่วน '+a.length+' งาน\n\n'+a.map(line).join('\n\n'):'ไม่มีงานด่วนตอนนี้ 👍'}
+  if(t==='งานค้าง'){const a=open().filter(j=>j.status==='ค้าง');return a.length?'⏳ งานค้าง '+a.length+' งาน\n\n'+a.map(line).join('\n\n'):'ไม่มีงานค้าง 👍'}
+  if(t==='งานของฉัน'){const a=open().filter(j=>j.owner===me);return a.length?'👤 งานของ'+me+' '+a.length+' งาน\n\n'+a.map(line).join('\n\n'):me+' ไม่มีงานค้างอยู่ 🎉'}
+  if(t==='นัดหมาย'){const a=open().filter(j=>j.appt&&j.appt.date>=ds(0)).sort((x,y)=>(x.appt.date+x.appt.time).localeCompare(y.appt.date+y.appt.time));return a.length?'📅 นัดที่จะถึง\n\n'+a.map(j=>fmt(j.appt.date)+' '+apptLine(j)).join('\n\n'):'ยังไม่มีนัดค่ะ'}
+  if(t==='เพิ่มงาน')return 'พิมพ์ตามแบบนี้ได้เลยค่ะ 👇\n\nใหม่/ประเภท/ชื่อโครงการ/รายละเอียด/เจ้าของงาน\n\nตัวอย่าง\nใหม่/รับเหมา/บ้านคุณบี/ทาสีรั้ว/เอิร์น';
+  if(m=t.match(/^ใหม่\s*\/(.+)$/)){const p=m[1].split('/').map(s=>s.trim());
+    if(p.length<4)return 'ใส่ไม่ครบค่ะ ต้องมี ประเภท/โครงการ/รายละเอียด/เจ้าของงาน';
+    const type=/เขียน/.test(p[0])?'เขียนแบบ':'รับเหมา',owner=TEAM.find(x=>p[3].includes(x))||me;
+    const j={id:Math.max(0,...jobs.map(j=>j.id))+1,type,project:p[1],detail:p[2],status:'ใหม่',urgent:false,owner,progress:0,due:ds(7),appt:null,note:''};
+    jobs.push(j);return '✅ เพิ่มงานแล้ว\n'+line(j)};
+  if(m=t.match(/^งาน\s*(\d+)\s+(.+)$/)){const j=jobs.find(x=>x.id==m[1]),v=m[2].trim();
+    if(!j)return 'ไม่เจองาน #'+m[1]+' ค่ะ';
+    let p=v.match(/^(\d{1,3})\s*%$/);
+    if(p){j.progress=Math.min(100,+p[1]);if(j.progress===100){j.status='เสร็จ';j.doneToday=true}else if(j.status==='ใหม่')j.status='กำลังทำ';return '👍 #'+j.id+' '+j.project+' → '+j.progress+'%'}
+    if(['เสร็จ','ค้าง','กำลังทำ'].includes(v)){j.status=v;if(v==='เสร็จ'){j.progress=100;j.doneToday=true}return '👍 #'+j.id+' '+j.project+' → '+v}
+    if(v==='ด่วน'||v==='ไม่ด่วน'){j.urgent=v==='ด่วน';return (j.urgent?'🔥 ตั้งเป็นงานด่วน':'ตั้งเป็นไม่ด่วน')+' #'+j.id}
+    j.note=v;return '📝 จดโน้ตให้ #'+j.id+' แล้วค่ะ'}
+  if(/^(วิธีใช้|help)$/i.test(t))return 'กดปุ่มเมนูด้านล่าง หรือพิมพ์\n• งาน 2 80%\n• งาน 3 เสร็จ / ค้าง\n• งาน 4 ด่วน\n• ใหม่/ประเภท/โครงการ/รายละเอียด/เจ้าของ';
+  return '📝 บันทึกรายงานจาก'+me+'แล้วค่ะ\n(พิมพ์ “วิธีใช้” เพื่อดูคำสั่ง)';
+}
+const send=t=>{if(!t.trim())return;add(t,'u',me);setTimeout(()=>add(bot(t),'b'),350)};
+const hello=()=>{box.innerHTML='';add('สวัสดีค่ะ เลขาอานาเองค่ะ 🙏\nกดปุ่มเมนูด้านล่างเพื่อดูงาน หรือพิมพ์อัปเดตงานได้เลยค่ะ','b','เลขาอานา')};
+const who=$('#who');
+const drawWho=()=>{who.innerHTML=TEAM.map(p=>'<button class="chip" aria-pressed="'+(p===me)+'">'+p+'</button>').join('')};
+who.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;me=b.textContent;drawWho()});
+$('#rm').addEventListener('click',e=>{const b=e.target.closest('button');if(b)send(b.dataset.c)});
+$('#f').addEventListener('submit',e=>{e.preventDefault();const i=$('#t');send(i.value);i.value=''});
+$('#tg').addEventListener('click',()=>{const r=$('#rm'),off=r.classList.toggle('off');$('#tg').textContent=off?'เมนู ▴':'เมนู ▾';$('#tg').setAttribute('aria-expanded',String(!off))});
+$('#auto').addEventListener('click',()=>{const p=document.createElement('div');p.className='push';p.textContent='16:50 · ส่งถึงเจ้านายอัตโนมัติ';box.append(p);add(summary(),'b','เลขาอานา')});
+$('#reset').addEventListener('click',()=>{jobs=seed();hello()});
+drawWho();hello();
+}
+</script>
+</body>
+</html>
