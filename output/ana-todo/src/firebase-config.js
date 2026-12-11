@@ -2,8 +2,8 @@
 // เอามาจาก Firebase Console > Project settings > Your apps > Web app > firebaseConfig
 // ขั้นตอนทั้งหมดอยู่ในไฟล์ WEB-SETUP.md
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyCj6IexOYWN_Gd2MpodKFMdBUez0ifnenU",
+  authDomain: "analida-to-do-list.firebaseapp.com",
+  projectId: "analida-to-do-list",
+  appId: "1:320001829045:web:88f07188f02224939076fc"
 };
