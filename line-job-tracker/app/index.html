@@ -133,7 +133,7 @@ header{position:relative}
   <div class="bar" id="fs" role="group" aria-label="กรองสถานะ"></div>
   <div class="row2">
     <select id="fo" aria-label="กรองเจ้าของงาน"></select>
-    <select id="ft" aria-label="กรองประเภทงาน"><option value="">ทุกประเภท</option><option>รับเหมา</option><option>เขียนแบบ</option></select>
+    <select id="ft" aria-label="กรองประเภทงาน"><option value="">ทุกประเภท</option><option>รับเหมา</option><option>เขียนแบบ</option><option>อื่นๆ</option></select>
   </div>
   <div class="list" id="list"><div class="empty">กำลังโหลดงาน…</div></div>
 
@@ -155,7 +155,7 @@ header{position:relative}
     <h2 id="fh">เพิ่มงาน</h2>
     <p class="ro" id="rot" hidden>งานนี้เป็นของคนอื่น ดูได้อย่างเดียว</p>
     <div class="f">
-      <label>ประเภท<select name="type"><option>รับเหมา</option><option>เขียนแบบ</option></select></label>
+      <label>ประเภท<select name="type"><option>รับเหมา</option><option>เขียนแบบ</option><option>อื่นๆ</option></select></label>
       <label>เจ้าของงาน<select name="owner" id="fown"></select></label>
       <label class="w">ชื่อโครงการ / ลูกค้า<input name="project" required placeholder="เช่น บ้านคุณสมชาย บางนา"></label>
       <label class="w">รายละเอียดงาน<input name="detail" placeholder="เช่น ปูกระเบื้องห้องน้ำชั้น 2"></label>
@@ -249,6 +249,32 @@ async function loadFirebase(){
 }
 let B=LocalB;
 
+/* งานตั้งต้นที่อานาส่งมา (นำเข้าอัตโนมัติครั้งเดียวต่อเครื่อง ไม่ซ้ำ) */
+const SEED_KEY='seed-2026-12-11';
+const SEED=[
+ {id:'s01',type:'รับเหมา',project:'คุณบุ๋ม',detail:'',status:'ค้าง',owner:'อานา'},
+ {id:'s02',type:'รับเหมา',project:'รง.4 ซัมกวาง',detail:'ให้คำตอบ รง.4',status:'ค้าง',owner:'อานา',note:'พี่โป้ไปเคลียร์ให้',apptDate:'2026-12-16',apptTime:'09:30'},
+ {id:'s03',type:'รับเหมา',project:'คัดสรรเซอร์วิส',detail:'',status:'ค้าง',owner:'อานา'},
+ {id:'s04',type:'เขียนแบบ',project:'คุณตี๋',detail:'',status:'ค้าง',owner:'ข้าว'},
+ {id:'s05',type:'เขียนแบบ',project:'เต็นท์รถ',detail:'',status:'ค้าง',owner:'ข้าว'},
+ {id:'s06',type:'เขียนแบบ',project:'รองดอกรัก',detail:'',status:'ค้าง',owner:'เอิร์น'},
+ {id:'s07',type:'เขียนแบบ',project:'BOQ ช่างหมึก',detail:'',status:'ค้าง',owner:'อานา'},
+ {id:'s08',type:'เขียนแบบ',project:'BOQ สันทัด',detail:'',status:'ค้าง',owner:'เอิร์น'},
+ {id:'s09',type:'รับเหมา',project:'บางละมุง บ้านคุณพุทธินันท์',detail:'งานรั้ว ทีมช่างประเสริฐ · ช่างจับเซี้ยมเข้าวันอาทิตย์',status:'กำลังทำ',owner:'อานา',apptDate:'2026-12-13',apptTime:'09:00',place:'บ้านคุณพุทธินันท์ บางละมุง'},
+ {id:'s10',type:'รับเหมา',project:'ซ.6 งานเครื่องบิน',detail:'ไปวัดพื้นที่จริงหน้างาน',status:'ใหม่',owner:'อานา',place:'ซ.6 อ.นิคมพัฒนา ต.นิคมพัฒนา จ.ระยอง'},
+ {id:'s11',type:'อื่นๆ',project:'เอกสาร อ.1 คุณปอ',detail:'รับที่ อบต.นิคม',status:'กำลังทำ',owner:'อานา',apptDate:'2026-12-11',apptTime:'08:35',place:'อบต.นิคม'},
+ {id:'s12',type:'เขียนแบบ',project:'ระยองอินดัสเตรียล',detail:'ส่งงานเขียนแบบ',status:'กำลังทำ',owner:'อานา',due:'2026-12-11',apptDate:'2026-12-11',apptTime:'08:40'},
+ {id:'s13',type:'อื่นๆ',project:'กำหนดวันหยุดปีใหม่',detail:'',status:'ใหม่',owner:'อานา',apptDate:'2026-12-15',apptTime:'08:00'}];
+let seeding=false;
+async function maybeSeed(){
+  if(seeding||ls.get(SEED_KEY,false)||(B!==LocalB&&!isAdmin()))return;
+  seeding=true;let no=Math.max(0,...jobs.map(x=>+x.no||0));
+  for(const s of SEED){if(jobs.some(j=>j.id===s.id))continue;
+    const j={detail:'',note:'',due:'',apptDate:'',apptTime:'',place:'',urgent:false,progress:0,doneAt:'',createdAt:ds(0),...s,no:++no,updatedAt:Date.now(),updatedBy:user.name};
+    try{await B.save(j)}catch{seeding=false;return}}
+  ls.set(SEED_KEY,true);seeding=false;status('นำเข้างานตั้งต้น '+SEED.length+' งานแล้ว');
+}
+
 /* ---------- UI ---------- */
 const open=()=>jobs.filter(j=>j.status!=='เสร็จ');
 function drawStats(){
@@ -328,7 +354,7 @@ function enter(u){
   fS=u.role==='admin'?'งานที่ยังไม่เสร็จ':'งานของฉัน';
   if(unsub)unsub();
   const t=setTimeout(()=>status('โหลดข้อมูลช้า ลองเปิดหน้าใหม่อีกครั้ง'),10000);
-  unsub=B.watch(a=>{clearTimeout(t);jobs=a;render()},()=>{clearTimeout(t);status('โหลดข้อมูลไม่ได้ ลองออกแล้วเข้าสู่ระบบใหม่')});
+  unsub=B.watch(a=>{clearTimeout(t);jobs=a;render();maybeSeed()},()=>{clearTimeout(t);status('โหลดข้อมูลไม่ได้ ลองออกแล้วเข้าสู่ระบบใหม่')});
   if(B===LocalB)status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)');
   render();
 }
