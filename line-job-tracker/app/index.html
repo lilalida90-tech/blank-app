@@ -355,6 +355,7 @@ function enter(u){
   if(unsub)unsub();
   const t=setTimeout(()=>status('โหลดข้อมูลช้า ลองเปิดหน้าใหม่อีกครั้ง'),10000);
   unsub=B.watch(a=>{clearTimeout(t);jobs=a;render();maybeSeed()},()=>{clearTimeout(t);status('โหลดข้อมูลไม่ได้ ลองออกแล้วเข้าสู่ระบบใหม่')});
+  setTimeout(applyHash,0);
   if(B===LocalB)status('ตอนนี้บันทึกไว้ในเครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมข้อมูลกลางของทีม)');
   render();
 }
@@ -386,6 +387,17 @@ $('#list').addEventListener('click',e=>{const b=e.target.closest('.job');if(b)op
 $('#add').addEventListener('click',()=>openForm(null));
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(summary());status('คัดลอกแล้ว ไปวางในแชทเจ้านายได้เลย')}catch{status('คัดลอกไม่ได้ กดค้างที่ข้อความสรุปแล้วเลือกคัดลอกแทนนะคะ')}});
 setInterval(render,60000);
+
+
+/* ---------- ลิงก์จากเมนูไลน์: #urgent #pending #new #appt #mine #summary #add ---------- */
+const HASH={urgent:'ด่วน',pending:'ค้าง',new:'ใหม่',appt:'นัด',mine:'งานของฉัน',all:'งานที่ยังไม่เสร็จ'};
+function applyHash(){
+  if(!user)return;const h=location.hash.slice(1);
+  if(HASH[h]){fS=HASH[h];fO='';$('#fo').value='';render();return}
+  if(h==='add'){openForm(null);return}
+  if(h==='summary'){if(isAdmin())setTimeout(()=>$('.sum').scrollIntoView({behavior:'smooth'}),150);else{fS='งานของฉัน';render()}}
+}
+window.addEventListener('hashchange',applyHash);
 
 /* ---------- start ---------- */
 (async()=>{
