@@ -7,9 +7,11 @@ import "./legacy/legacy.js";
 import App from "./App.jsx";
 import AuthGate from "./components/AuthGate.jsx";
 import { initLang } from "./lib/i18n.js";
+import { initBg } from "./lib/bg.js";
 
 loadLocal();
 initLang();
+initBg();
 const root = createRoot(document.getElementById("root"));
 if (__STANDALONE__) {
   // เว็บเวอร์ชันแยก: ต้องล็อกอินก่อนถึงจะเห็นข้อมูล (ฟอนต์เดโมไม่แจกบนเว็บสาธารณะ ใช้ Itim ทดแทน)
