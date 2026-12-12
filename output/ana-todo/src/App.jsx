@@ -17,6 +17,7 @@ import Celebrate from "./components/Celebrate.jsx";
 import Toast from "./components/Toast.jsx";
 import Cursor from "./components/Cursor.jsx";
 import Music from "./components/Music.jsx";
+import BgPicker from "./components/BgPicker.jsx";
 import { STANDALONE } from "./lib/standalone.js";
 
 function useLenis(reduce) {
@@ -88,7 +89,7 @@ export default function App() {
         </footer>
       </main>
       <Mascot hidden={route.name === "home"} />
-      <Music />
+      <div className="fabs"><BgPicker /><Music /></div>
       <Celebrate />
       <Toast />
       <Cursor />

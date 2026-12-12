@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { useTimeOfDay } from "../lib/hooks.js";
 import { IMG, clamp } from "../lib/util.js";
+import { useBg } from "../lib/bg.js";
 
 const THEME = { morning: "#e7c98f", day: "#9cc3e0", evening: "#e3a08c", night: "#14223f" };
 const PERIODS = ["morning", "day", "evening", "night"];
@@ -14,7 +15,12 @@ function Tints({ tod, kind }) {
 
 export default function Background() {
   const reduce = useReducedMotion();
-  const tod = useTimeOfDay();
+  const todAuto = useTimeOfDay();
+  const bg = useBg();
+  const custom = bg.mode !== "default";
+  // พื้นหลังที่เลือกเอง: ตัวหนังสือสลับสีอ่อน/เข้มตามความสว่างของภาพ (ใช้ชุดสีเดียวกับกลางคืน/กลางวัน)
+  const tod = custom ? (bg.tone === "light" ? "day" : "night") : todAuto;
+  const saver = reduce || (typeof navigator !== "undefined" && navigator.connection && navigator.connection.saveData);
   const mx = useMotionValue(0), my = useMotionValue(0);
   const sx = useSpring(mx, { stiffness: 36, damping: 16 });
   const sy = useSpring(my, { stiffness: 36, damping: 16 });
@@ -69,14 +75,22 @@ export default function Background() {
 
   return (
     <div className="bg" aria-hidden="true">
-      <motion.div className="bg-sky" style={{ x: skyX, y: skyY }}>
+      {custom && (
+        <>
+          {bg.kind === "video" && !saver
+            ? <video className="bg-media" key={bg.url} src={bg.url} poster={bg.poster || undefined} autoPlay muted loop playsInline preload="auto" />
+            : <div className="bg-media" style={{ backgroundImage: `url(${bg.poster || bg.url})` }} />}
+          <div className={"bg-scrim " + bg.tone} />
+        </>
+      )}
+      {!custom && <><motion.div className="bg-sky" style={{ x: skyX, y: skyY }}>
         <div className="bg-sky-img" style={{ backgroundImage: `url(${IMG("sky.webp")})` }} />
         <Tints tod={tod} kind="sky" />
       </motion.div>
       <motion.div className="bg-hills" style={{ x: hillX, y: hillY, backgroundImage: `url(${IMG("hills.webp")})` }} />
       <motion.div className="bg-flowers" style={{ x: flowX, y: flowY, backgroundImage: `url(${IMG("flowers.webp")})` }} />
       <Tints tod={tod} kind="land" />
-      {!reduce && <Particles tod={tod} />}
+      {!reduce && <Particles tod={tod} />}</>}
     </div>
   );
 }
