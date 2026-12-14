@@ -129,7 +129,17 @@ function Main({ user }) {
     write: (puts, dels) => backend().write(puts, dels)
   }), [entries, cfg, go, users, me, role, extraAdmins]);
 
-  if (err) return <div className="center err">{err}</div>;
+  if (err) return (
+    <div className="center"><div className="card login-card">
+      <h2>เข้าข้อมูลบัญชีไม่ได้</h2>
+      {/permission/.test(err) ? <>
+        <p>บัญชี <b>{(user.email || "").split("@")[0]}</b> ล็อกอินผ่านแล้ว แต่ยังไม่มีสิทธิ์อ่านข้อมูล</p>
+        <p className="muted small">ต้องเอา User UID ของบัญชีนี้ใส่ใน Firestore Rules แล้วกด Publish ก่อน (ทำจากหน้า 🪪 Licence ด้วยบัญชีผู้ดูแลเดิม)</p>
+        <p className="muted small">UID ของบัญชีนี้: <code>{user.uid}</code></p>
+      </> : <p className="err">{err}</p>}
+      <button className="btn primary" onClick={() => backend().logout().then(() => location.reload())}>ออกจากระบบ แล้วล็อกอินด้วยบัญชีอื่น</button>
+    </div></div>
+  );
   if (!entries || rawCfg === undefined || !users) return <div className="center muted">กำลังโหลดข้อมูล…</div>;
   if (role === "none") return (
     <div className="center"><div className="card login-card">
