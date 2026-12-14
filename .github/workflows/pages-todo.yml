@@ -4,7 +4,7 @@ name: Deploy To Do List to Pages
 on:
   push:
     branches: [main]
-    paths: ["output/ana-todo/**", ".github/workflows/pages-todo.yml"]
+    paths: ["output/ana-todo/**", "output/accounting/**", ".github/workflows/pages-todo.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,9 +25,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: output/ana-todo/package-lock.json
+          cache-dependency-path: |
+            output/ana-todo/package-lock.json
+            output/accounting/package-lock.json
       - run: npm ci
       - run: npm run build:web
+      # เว็บบัญชีรับ-จ่าย งานเขียนแบบ (ขึ้นที่ /accounting/)
+      - name: Build accounting
+        working-directory: output/accounting
+        run: npm ci && npm run build
       # เว็บเดิมของ repo นี้ (line-job-tracker) เคยถูกเผยแพร่จากสาขา ccr-ede7601c-j12icp
       # ดึงมาไว้ที่รากของเว็บเหมือนเดิม จะได้ไม่หายตอนเปลี่ยนมาใช้ GitHub Actions
       - uses: actions/checkout@v4
@@ -45,6 +51,8 @@ jobs:
           fi
           mkdir -p _site/todo
           cp -a output/ana-todo/dist-web/. _site/todo/
+          mkdir -p _site/accounting
+          cp -a output/accounting/dist/. _site/accounting/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
