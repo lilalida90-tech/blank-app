@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApp } from "../App.jsx";
-import { TYPES, TYPE_KEYS, vouchers, apStatus, num, money, bahtText, thaiDateLong, thaiDate, partyOf } from "../core/logic.js";
+import { TYPES, TYPE_KEYS, vouchers, apStatus, advStatus, num, money, bahtText, thaiDateLong, thaiDate, partyOf, STATUS } from "../core/logic.js";
 
 export default function Voucher({ docNo, setDocNo }) {
   const { entries, cfg } = useApp();
@@ -27,12 +27,15 @@ export default function Voucher({ docNo, setDocNo }) {
         </div>
         <button className="btn primary" disabled={!cur} onClick={() => window.print()}>🖨️ พิมพ์ / บันทึกเป็น PDF</button>
       </div>
+      {cur && lines[0].status && <p className="noprint center-text"><span className={`status ${STATUS[lines[0].status].cls}`}>{STATUS[lines[0].status].long}</span></p>}
       {cur ? <Paper lines={lines} cfg={cfg} ap={ap} entries={entries} /> : <div className="card muted">ยังไม่มีใบสำคัญ</div>}
     </div>
   );
 }
 
-function Paper({ lines, cfg, ap, entries }) {
+export function Paper({ lines, cfg, ap, entries }) {
+  const { users } = useApp();
+  const adv = useMemo(() => advStatus(entries, cfg), [entries, cfg]);
   const f = lines[0];
   const T = TYPES[f.type];
   const party = partyOf(f);
@@ -41,7 +44,8 @@ function Paper({ lines, cfg, ap, entries }) {
   const total = lines.reduce((s, e) => s + amt(e), 0);
   const rows = [...lines, ...Array(Math.max(0, 6 - lines.length)).fill(null)];
   const a = f.type === "AP" ? ap.get(f.docNo) : null;
-  const payments = a ? entries.filter((e) => e.type !== "AP" && e.ref === f.docNo) : [];
+  const payments = a ? entries.filter((e) => e.type !== "AP" && e.type !== "CL" && e.ref === f.docNo) : [];
+  const ad = f.type === "PC" ? adv.get(f.docNo) : f.type === "CL" ? adv.get(f.ref) : null;
   const box = (on) => (on ? "☑" : "☐");
   const b = cfg.biz;
 
@@ -93,7 +97,13 @@ function Paper({ lines, cfg, ap, entries }) {
         </table>
       </div>
       <div className="v-baht"><b>THB</b> ({bahtText(total)})</div>
-      {a ? (
+      {ad ? (
+        <div className="v-pay">
+          <b>เงินทดรอง {ad.docNo} (Advance)</b>
+          <div>เบิกไป: {money(ad.total)} บาท · เคลียร์ด้วยบิลแล้ว: {money(ad.cleared)} บาท · คืนเงินสดแล้ว: {money(ad.returned)} บาท</div>
+          <div>{ad.left > 0 ? `คงค้างเคลียร์: ${money(ad.left)} บาท` : ad.left < 0 ? `เคลียร์เกินเงินที่เบิก ${money(-ad.left)} บาท (ต้องจ่ายเพิ่มให้ผู้เบิก)` : "✅ เคลียร์ครบแล้ว"}</div>
+        </div>
+      ) : a ? (
         <div className="v-pay">
           <b>สถานะการชำระ (Payment status)</b>
           <div>ยอดตั้งหนี้ (Amount payable): {money(a.total)} บาท</div>
@@ -109,9 +119,22 @@ function Paper({ lines, cfg, ap, entries }) {
         </div>
       )}
       <div className="v-sign">
-        <div><div>ผู้จัดทำ / Prepared by</div><div className="sig-line" /><div>( {b.preparedBy || "................................"} )</div><div>วันที่______________________</div></div>
-        <div><div>ผู้อนุมัติ / Approved by</div><div className="sig-line" /><div>( {b.approvedBy || "................................"} )</div><div>วันที่______________________</div></div>
+        <SignBox title="ผู้จัดทำ / Prepared by" ap={f.appr1} users={users} fallback={(users.find((u) => u.role === "admin") || {}).fullName || b.preparedBy} />
+        <SignBox title="ผู้อนุมัติ / Approved by" ap={f.appr2 && !f.appr2.rejected ? f.appr2 : null} users={users} fallback={(users.find((u) => u.role === "approver") || {}).fullName || b.approvedBy} />
       </div>
     </article>
+  );
+}
+
+function SignBox({ title, ap, users, fallback }) {
+  const u = ap && !ap.paper ? users.find((x) => (ap.id && x.id === ap.id) || (ap.uid && x.uid === ap.uid)) : null;
+  const d = ap && !ap.paper && ap.at ? thaiDateLong(ap.at.slice(0, 10)) : "";
+  return (
+    <div>
+      <div>{title}</div>
+      <div className="sig-line">{u && u.sig && <img src={u.sig} alt={"ลายเซ็น " + (u.fullName || "")} />}</div>
+      <div>( {(ap && ap.name) || fallback || "................................"} )</div>
+      <div>{d ? `วันที่ ${d}` : "วันที่______________________"}</div>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { useApp } from "../App.jsx";
 import {
   TYPES, TYPE_KEYS, PAY_BY, todayISO, nextDocNo, docPrefix, guessCat, num, money, uid,
-  apStatus, thaiDate, sortEntries, partyOf, UNCAT
+  apStatus, advStatus, recvCat, thaiDate, sortEntries, partyOf, UNCAT, STATUS
 } from "../core/logic.js";
 
 const blankLine = () => ({ k: uid(), desc: "", qty: "", amount: "", cat: "", auto: true });
@@ -10,10 +10,10 @@ let lastDate = todayISO();
 let lastType = "PV";
 
 export default function Entry({ draft }) {
-  const { entries, cfg, write, toast, go } = useApp();
+  const { entries, cfg, write, toast, go, me } = useApp();
   const editing = draft && draft.mode === "edit";
   const [h, setH] = useState(() => draft ? { ...draft.header } : { type: lastType, date: lastDate, company: "", payee: "", ref: "", payBy: "", remark: "" });
-  const [lines, setLines] = useState(() => draft && draft.lines.length ? draft.lines.map((l) => ({ k: uid(), auto: false, ...l })) : [blankLine()]);
+  const [lines, setLines] = useState(() => draft && draft.lines.length ? draft.lines.map((l) => ({ k: uid(), auto: !l.cat, ...l })) : [blankLine()]);
   const [manualNo, setManualNo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -36,6 +36,11 @@ export default function Entry({ draft }) {
 
   const ap = useMemo(() => apStatus(entries), [entries]);
   const openAP = [...ap.values()].filter((a) => a.left > 0);
+  const adv = useMemo(() => advStatus(entries, cfg), [entries, cfg]);
+  const openAdv = [...adv.values()].filter((a) => a.left > 0 || (editing && a.docNo === draft.header.ref));
+  const RECV = recvCat(cfg);
+  const lockCat = h.type === "PC"; // PC ใช้เบิกเงินทดรอง (ลูกหนี้พนักงาน) เท่านั้น
+  const [openAfter, setOpenAfter] = useState(false);
 
   const original = editing ? draft.docNo : "";
   const autoNo = useMemo(() => {
@@ -51,8 +56,18 @@ export default function Entry({ draft }) {
     return guessCat({ type: hh.type, desc, company: hh.company, payee: hh.payee }, cfg);
   };
   useEffect(() => {
-    setLines((ls) => ls.map((l) => (l.auto ? { ...l, cat: catFor(l.desc) } : l)));
+    setLines((ls) => ls.map((l) => (lockCat ? { ...l, cat: RECV, auto: false } : l.auto || l.cat === RECV && h.type !== "RV" ? { ...l, cat: catFor(l.desc), auto: true } : l)));
   }, [h.type, h.company, h.payee]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // CL เคลียร์ / RV คืนเงิน: เลือกเลข PC ที่ยังค้างเคลียร์
+  const pickAdv = (no) => {
+    const a = adv.get(no);
+    const src = entries.find((e) => e.docNo === no);
+    setH((x) => ({ ...x, ref: no, payee: x.payee || (src && src.payee !== "-" ? src.payee : "") }));
+    if (h.type === "RV" && a && !lines.some((l) => l.desc || l.amount)) {
+      setLines([{ k: uid(), desc: `คืนเงินทดรองเหลือ (${no})`, qty: "", amount: String(a.left), cat: RECV, auto: false }]);
+    }
+  };
 
   const setHead = (k, v) => setH((x) => ({ ...x, [k]: v }));
   const setLine = (i, patch) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -77,7 +92,7 @@ export default function Entry({ draft }) {
     const amt = num(e.rec) || num(e.paid);
     const hh = { ...h, type: e.type, company: e.company === "-" ? "" : e.company || "", payee: e.payee === "-" ? "" : e.payee || "", payBy: e.payBy || h.payBy };
     setH(hh);
-    setLines([{ k: uid(), desc: e.desc, qty: e.qty || "", amount: amt ? String(amt) : "", cat: e.cat || catFor(e.desc, hh), auto: !e.cat }]);
+    setLines([{ k: uid(), desc: e.desc, qty: e.qty || "", amount: amt ? String(amt) : "", cat: e.type === "PC" ? RECV : e.cat || catFor(e.desc, hh), auto: e.type !== "PC" && !e.cat }]);
     setManualNo(null);
     setTimeout(() => { const el = document.getElementById("amt-0"); if (el) { el.focus(); el.select(); } }, 0);
   };
@@ -95,15 +110,21 @@ export default function Entry({ draft }) {
 
   const total = lines.reduce((s, l) => s + num(l.amount), 0);
 
-  async function save(andPrint) {
+  async function save(mode) {
     if (busy) return;
     setErr("");
+    const andPrint = openAfter;
     const used = lines.filter((l) => l.desc.trim() || num(l.amount));
     if (!h.date) return setErr("ใส่วันที่ก่อน");
     if (!used.length) return setErr("ใส่รายการและจำนวนเงินอย่างน้อย 1 บรรทัด");
     if (used.some((l) => !l.desc.trim())) return setErr("มีบรรทัดที่ยังไม่ได้ใส่ 'รายการ'");
     if (used.some((l) => !num(l.amount))) return setErr("มีบรรทัดที่ยังไม่ได้ใส่จำนวนเงิน");
     if (!docNo.trim()) return setErr("ไม่มีเลขที่เอกสาร");
+    if (h.type === "CL" && !adv.has(h.ref)) return setErr("เลือกเลข PC (เงินทดรอง) ที่จะเคลียร์ในช่อง “อ้างอิง”");
+    if (mode === "checked" && !me.sig) return setErr("ยังไม่มีรูปลายเซ็นของคุณ แนบที่หน้า 🪪 Licence ก่อน หรือกด “บันทึก (Wait)” ไปก่อน");
+    const old = editing ? entries.find((e) => e.id === draft.ids[0]) : null;
+    if (old && (old.status === "approved" || old.status === "checked") && !confirm(`ใบนี้${STATUS[old.status].label}แล้ว ถ้าแก้ไข ใบจะกลับไปเริ่มขั้นตอนอนุมัติใหม่ ต้องการแก้ไขไหม?`)) return;
+    const stamp = mode === "checked" ? { status: "checked", appr1: { id: me.id || "", uid: me.uid || "", name: me.fullName || me.nick || "", at: new Date().toISOString() } } : { status: "wait" };
     const mine = editing ? new Set(draft.ids) : new Set();
     if (entries.some((e) => e.docNo === docNo.trim() && !mine.has(e.id))) return setErr(`เลขที่ ${docNo} มีอยู่แล้ว ถ้าจะเพิ่มบรรทัดในใบเดิม ให้ไปที่หน้า 'รายการ' แล้วกดแก้ไขใบนั้น`);
     const ids = editing ? [...draft.ids] : [];
@@ -114,15 +135,15 @@ export default function Entry({ draft }) {
       company: h.company.trim(), payee: h.payee.trim(), desc: l.desc.trim(), qty: num(l.qty) || "",
       cat: l.cat || "", ref: h.ref.trim(), payBy: h.payBy,
       rec: T.side === "rec" ? num(l.amount) : 0, paid: T.side === "rec" ? 0 : num(l.amount),
-      remark: i === 0 ? h.remark.trim() : (l.remark || ""), ts: ts0 + i
+      remark: i === 0 ? h.remark.trim() : (l.remark || ""), ts: ts0 + i, ...stamp
     }));
     const dels = ids.slice(used.length);
     setBusy(true);
     try {
       await write(puts, dels);
       lastDate = h.date; lastType = h.type;
-      toast(`บันทึกแล้ว ${docNo} · ${money(total)} บาท`);
-      if (andPrint) go("voucher", { doc: docNo.trim() });
+      toast(`บันทึกแล้ว ${docNo} · ${money(total)} บาท · ${STATUS[stamp.status].label}`);
+      if (andPrint) go("approve", { doc: docNo.trim() });
       else if (editing) go("ledger");
       else {
         setLines([blankLine()]);
@@ -135,7 +156,7 @@ export default function Entry({ draft }) {
   }
 
   const onKey = (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(false); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save("wait"); }
     else if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
   };
 
@@ -144,9 +165,9 @@ export default function Entry({ draft }) {
 
   return (
     <div className="entry-wrap">
-      <form className="card entry" onKeyDown={onKey} onSubmit={(e) => { e.preventDefault(); save(false); }}>
+      <form className="card entry" onKeyDown={onKey} onSubmit={(e) => { e.preventDefault(); save("wait"); }}>
         <div className="row-between">
-          <h2>{editing ? `แก้ไขใบ ${draft.docNo}` : draft && draft.mode === "copy" ? "ทำซ้ำรายการ" : "บันทึกรายการใหม่"}</h2>
+          <h2>{editing ? `แก้ไขใบ ${draft.docNo}` : draft && draft.title ? draft.title : draft && draft.mode === "copy" ? "ทำซ้ำรายการ" : "บันทึกรายการใหม่"}</h2>
           {editing && <button type="button" className="btn ghost" onClick={() => go("ledger")}>ยกเลิก</button>}
         </div>
 
@@ -191,7 +212,7 @@ export default function Entry({ draft }) {
         )}
 
         <div className="grid2">
-          <label>{h.type === "RV" ? "ได้รับเงินจาก (ลูกค้า)" : "ผู้รับเงิน / ลูกค้า"}
+          <label>{h.type === "RV" ? "ได้รับเงินจาก (ลูกค้า)" : h.type === "PC" || h.type === "CL" ? "ผู้เบิก (พนักงาน)" : "ผู้รับเงิน / ลูกค้า"}
             <input list="dl-names" value={h.payee} onChange={(e) => setHead("payee", e.target.value)} placeholder="พิมพ์ชื่อ หรือเลือกจากรายชื่อ" />
           </label>
           <label>บริษัท / หจก. / ร้าน <span className="muted small">(ถ้ามี)</span>
@@ -206,7 +227,7 @@ export default function Entry({ draft }) {
               <input ref={i === 0 ? firstDesc : null} list="dl-desc" value={l.desc} onChange={(e) => onDesc(i, e.target.value)} placeholder={i === 0 ? "เช่น ค่าน้ำมัน, รับค่าเขียนแบบ…" : "รายการเพิ่ม (ใบเดียวกัน)"} aria-label="รายการ" autoFocus={i === 0 && !draft} />
               <input inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} aria-label="จำนวน" />
               <input id={`amt-${i}`} inputMode="decimal" className="num" value={l.amount} onChange={(e) => setLine(i, { amount: e.target.value })} placeholder="0.00" aria-label="จำนวนเงิน" />
-              <select value={l.cat} onChange={(e) => setLine(i, { cat: e.target.value, auto: false })} className={!l.cat ? "warn" : l.auto ? "auto" : ""} aria-label="หมวดบัญชี">
+              <select value={l.cat} disabled={lockCat} onChange={(e) => setLine(i, { cat: e.target.value, auto: false })} className={!l.cat ? "warn" : l.auto ? "auto" : ""} aria-label="หมวดบัญชี">
                 <option value="">{UNCAT} – เลือกเอง</option>
                 {[...new Set([...allCats, l.cat].filter(Boolean))].map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
@@ -220,8 +241,13 @@ export default function Entry({ draft }) {
         </div>
 
         <div className="grid2">
-          <label>อ้างอิง (เลข AP / INV)
-            {h.type !== "AP" && h.type !== "RV" && openAP.length > 0 ? (
+          <label>{h.type === "CL" ? "เคลียร์เงินทดรองใบไหน (เลข PC)" : "อ้างอิง (เลข AP / PC / INV)"}
+            {h.type === "CL" || (h.type === "RV" && openAdv.length > 0) ? (
+              <select value={adv.has(h.ref) ? h.ref : ""} onChange={(e) => (e.target.value ? pickAdv(e.target.value) : setHead("ref", ""))}>
+                <option value="">{h.type === "CL" ? "— เลือกเลข PC ที่จะเคลียร์ —" : "— ไม่ใช่เงินคืนจากเงินทดรอง —"}</option>
+                {openAdv.map((a) => <option key={a.docNo} value={a.docNo}>{a.docNo} · {a.party} · ค้างเคลียร์ {money(a.left)}</option>)}
+              </select>
+            ) : h.type === "PV" && openAP.length > 0 ? (
               <select value={openAP.some((a) => a.docNo === h.ref) ? h.ref : ""} onChange={(e) => (e.target.value ? payAP(e.target.value) : setHead("ref", ""))}>
                 <option value="">— ไม่ได้จ่ายหนี้ AP —</option>
                 {openAP.map((a) => <option key={a.docNo} value={a.docNo}>{a.docNo} · {a.party} · ค้าง {money(a.left)}</option>)}
@@ -231,11 +257,14 @@ export default function Entry({ draft }) {
           <label>หมายเหตุ<input value={h.remark} onChange={(e) => setHead("remark", e.target.value)} /></label>
         </div>
 
+        {h.type === "PC" && <p className="hint">PC = เบิกเงินทดรองให้พนักงาน (ลงหมวดลูกหนี้พนักงานเสมอ) พอได้บิลกลับมา ให้ทำ CL เคลียร์ ถ้ามีเงินเหลือคืน ให้ทำ RV แล้วเลือกเลข PC ในช่องอ้างอิง</p>}
+        {h.type === "CL" && <p className="hint">CL = เอาบิลค่าใช้จ่ายจริงมาหักล้างเงินทดรอง (ไม่ตัดยอดเงินซ้ำ เพราะเงินออกไปตอน PC แล้ว) ใส่แต่ละบิลเป็นบรรทัด แล้วเลือกหมวดให้ถูก{adv.get(h.ref) ? ` · ค้างเคลียร์ ${money(adv.get(h.ref).left)} บาท` : ""}</p>}
         {h.type === "AP" && <p className="hint">AP = ได้บิลแต่ยังไม่จ่าย (ไม่ตัดยอดเงินคงเหลือ) พอจ่ายจริงให้ทำ PV แล้วเลือกเลข AP ในช่อง “อ้างอิง”</p>}
         {err && <p className="err" role="alert">{err}</p>}
         <div className="actions">
-          <button className="btn primary big" disabled={busy}>💾 บันทึก <span className="kbd">Ctrl+Enter</span></button>
-          <button type="button" className="btn big" disabled={busy} onClick={() => save(true)}>🖨️ บันทึกแล้วพิมพ์ใบสำคัญ</button>
+          <button className="btn big" disabled={busy}>💾 บันทึก (Wait) <span className="kbd">Ctrl+Enter</span></button>
+          <button type="button" className="btn primary big" disabled={busy} onClick={() => save("checked")} title="บันทึกและเซ็นอนุมัติในฐานะผู้จัดทำ แล้วส่งต่อให้ผู้อนุมัติ">✅ Save approved</button>
+          <label className="radio"><input type="checkbox" checked={openAfter} onChange={(e) => setOpenAfter(e.target.checked)} /> เปิดใบสำคัญหลังบันทึก</label>
         </div>
       </form>
 
