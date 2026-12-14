@@ -39,6 +39,7 @@ export default function App() {
 function Login() {
   const [name, setName] = useState("");
   const [pw, setPw] = useState("");
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const submit = async (e) => {
@@ -59,10 +60,15 @@ function Login() {
         <p className="muted">งานเขียนแบบ · ใบสำคัญ PV / PC / RV / AP</p>
         {!configured ? <p className="err">ยังไม่ได้ตั้งค่า Firebase (ดู SETUP.md)</p> : <>
           <label>ชื่อผู้ใช้<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck="false" required autoFocus /></label>
-          <label>รหัสผ่าน<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required /></label>
+          <label>รหัสผ่าน
+            <div className="pw">
+              <input type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
+              <button type="button" className="btn ghost sm" onClick={() => setShow((v) => !v)} aria-label={show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}>{show ? "🙈" : "👁️"}</button>
+            </div>
+          </label>
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn primary big" disabled={busy}>{busy ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}</button>
-          <p className="muted small">เข้าได้เฉพาะเจ้าของบัญชี ไม่มีหน้าสมัครสมาชิก</p>
+          <p className="muted small">ชื่อผู้ใช้พิมพ์ตัวเล็กหรือใหญ่ก็ได้ · เข้าได้เฉพาะผู้ที่ได้รับสิทธิ์ ไม่มีหน้าสมัครสมาชิก</p>
         </>}
       </form>
     </main>
@@ -73,6 +79,7 @@ function Main({ user }) {
   const [entries, setEntries] = useState(null);
   const [rawCfg, setRawCfg] = useState(undefined);
   const [users, setUsers] = useState(null);
+  const [extraAdmins, setExtraAdmins] = useState([]);
   const [err, setErr] = useState("");
   const [tab, setTab] = useState(() => readHash().tab);
   const [draft, setDraft] = useState(null); // ส่งข้อมูลไปหน้าบันทึก (แก้ไข / ทำซ้ำ / จ่าย AP)
@@ -85,7 +92,7 @@ function Main({ user }) {
     const fail = (e) => setErr("โหลดข้อมูลไม่ได้: " + ((e && e.code) || e));
     const a = be.watchEntries(setEntries, fail);
     const b = be.watchConfig(setRawCfg, fail);
-    const c = be.watchUsers(setUsers, () => setUsers([]));
+    const c = be.watchUsers((l, x) => { setUsers(l); setExtraAdmins(x); }, () => setUsers([]));
     const onHash = () => { const h = readHash(); if (h.tab === "approve") { setApDoc(h.doc); setTab("approve"); } };
     window.addEventListener("hashchange", onHash);
     return () => { a(); b(); c(); window.removeEventListener("hashchange", onHash); };
@@ -104,9 +111,10 @@ function Main({ user }) {
     const email = (user.email || "").toLowerCase();
     const p = users.find((u) => u.username && toEmail(u.username) === email);
     if (p) return { ...p, uid: user.uid, email };
+    if (extraAdmins.includes(user.uid)) return { id: "", fullName: "", nick: email.split("@")[0], role: "admin", uid: user.uid, email };
     if (!users.length) return { id: "", fullName: "", nick: "", role: "admin", uid: user.uid, email, setup: true };
     return { role: "none", uid: user.uid, email };
-  }, [users, user]);
+  }, [users, user, extraAdmins]);
   const role = me ? me.role : "none";
   const go = useCallback((t, opts = {}) => {
     if (opts.draft !== undefined) setDraft(opts.draft);
@@ -116,10 +124,10 @@ function Main({ user }) {
 
   const api = useMemo(() => ({
     entries: entries || [], cfg, go, toast: setToast, users: users || [], me, role,
-    saveUsers: (l) => backend().saveUsers(l),
+    saveUsers: (l, x) => backend().saveUsers(l, x), extraAdmins,
     saveConfig: (c) => backend().saveConfig(c),
     write: (puts, dels) => backend().write(puts, dels)
-  }), [entries, cfg, go, users, me, role]);
+  }), [entries, cfg, go, users, me, role, extraAdmins]);
 
   if (err) return <div className="center err">{err}</div>;
   if (!entries || rawCfg === undefined || !users) return <div className="center muted">กำลังโหลดข้อมูล…</div>;

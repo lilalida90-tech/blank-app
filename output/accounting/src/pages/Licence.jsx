@@ -33,17 +33,20 @@ function loadSig(file, clearWhite) {
 }
 
 export default function Licence() {
-  const { users, saveUsers, cfg, me, toast } = useApp();
+  const { users, saveUsers, cfg, me, toast, extraAdmins } = useApp();
+  // UID ของบัญชีที่ใช้อยู่ตอนตั้งระบบ (บัญชีเว็บ To Do List เดิม) เก็บไว้เป็นผู้ดูแลด้วย จะได้เข้าเว็บ To Do List ได้ต่อ
+  const [extra, setExtra] = useState(() => (extraAdmins.length ? extraAdmins : users.length ? [] : [me.uid].filter(Boolean)).join(", "));
+  const extraList = extra.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
   const [list, setList] = useState(() => {
     if (users.length) return JSON.parse(JSON.stringify(users));
     // ครั้งแรก: ตั้งต้นจากผู้จัดทำ/ผู้อนุมัติในข้อมูลกิจการ
-    const a = { ...blank("admin"), fullName: cfg.biz.preparedBy || "", username: (me.email || "").split("@")[0], uid: me.uid || "" };
+    const a = { ...blank("admin"), fullName: cfg.biz.preparedBy || "" };
     const b = { ...blank("approver"), fullName: cfg.biz.approvedBy || "", position: "เจ้าของกิจการ", phone: cfg.biz.phone || "" };
-    return [a, b];
+    return [b, a];
   });
   const [clearWhite, setClearWhite] = useState(true);
   const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(list) !== JSON.stringify(users);
+  const dirty = JSON.stringify(list) !== JSON.stringify(users) || extraList.join() !== extraAdmins.join();
 
   const set = (i, patch) => setList((l) => l.map((u, j) => (j === i ? { ...u, ...patch } : u)));
   const pick = async (i, file) => {
@@ -54,15 +57,15 @@ export default function Licence() {
   const save = async () => {
     const out = list.map((u) => ({ ...u, username: u.username.trim().toLowerCase(), uid: u.uid.trim(), fullName: u.fullName.trim() })).filter((u) => u.username || u.fullName);
     if (!out.some((u) => u.role === "admin" && toEmail(u.username) === me.email)) {
-      if (!confirm(`ไม่มีชื่อผู้ใช้ "${(me.email || "").split("@")[0]}" (บัญชีที่คุณล็อกอินอยู่) เป็นผู้ดูแลระบบ บันทึกแล้วคุณอาจเข้าหน้านี้ไม่ได้อีก ต้องการบันทึกต่อไหม?`)) return;
+      if (!confirm(`บัญชีที่ล็อกอินอยู่ตอนนี้ (${me.email}) ไม่มีชื่อในรายชื่อด้านบน หลังบันทึก บัญชีนี้จะเข้าเว็บบัญชีไม่ได้ ต้องล็อกอินใหม่ด้วยชื่อผู้ใช้ในรายชื่อ\n\nสร้างบัญชีใน Firebase และ Publish Rules ที่มี UID ใหม่แล้วใช่ไหม?`)) return;
     }
     setBusy(true);
-    try { await saveUsers(out); setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว"); }
+    try { await saveUsers(out, extraList); setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว"); }
     catch (e) { toast("บันทึกไม่สำเร็จ: " + ((e && e.code) || e)); }
     setBusy(false);
   };
 
-  const uidsOf = (r) => list.filter((u) => u.role === r && u.uid.trim()).map((u) => `"${u.uid.trim()}"`);
+  const uidsOf = (r) => [...new Set([...list.filter((u) => u.role === r && u.uid.trim()).map((u) => u.uid.trim()), ...(r === "admin" ? extraList : [])])].map((x) => `"${x}"`);
   const admins = uidsOf("admin"), approvers = uidsOf("approver");
   const rules = `rules_version = '2';
 service cloud.firestore {
@@ -116,7 +119,7 @@ service cloud.firestore {
                     {Object.entries(ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
                 </label>
-                <label>ชื่อผู้ใช้ (ใช้ล็อกอิน)<input value={u.username} onChange={(e) => set(i, { username: e.target.value })} autoCapitalize="none" placeholder="เช่น ta" />
+                <label>ชื่อผู้ใช้ (ใช้ล็อกอิน)<input value={u.username} onChange={(e) => set(i, { username: e.target.value })} autoCapitalize="none" placeholder="เช่น Datarone001" />
                   <span className="muted small">อีเมลใน Firebase: {u.username ? toEmail(u.username) : "-"}</span>
                 </label>
                 <label>User UID (จาก Firebase)<input value={u.uid} onChange={(e) => set(i, { uid: e.target.value })} placeholder="คัดลอกจาก Firebase > Authentication > Users" /></label>
@@ -145,6 +148,9 @@ service cloud.firestore {
           <li>คัดลอก <b>User UID</b> ของแต่ละคนมาใส่ช่อง User UID ด้านบน แล้วกด <b>บันทึก Licence</b>{me.uid && <> (UID ของคุณคือ <code>{me.uid}</code>)</>}</li>
           <li>Firestore Database &gt; แท็บ <b>Rules</b> ลบของเดิม วางข้อความด้านล่าง แล้วกด <b>Publish</b></li>
         </ol>
+        <label>UID เพิ่มเติมที่ให้สิทธิ์ผู้ดูแล <span className="muted small">(เช่น บัญชีเดิมของเว็บ To Do List เพื่อให้ยังเข้าเว็บ To Do List ได้ · คั่นด้วยจุลภาค)</span>
+          <input value={extra} onChange={(e) => setExtra(e.target.value)} />
+        </label>
         <textarea readOnly rows={14} value={rules} className="code" onFocus={(e) => e.target.select()} />
         <button className="btn" onClick={() => navigator.clipboard.writeText(rules).then(() => toast("คัดลอก Rules แล้ว"))}>📋 คัดลอก Rules</button>
         <p className="muted small">ผู้อนุมัติจะเห็นเฉพาะข้อมูลบัญชี ไม่เห็นเว็บ To Do List และแก้ไขรายการไม่ได้ อนุมัติได้อย่างเดียว</p>

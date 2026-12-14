@@ -33,8 +33,9 @@ function firebaseBackend() {
     watchEntries: (ok, bad) => onSnapshot(collection(fdb, ENTRIES), (s) => ok(s.docs.map((d) => ({ ...d.data(), id: d.id }))), bad),
     watchConfig: (ok, bad) => onSnapshot(doc(fdb, ...CONFIG), (s) => ok(s.exists() ? s.data() : null), bad),
     saveConfig: (c) => setDoc(doc(fdb, ...CONFIG), clean(c)),
-    watchUsers: (ok, bad) => onSnapshot(doc(fdb, ...USERS), (s) => ok(s.exists() ? s.data().list || [] : []), bad),
-    saveUsers: (list) => setDoc(doc(fdb, ...USERS), { list: clean(list) }),
+    // extraAdmins = UID ที่ให้สิทธิ์ผู้ดูแลเพิ่ม (เช่น บัญชีเดิมของเว็บ To Do List)
+    watchUsers: (ok, bad) => onSnapshot(doc(fdb, ...USERS), (s) => { const d = s.exists() ? s.data() : {}; ok(d.list || [], d.extraAdmins || []); }, bad),
+    saveUsers: (list, extraAdmins = []) => setDoc(doc(fdb, ...USERS), { list: clean(list), extraAdmins }),
     // บันทึก/ลบหลายรายการพร้อมกัน (สูงสุด 450 ต่อรอบตามข้อจำกัดของ Firestore)
     async write(puts = [], dels = []) {
       const ops = [...puts.map((e) => ["p", e]), ...dels.map((id) => ["d", id])];
@@ -63,8 +64,8 @@ function localBackend() {
     watchEntries: (ok) => sub((s) => ok(Object.entries(s.entries).map(([id, e]) => ({ ...e, id })))),
     watchConfig: (ok) => sub((s) => ok(s.config)),
     saveConfig: async (c) => { const s = read(); s.config = clean(c); save(s); },
-    watchUsers: (ok) => sub((s) => ok(s.users)),
-    saveUsers: async (list) => { const s = read(); s.users = clean(list); save(s); },
+    watchUsers: (ok) => sub((s) => ok(s.users, s.extraAdmins || [])),
+    saveUsers: async (list, extraAdmins = []) => { const s = read(); s.users = clean(list); s.extraAdmins = extraAdmins; save(s); },
     write: async (puts = [], dels = []) => {
       const s = read();
       puts.forEach(({ id, ...r }) => { s.entries[id] = clean(r); });
