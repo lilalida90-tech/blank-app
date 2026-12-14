@@ -174,3 +174,44 @@ select.warn { background: #fff6e5; border-color: #f0c36d; }
   .sheet:last-child { break-after: auto; }
   .tbl tr { break-inside: avoid; }
 }
+
+/* ---------- ผู้ใช้ / สถานะ / อนุมัติ ---------- */
+:root { --cl: #3c7d8c; }
+.types { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 600px) { .types { grid-template-columns: repeat(3, 1fr); } }
+.type.t-CL.on { background: var(--cl); border-color: var(--cl); }
+.badge.t-CL { background: var(--cl); } .chip.t-CL b { color: var(--cl); }
+.who { display: flex; align-items: center; gap: .5em; font-size: .9rem; }
+.who span { color: #b9c8db; font-size: .8rem; }
+.btn.light { color: #fff; }
+.btn.light:hover { background: rgba(255,255,255,.12) !important; }
+.count { display: inline-block; margin-left: .35em; min-width: 1.4em; padding: 0 .35em; border-radius: 999px; background: #e5484d; color: #fff; font-size: .75rem; line-height: 1.4; }
+.status { display: inline-block; border: 0; border-radius: 999px; padding: .1em .65em; font-size: .78rem; font-weight: 700; white-space: nowrap; cursor: default; }
+button.status { cursor: pointer; }
+.st-wait { background: #fff0d6; color: #8a5300; }
+.st-checked { background: #e1ecfb; color: #1f4f8f; }
+.st-ok { background: #e3f4ea; color: var(--pos); }
+.st-rej { background: #fde4e2; color: var(--neg); }
+.center-text { text-align: center; }
+.approve { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 1em; align-items: start; }
+@media (max-width: 1000px) { .approve { grid-template-columns: 1fr; } }
+.ap-side { position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto; }
+.ap-group ul { list-style: none; margin: 0 0 1em; padding: 0; }
+.ap-group li button { display: flex; width: 100%; gap: .5em; align-items: center; text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; padding: .45em .5em; cursor: pointer; }
+.ap-group li button:hover { background: #f1f4f8; }
+.ap-group li button.on { background: #e8eef7; border-color: #c5d4ea; }
+.ap-main .paper { margin-top: 0; }
+.ap-actions .actions { align-items: center; }
+.users { display: grid; gap: 1em; margin: 1em 0; }
+.user-card { border: 1px solid var(--line); border-radius: 10px; padding: 1em; background: #fafbfd; }
+.sig-edit { display: flex; flex-direction: column; gap: .4em; }
+.sig-edit .lbl { font-weight: 600; font-size: .9rem; }
+.sig-preview { height: 90px; border: 1px dashed #c9d1db; border-radius: 8px; background: #fff; display: grid; place-items: center; overflow: hidden; }
+.sig-preview img { max-height: 84px; max-width: 100%; }
+.sig-line { position: relative; }
+.sig-line img { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); max-height: 62px; max-width: 90%; }
+textarea.code { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; margin: .5em 0; background: #f7f9fb; }
+.steps { padding-left: 1.3em; line-height: 1.8; }
+.steps code, .muted code { background: #eef1f5; padding: 0 .3em; border-radius: 4px; font-size: .85em; word-break: break-all; }
+select:disabled { background: #f1f4f8; color: #4d5866; }
+@media print { .ap-side, .ap-actions { display: none !important; } .approve { display: block; } }

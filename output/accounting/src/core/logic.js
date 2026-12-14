@@ -2,11 +2,26 @@
 
 export const TYPES = {
   PV: { label: "PV", name: "ใบสำคัญจ่าย", title: "ใบสำคัญจ่าย / Payment Voucher", party: "จ่ายให้ (Paid To):", side: "paid", short: "จ่าย" },
-  PC: { label: "PC", name: "เงินสดย่อย", title: "ใบสำคัญเงินสดย่อย / Petty Cash Voucher", party: "จ่ายให้ (Paid To):", side: "paid", short: "เงินสดย่อย" },
+  PC: { label: "PC", name: "เบิกเงินทดรอง", title: "ใบสำคัญเงินสดย่อย (เบิกเงินทดรอง) / Petty Cash Advance", party: "ผู้เบิก (Employee):", side: "paid", short: "เบิกเงินทดรอง" },
   RV: { label: "RV", name: "ใบสำคัญรับ", title: "ใบสำคัญรับเงิน / Receipt Voucher", party: "ได้รับเงินจาก (Received From):", side: "rec", short: "รับเงิน" },
-  AP: { label: "AP", name: "ตั้งหนี้", title: "ใบสำคัญตั้งหนี้ / AP Voucher", party: "เจ้าหนี้ (Vendor):", side: "paid", short: "ตั้งหนี้ (ยังไม่จ่าย)" }
+  AP: { label: "AP", name: "ตั้งหนี้", title: "ใบสำคัญตั้งหนี้ / AP Voucher", party: "เจ้าหนี้ (Vendor):", side: "paid", short: "ตั้งหนี้ (ยังไม่จ่าย)" },
+  CL: { label: "CL", name: "เคลียร์เงินทดรอง", title: "ใบเคลียร์เงินทดรอง / Advance Clearing", party: "ผู้เบิก (Employee):", side: "paid", short: "เคลียร์เงินทดรอง" }
 };
-export const TYPE_KEYS = ["PV", "PC", "RV", "AP"];
+export const TYPE_KEYS = ["PV", "PC", "RV", "AP", "CL"];
+// ใบที่ไม่ทำให้เงินสดเปลี่ยน: AP = ตั้งหนี้ยังไม่จ่าย, CL = เคลียร์เงินที่เบิกไปแล้ว (เงินออกไปตอน PC)
+export const NOCASH = new Set(["AP", "CL"]);
+export const isCash = (e) => !NOCASH.has(e.type);
+
+// ---------- สถานะเอกสาร ----------
+// wait = รอผู้จัดทำอนุมัติ · checked = ผู้จัดทำอนุมัติแล้ว รอเจ้าของ · approved = อนุมัติจบ · rejected = ส่งกลับแก้ไข
+// ไม่มี status = ข้อมูลเดิมจาก Excel (เซ็นบนกระดาษไปแล้ว)
+export const STATUS = {
+  wait: { label: "Wait", long: "รอผู้จัดทำอนุมัติ", cls: "st-wait" },
+  checked: { label: "รอเจ้าของอนุมัติ", long: "ผู้จัดทำอนุมัติแล้ว รอผู้อนุมัติ", cls: "st-checked" },
+  approved: { label: "อนุมัติแล้ว", long: "อนุมัติเรียบร้อย", cls: "st-ok" },
+  rejected: { label: "ส่งกลับแก้ไข", long: "ผู้อนุมัติส่งกลับให้แก้ไข", cls: "st-rej" }
+};
+export const ROLES = { admin: "ผู้ดูแลระบบ / ผู้จัดทำ", approver: "ผู้อนุมัติ" };
 export const PAY_BY = ["เงินสด", "โอน", "เช็ค"];
 export const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 export const MONTHS_S = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -130,8 +145,8 @@ export function guessCat({ type, desc, company, payee }, cfg) {
 export function withBalance(entries, cfg) {
   let bal = num(cfg.openingCash);
   return sortEntries(entries).map((e) => {
-    if (e.type !== "AP") bal += num(e.rec) - num(e.paid);
-    return { ...e, bal: e.type === "AP" ? null : bal };
+    if (isCash(e)) bal += num(e.rec) - num(e.paid);
+    return { ...e, bal: isCash(e) ? bal : null };
   });
 }
 
@@ -142,7 +157,7 @@ export function apStatus(entries) {
     const r = m.get(e.docNo) || { docNo: e.docNo, date: e.date, party: partyOf(e), desc: e.desc, total: 0, paid: 0 };
     r.total += num(e.paid); m.set(e.docNo, r);
   }
-  for (const e of entries) if (e.type !== "AP" && e.ref && m.has(e.ref)) m.get(e.ref).paid += num(e.paid);
+  for (const e of entries) if (isCash(e) && e.ref && m.has(e.ref)) m.get(e.ref).paid += num(e.paid);
   for (const r of m.values()) r.left = Math.round((r.total - r.paid) * 100) / 100;
   return m;
 }
@@ -167,36 +182,62 @@ export function monthReport(entries, cfg, ym, type = "ALL") {
   let rec = 0, paid = 0, apNew = 0;
   for (const e of withBalance(entries, cfg)) {
     const m = monthOf(e.date);
-    if (m < ym) { if (e.type !== "AP") bf += num(e.rec) - num(e.paid); continue; }
+    if (m < ym) { if (isCash(e)) bf += num(e.rec) - num(e.paid); continue; }
     if (m !== ym) continue;
     if (e.type === "AP") apNew += num(e.paid);
     const show = type === "ALL" ? true : e.type === type;
     if (!show) continue;
     rows.push(e);
-    if (type === "ALL" ? e.type !== "AP" : true) { rec += num(e.rec); paid += num(e.paid); }
+    if (type === "ALL" ? isCash(e) : true) { rec += num(e.rec); paid += num(e.paid); }
   }
   return { rows, bf, rec, paid, end: bf + rec - paid, apNew };
 }
 
 // ---------- สรุปตามหมวด (ไม่นับ AP เพราะยังไม่ได้จ่ายจริง) ----------
+// CL: ลงค่าใช้จ่ายในหมวดจริง และหักออกจากหมวดลูกหนี้พนักงาน (ยอดรวมทั้งเดือนไม่เปลี่ยน เพราะเงินออกไปตอน PC แล้ว)
 export function catSummary(entries, cfg, ym) {
   const year = ym.slice(0, 4);
+  const recv = recvCat(cfg);
   const map = new Map(cfg.categories.map((c) => [c, { cat: c, mRec: 0, mPaid: 0, yRec: 0, yPaid: 0 }]));
-  for (const e of entries) {
-    if (e.type === "AP") continue;
-    const c = e.cat || UNCAT;
+  const add = (c, e, rec, paid) => {
     if (!map.has(c)) map.set(c, { cat: c, mRec: 0, mPaid: 0, yRec: 0, yPaid: 0 });
     const r = map.get(c);
-    if (monthOf(e.date) === ym) { r.mRec += num(e.rec); r.mPaid += num(e.paid); }
-    if ((e.date || "").slice(0, 4) === year) { r.yRec += num(e.rec); r.yPaid += num(e.paid); }
+    if (monthOf(e.date) === ym) { r.mRec += rec; r.mPaid += paid; }
+    if ((e.date || "").slice(0, 4) === year) { r.yRec += rec; r.yPaid += paid; }
+  };
+  for (const e of entries) {
+    if (e.type === "AP") continue;
+    add(e.cat || UNCAT, e, num(e.rec), num(e.paid));
+    if (e.type === "CL") add(recv, e, 0, -num(e.paid));
   }
   return [...map.values()];
 }
 
+// ---------- เงินทดรอง: PC (เบิก) - CL (เคลียร์ด้วยบิล) - RV (คืนเงินสด) ที่อ้างอิงเลข PC ----------
+export const recvCat = (cfg) => (cfg.categories || []).find((c) => c.includes("ลูกหนี้")) || "หมวด 1: สินทรัพย์ (ลูกหนี้พนักงาน/เงินยืม)";
+export function advStatus(entries, cfg) {
+  const recv = recvCat(cfg);
+  const m = new Map();
+  for (const e of entries) if (e.type === "PC" && e.cat === recv) {
+    const r = m.get(e.docNo) || { docNo: e.docNo, date: e.date, party: partyOf(e), desc: e.desc, total: 0, cleared: 0, returned: 0 };
+    r.total += num(e.paid); m.set(e.docNo, r);
+  }
+  for (const e of entries) {
+    if (!e.ref || !m.has(e.ref)) continue;
+    if (e.type === "CL") m.get(e.ref).cleared += num(e.paid);
+    if (e.type === "RV") m.get(e.ref).returned += num(e.rec);
+  }
+  for (const r of m.values()) r.left = Math.round((r.total - r.cleared - r.returned) * 100) / 100;
+  return m;
+}
+
+// ---------- สถานะของทั้งใบ (ใช้บรรทัดแรก) ----------
+export const docStatus = (e) => (e && e.status) || "";
+
 // ---------- แบ่งยอด Office / Bonus / Emergency ----------
 export function netOfMonth(entries, ym) {
   let n = 0;
-  for (const e of entries) if (e.type !== "AP" && monthOf(e.date) === ym) n += num(e.rec) - num(e.paid);
+  for (const e of entries) if (isCash(e) && monthOf(e.date) === ym) n += num(e.rec) - num(e.paid);
   return n;
 }
 export function allocation(entries, cfg, ym) {
