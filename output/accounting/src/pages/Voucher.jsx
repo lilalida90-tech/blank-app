@@ -1,0 +1,117 @@
+import { useMemo } from "react";
+import { useApp } from "../App.jsx";
+import { TYPES, TYPE_KEYS, vouchers, apStatus, num, money, bahtText, thaiDateLong, thaiDate, partyOf } from "../core/logic.js";
+
+export default function Voucher({ docNo, setDocNo }) {
+  const { entries, cfg } = useApp();
+  const all = useMemo(() => vouchers(entries), [entries]);
+  const ap = useMemo(() => apStatus(entries), [entries]);
+  const list = useMemo(() => [...all.keys()].reverse(), [all]);
+  const cur = docNo && all.has(docNo) ? docNo : list[0] || "";
+  const lines = all.get(cur) || [];
+  const idx = list.indexOf(cur);
+
+  return (
+    <div>
+      <div className="card filters noprint">
+        <div className="inline">
+          <button className="btn ghost sm" disabled={idx >= list.length - 1} onClick={() => setDocNo(list[idx + 1])}>◀ ใบก่อน</button>
+          <select value={cur} onChange={(e) => setDocNo(e.target.value)}>
+            {TYPE_KEYS.map((t) => (
+              <optgroup key={t} label={TYPES[t].title}>
+                {list.filter((d) => all.get(d)[0].type === t).map((d) => { const f = all.get(d)[0]; return <option key={d} value={d}>{d} · {thaiDate(f.date)} · {partyOf(f) || f.desc}</option>; })}
+              </optgroup>
+            ))}
+          </select>
+          <button className="btn ghost sm" disabled={idx <= 0} onClick={() => setDocNo(list[idx - 1])}>ใบถัดไป ▶</button>
+        </div>
+        <button className="btn primary" disabled={!cur} onClick={() => window.print()}>🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+      </div>
+      {cur ? <Paper lines={lines} cfg={cfg} ap={ap} entries={entries} /> : <div className="card muted">ยังไม่มีใบสำคัญ</div>}
+    </div>
+  );
+}
+
+function Paper({ lines, cfg, ap, entries }) {
+  const f = lines[0];
+  const T = TYPES[f.type];
+  const party = partyOf(f);
+  const c = cfg.contacts.find((x) => x.name === party) || cfg.contacts.find((x) => x.name === f.payee) || {};
+  const amt = (e) => (T.side === "rec" ? num(e.rec) : num(e.paid));
+  const total = lines.reduce((s, e) => s + amt(e), 0);
+  const rows = [...lines, ...Array(Math.max(0, 6 - lines.length)).fill(null)];
+  const a = f.type === "AP" ? ap.get(f.docNo) : null;
+  const payments = a ? entries.filter((e) => e.type !== "AP" && e.ref === f.docNo) : [];
+  const box = (on) => (on ? "☑" : "☐");
+  const b = cfg.biz;
+
+  return (
+    <article className="paper">
+      <h1 className="v-title">{T.title}</h1>
+      <div className="v-biz">
+        <b>{b.name}{b.taxId && ` (เลขประจำตัวผู้เสียภาษี ${b.taxId})`}</b>
+        <div>{b.address}</div>
+        {b.phone && <div>โทร: {b.phone}</div>}
+      </div>
+      <div className="v-head">
+        <div>
+          <p><span>{T.party}</span> {party || "-"}</p>
+          <p><span>ที่อยู่ (Address):</span> {c.address || "-"}</p>
+          <p><span>เบอร์โทร (Phone):</span> {c.phone || "-"}</p>
+          <p><span>แฟกซ์ (Fax):</span> {c.fax || "-"}</p>
+        </div>
+        <div>
+          <p><span>เลขที่ (No.):</span> <b>{f.docNo}</b></p>
+          <p><span>วันที่เอกสาร (Date):</span> {thaiDateLong(f.date)}</p>
+          <p><span>อ้างอิงถึง:</span> {f.ref || "-"}</p>
+          <p><span>ประเภท:</span> {f.type}</p>
+        </div>
+      </div>
+      <table className="v-tbl">
+        <thead>
+          <tr><th>ลำดับ<br /><small>No</small></th><th>ชื่อบัญชี<br /><small>Account Name</small></th><th>จำนวน<br /><small>Qty</small></th><th>ราคา/หน่วย<br /><small>Unit/Price</small></th><th>ส่วนลด<br /><small>Discount</small></th><th>มูลค่า<br /><small>Amount</small></th></tr>
+        </thead>
+        <tbody>
+          {rows.map((e, i) => e ? (
+            <tr key={e.id}>
+              <td className="c">{i + 1}</td><td>{e.desc}</td><td className="c">{num(e.qty) || 1}</td>
+              <td className="r">{money(amt(e) / (num(e.qty) || 1))}</td><td className="r">{money(0)}</td><td className="r">{money(amt(e))}</td>
+            </tr>
+          ) : <tr key={"b" + i} className="blank"><td /><td /><td /><td /><td /><td /></tr>)}
+        </tbody>
+      </table>
+      <div className="v-sum">
+        <div className="v-remark"><span>Remarks:</span> {f.remark || f.desc}</div>
+        <table>
+          <tbody>
+            <tr><td>ส่วนลด/Discount</td><td className="r">{money(0)}</td></tr>
+            <tr><td>บวกภาษีมูลค่าเพิ่ม /VAT</td><td className="r">{money(0)}</td></tr>
+            <tr><td>ยอดเงินก่อนภาษี</td><td className="r">{money(total)}</td></tr>
+            <tr><td>หัก เงินประกัน /Retention</td><td className="r">{money(0)}</td></tr>
+            <tr className="net"><td>จำนวนสุทธิ /Net Amount</td><td className="r">{money(total)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="v-baht"><b>THB</b> ({bahtText(total)})</div>
+      {a ? (
+        <div className="v-pay">
+          <b>สถานะการชำระ (Payment status)</b>
+          <div>ยอดตั้งหนี้ (Amount payable): {money(a.total)} บาท</div>
+          <div>จ่ายแล้ว: {money(a.paid)} บาท {payments.length > 0 && `(${payments.map((p) => p.docNo).join(", ")})`}</div>
+          <div>{a.left > 0 ? `คงค้าง: ${money(a.left)} บาท` : "✅ จ่ายครบแล้ว"}</div>
+        </div>
+      ) : (
+        <div className="v-pay">
+          <b>ชำระโดย (Paid by)</b>
+          <div>{box(f.payBy === "เงินสด")} เงินสด (Cash)</div>
+          <div>{box(f.payBy === "โอน")} โอน (Transfer) ธนาคาร (Bank) ........................................ วันที่ (date) ...................................</div>
+          <div>{box(f.payBy === "เช็ค")} เช็ค (Cheque) ธนาคาร (Bank) ........................................ เลขที่ (No.) ......................................</div>
+        </div>
+      )}
+      <div className="v-sign">
+        <div><div>ผู้จัดทำ / Prepared by</div><div className="sig-line" /><div>( {b.preparedBy || "................................"} )</div><div>วันที่______________________</div></div>
+        <div><div>ผู้อนุมัติ / Approved by</div><div className="sig-line" /><div>( {b.approvedBy || "................................"} )</div><div>วันที่______________________</div></div>
+      </div>
+    </article>
+  );
+}
