@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
-import { TYPE_KEYS, monthReport, catSummary, allocation, apStatus, monthOf, monthLabel, todayISO, addMonth, thaiDate, money, moneyOrBlank, num, partyOf } from "../core/logic.js";
+import { TYPE_KEYS, monthReport, catSummary, allocation, apStatus, advStatus, monthOf, monthLabel, todayISO, addMonth, thaiDate, money, moneyOrBlank, num, partyOf } from "../core/logic.js";
 
 export default function Report() {
   const { entries, cfg } = useApp();
@@ -17,6 +17,7 @@ export default function Report() {
   const cats = useMemo(() => catSummary(entries, cfg, ym), [entries, cfg, ym]);
   const al = useMemo(() => allocation(entries, cfg, ym), [entries, cfg, ym]);
   const ap = useMemo(() => [...apStatus(entries).values()].filter((a) => a.left > 0), [entries]);
+  const adv = useMemo(() => [...advStatus(entries, cfg).values()].filter((a) => a.left !== 0), [entries, cfg]);
   const tot = cats.reduce((a, c) => ({ mRec: a.mRec + c.mRec, mPaid: a.mPaid + c.mPaid, yRec: a.yRec + c.yRec, yPaid: a.yPaid + c.yPaid }), { mRec: 0, mPaid: 0, yRec: 0, yPaid: 0 });
   const show = (k) => part === "all" || part === k;
   const year = String(+ym.slice(0, 4) + 543);
@@ -90,7 +91,7 @@ export default function Report() {
               <tfoot><tr><td>รวมทั้งหมด</td><td className="num">{money(tot.mRec)}</td><td className="num">{money(tot.mPaid)}</td><td className="num">{money(tot.mRec - tot.mPaid)}</td><td className="num">{money(tot.yRec)}</td><td className="num">{money(tot.yPaid)}</td><td className="num">{money(tot.yRec - tot.yPaid)}</td></tr></tfoot>
             </table>
           </div>
-          <p className="muted small">ทั้งปี = ม.ค.–ธ.ค. ของปีที่เลือก · ไม่นับ AP เพราะยังไม่ได้จ่ายจริง</p>
+          <p className="muted small">ทั้งปี = ม.ค.–ธ.ค. ของปีที่เลือก · ไม่นับ AP เพราะยังไม่ได้จ่ายจริง · CL ย้ายยอดจากหมวดลูกหนี้ไปหมวดค่าใช้จ่ายจริง</p>
         </section>
       )}
 
@@ -118,6 +119,10 @@ export default function Report() {
           <h3>AP ค้างจ่ายทั้งหมด (ทุกเดือน): {money(ap.reduce((s, a) => s + a.left, 0))} บาท</h3>
           {ap.length > 0 && (
             <ul className="ap-list">{ap.map((a) => <li key={a.docNo}>{a.docNo} · {thaiDate(a.date)} · {a.party} · {a.desc} · ค้าง <b>{money(a.left)}</b></li>)}</ul>
+          )}
+          <h3>เงินทดรองค้างเคลียร์ (PC): {money(adv.reduce((s, a) => s + a.left, 0))} บาท</h3>
+          {adv.length > 0 && (
+            <ul className="ap-list">{adv.map((a) => <li key={a.docNo}>{a.docNo} · {thaiDate(a.date)} · {a.party} · เบิก {money(a.total)} · ค้างเคลียร์ <b>{money(a.left)}</b></li>)}</ul>
           )}
         </section>
       )}

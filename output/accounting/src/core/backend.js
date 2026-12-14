@@ -11,6 +11,7 @@ import { firebaseConfig } from "../firebase-config.js";
 const DOMAIN = "todolist.app"; // ชื่อผู้ใช้ "ana" = อีเมลภายใน "ana@todolist.app" (ไม่ได้ส่งอีเมลจริง)
 const ENTRIES = "acct_entries";
 const CONFIG = ["acct", "config"];
+const USERS = ["acct", "users"]; // Licence: รายชื่อผู้ใช้ ตำแหน่ง สิทธิ์ และรูปลายเซ็น
 
 // โหมดทดสอบในเครื่อง (npm run dev แล้วเปิด ?local) เก็บใน localStorage ไม่แตะ Firebase
 const LOCAL = import.meta.env.DEV && new URLSearchParams(location.search).has("local");
@@ -32,6 +33,8 @@ function firebaseBackend() {
     watchEntries: (ok, bad) => onSnapshot(collection(fdb, ENTRIES), (s) => ok(s.docs.map((d) => ({ ...d.data(), id: d.id }))), bad),
     watchConfig: (ok, bad) => onSnapshot(doc(fdb, ...CONFIG), (s) => ok(s.exists() ? s.data() : null), bad),
     saveConfig: (c) => setDoc(doc(fdb, ...CONFIG), clean(c)),
+    watchUsers: (ok, bad) => onSnapshot(doc(fdb, ...USERS), (s) => ok(s.exists() ? s.data().list || [] : []), bad),
+    saveUsers: (list) => setDoc(doc(fdb, ...USERS), { list: clean(list) }),
     // บันทึก/ลบหลายรายการพร้อมกัน (สูงสุด 450 ต่อรอบตามข้อจำกัดของ Firestore)
     async write(puts = [], dels = []) {
       const ops = [...puts.map((e) => ["p", e]), ...dels.map((id) => ["d", id])];
@@ -50,16 +53,18 @@ function firebaseBackend() {
 
 function localBackend() {
   const subs = new Set();
-  const read = () => JSON.parse(localStorage.getItem("acct-local") || '{"entries":{},"config":null,"user":null}');
+  const read = () => ({ users: [], ...JSON.parse(localStorage.getItem("acct-local") || '{"entries":{},"config":null,"user":null}') });
   const save = (s) => { localStorage.setItem("acct-local", JSON.stringify(s)); subs.forEach((f) => f(s)); };
   const sub = (f) => { subs.add(f); f(read()); return () => subs.delete(f); };
   return {
     onUser: (cb) => sub((s) => cb(s.user)),
-    login: async (name) => { const s = read(); s.user = { uid: "local", name }; save(s); },
+    login: async (name) => { const s = read(); s.user = { uid: "local-" + name, email: toEmail(name) }; save(s); },
     logout: async () => { const s = read(); s.user = null; save(s); },
     watchEntries: (ok) => sub((s) => ok(Object.entries(s.entries).map(([id, e]) => ({ ...e, id })))),
     watchConfig: (ok) => sub((s) => ok(s.config)),
     saveConfig: async (c) => { const s = read(); s.config = clean(c); save(s); },
+    watchUsers: (ok) => sub((s) => ok(s.users)),
+    saveUsers: async (list) => { const s = read(); s.users = clean(list); save(s); },
     write: async (puts = [], dels = []) => {
       const s = read();
       puts.forEach(({ id, ...r }) => { s.entries[id] = clean(r); });
