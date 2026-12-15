@@ -260,3 +260,56 @@ select:disabled { background: #f1f4f8; color: #4d5866; }
   .site-tbl tr { break-inside: avoid; }
 }
 .modal-bg { cursor: default; }
+
+/* ---------- ภาพรวม (Dashboard) ---------- */
+.dash { --series-1: #257de0; --series-2: #f47230; --grid: #e6e9ee; }
+.dash-filters { justify-content: space-between; }
+.dash-month { font-size: 1.15rem; min-width: 9em; text-align: center; }
+.dash-kpis { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+@media (max-width: 900px) { .dash-kpis { grid-template-columns: 1fr 1fr; } }
+.kpi.hero { background: var(--brand); color: #fff; } .kpi.hero .muted { color: #c6d4e6; }
+.hero-v { font-size: 2.6rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi-link { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.kpi-link:hover { border-color: var(--brand2); }
+.unit { font-size: .9rem; font-weight: 400; color: var(--muted); }
+.delta { color: var(--ink); font-weight: 600; }
+.kpi-v.sm { font-size: 1.2rem; }
+.dash-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1em; }
+.dash-grid > .card { margin: 0; min-width: 0; }
+.span-all { grid-column: 1 / -1; }
+@media (max-width: 900px) { .dash-grid { grid-template-columns: 1fr; } }
+.chart { position: relative; }
+.chart svg { display: block; overflow: visible; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.chart .axis-on { fill: var(--ink); font-weight: 700; }
+.chart .s1 { fill: var(--series-1); } .chart .s2 { fill: var(--series-2); }
+.chart g.on .s1, .chart g.on .s2 { filter: none; }
+.chart g:not(.on) .s1, .chart g:not(.on) .s2 { opacity: .55; }
+.chart .hit { fill: transparent; cursor: pointer; outline: none; }
+.chart .hit:hover, .chart .hit:focus-visible { fill: rgba(31,58,95,.06); }
+.legend { display: flex; gap: 1em; font-size: .85rem; margin-bottom: .3em; }
+.legend span { display: inline-flex; align-items: center; gap: .35em; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.sw-1 { background: var(--series-1); } .sw-2 { background: var(--series-2); }
+.tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.12); padding: .45em .7em; font-size: .85rem; min-width: 150px; z-index: 3; }
+.tip-h { color: var(--muted); font-size: .8rem; margin-bottom: .15em; }
+.key { display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: .45em; }
+.k1 { background: var(--series-1); } .k2 { background: var(--series-2); }
+.tview { margin: .4em 0; font-size: .9rem; } .tview summary { cursor: pointer; color: var(--brand2); }
+.hbars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55em; }
+.hbars li { display: grid; grid-template-columns: 9.5em 1fr auto; gap: .6em; align-items: center; font-size: .9rem; }
+.hb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-track { height: 14px; }
+.hb-bar { display: block; height: 14px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.hb-v { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.alloc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6em; }
+.alloc-tile { background: #f6f8fb; border-radius: 8px; padding: .6em .7em; }
+.dash-mini { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; margin-top: .7em; }
+.dash-mini > div { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; padding: .5em .7em; }
+.dash-mini b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.dash-list { list-style: none; margin: 0; padding: 0; }
+.dash-list button { display: flex; width: 100%; gap: .5em; align-items: center; background: none; border: 0; border-bottom: 1px solid #eef1f4; padding: .5em .2em; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.dash-list button:hover { background: #f6f8fb; }
+.top nav button { padding: .5em .6em; font-size: .95rem; }
+@media (max-width: 1400px) { .top .brand .muted { display: none; } }
