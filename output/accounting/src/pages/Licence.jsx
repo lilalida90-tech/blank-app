@@ -108,6 +108,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
     }
 
+    // ===== หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) =====
+    match /acct_wht/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+    }
     // ===== เอกสารแนบ (สลิป ใบกำกับภาษี บิล) =====
     match /acct_files/{id} {
       allow read, write: if isAdmin();
