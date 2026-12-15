@@ -259,3 +259,4 @@ select:disabled { background: #f1f4f8; color: #4d5866; }
   .site-tbl tr.over td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .site-tbl tr { break-inside: avoid; }
 }
+.modal-bg { cursor: default; }

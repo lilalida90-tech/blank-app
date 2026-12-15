@@ -88,6 +88,7 @@ function Main({ user }) {
   const [printDoc, setPrintDoc] = useState("");
   const [apDoc, setApDoc] = useState(() => readHash().doc);
   const [toast, setToast] = useState("");
+  const [pwOpen, setPwOpen] = useState(false);
 
   useEffect(() => {
     const be = backend();
@@ -171,6 +172,7 @@ function Main({ user }) {
         </nav>
         <div className="who" title={me.email}>
           <b>{me.nick || me.fullName || me.email}</b><span>{ROLES[role]}</span>
+          <button className="btn ghost sm light" onClick={() => setPwOpen(true)} title="เปลี่ยนรหัสผ่าน">🔑</button>
           <button className="btn ghost sm light" onClick={() => backend().logout()} title="ออกจากระบบ">⎋</button>
         </div>
       </header>
@@ -186,6 +188,45 @@ function Main({ user }) {
         {cur === "settings" && <Settings />}
       </main>
       {toast && <div className="toast noprint" role="status">{toast}</div>}
+      {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} toast={setToast} />}
     </Ctx.Provider>
+  );
+}
+
+function ChangePassword({ onClose, toast }) {
+  const [oldPw, setOld] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const weak = pw && (pw.length < 10 || /^\d+$/.test(pw));
+  const submit = async (e) => {
+    e.preventDefault(); setErr("");
+    if (pw.length < 8) return setErr("รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัว");
+    if (pw !== pw2) return setErr("รหัสผ่านใหม่สองช่องไม่ตรงกัน");
+    setBusy(true);
+    try { await backend().changePassword(oldPw, pw); toast("เปลี่ยนรหัสผ่านแล้ว"); onClose(); }
+    catch (x) {
+      const c = (x && x.code) || "";
+      setErr(/wrong-password|invalid-credential/.test(c) ? "รหัสผ่านเดิมไม่ถูกต้อง" : /weak-password/.test(c) ? "รหัสผ่านใหม่ง่ายเกินไป" : /too-many/.test(c) ? "ลองหลายครั้งเกินไป รอสักครู่" : "เปลี่ยนไม่สำเร็จ: " + c);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="lightbox modal-bg noprint" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <form className="card login-card" onSubmit={submit}>
+        <h2>🔑 เปลี่ยนรหัสผ่าน</h2>
+        <label>รหัสผ่านเดิม<input type="password" value={oldPw} onChange={(e) => setOld(e.target.value)} autoComplete="current-password" required autoFocus /></label>
+        <label>รหัสผ่านใหม่<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" required /></label>
+        {weak && <p className="hint small">แนะนำให้ยาว 10 ตัวขึ้นไป และมีตัวอักษรปนตัวเลข เช่น ประโยคสั้น ๆ ที่จำได้</p>}
+        <label>ยืนยันรหัสผ่านใหม่<input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" required /></label>
+        {err && <p className="err" role="alert">{err}</p>}
+        <div className="actions">
+          <button className="btn primary" disabled={busy}>{busy ? "กำลังเปลี่ยน…" : "เปลี่ยนรหัสผ่าน"}</button>
+          <button type="button" className="btn" onClick={onClose}>ยกเลิก</button>
+        </div>
+        <p className="muted small">UID และสิทธิ์ไม่เปลี่ยน ไม่ต้องแก้ Rules</p>
+      </form>
+    </div>
   );
 }

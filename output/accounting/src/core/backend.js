@@ -1,7 +1,7 @@
 // หลังบ้าน: ล็อกอินด้วยชื่อผู้ใช้ + รหัสผ่าน (Firebase Authentication) และเก็บข้อมูลใน Firestore
 // ใช้โปรเจกต์ Firebase เดียวกับเว็บ To Do List แต่แยกที่เก็บ: acct_entries (รายการ) และ acct/config (ตั้งค่า)
 import { initializeApp } from "firebase/app";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch, query, where
@@ -30,6 +30,12 @@ function firebaseBackend() {
     onUser: (cb) => onAuthStateChanged(auth, cb),
     login: (name, pw) => signInWithEmailAndPassword(auth, toEmail(name), pw),
     logout: () => signOut(auth),
+    // เปลี่ยนรหัสผ่านของบัญชีที่ล็อกอินอยู่ (ต้องยืนยันรหัสเดิมก่อน)
+    async changePassword(oldPw, newPw) {
+      const u = auth.currentUser;
+      await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, oldPw));
+      await updatePassword(u, newPw);
+    },
     watchEntries: (ok, bad) => onSnapshot(collection(fdb, ENTRIES), (s) => ok(s.docs.map((d) => ({ ...d.data(), id: d.id }))), bad),
     watchConfig: (ok, bad) => onSnapshot(doc(fdb, ...CONFIG), (s) => ok(s.exists() ? s.data() : null), bad),
     saveConfig: (c) => setDoc(doc(fdb, ...CONFIG), clean(c)),
@@ -73,6 +79,7 @@ function localBackend() {
     onUser: (cb) => sub((s) => cb(s.user)),
     login: async (name) => { const s = read(); s.user = { uid: "local-" + name, email: toEmail(name) }; save(s); },
     logout: async () => { const s = read(); s.user = null; save(s); },
+    changePassword: async () => {},
     watchEntries: (ok) => sub((s) => ok(Object.entries(s.entries).map(([id, e]) => ({ ...e, id })))),
     watchConfig: (ok) => sub((s) => ok(s.config)),
     saveConfig: async (c) => { const s = read(); s.config = clean(c); save(s); },
