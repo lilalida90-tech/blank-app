@@ -81,6 +81,16 @@ service cloud.firestore {
     match /acct/{doc} {
       allow read: if isApprover();
     }
+    // งานรับเหมา: ผู้อนุมัติอ่านและบันทึกได้
+    match /site_projects/{id} {
+      allow read, write: if isApprover();
+    }
+    match /site_logs/{id} {
+      allow read, write: if isApprover();
+    }
+    match /site_photos/{id} {
+      allow read, write: if isApprover();
+    }
     match /acct_entries/{id} {
       allow read: if isApprover();
       allow update: if isApprover()
@@ -159,7 +169,7 @@ service cloud.firestore {
         </label>
         <textarea readOnly rows={14} value={rules} className="code" onFocus={(e) => e.target.select()} />
         <button className="btn" onClick={() => navigator.clipboard.writeText(rules).then(() => toast("คัดลอก Rules แล้ว"))}>📋 คัดลอก Rules</button>
-        <p className="muted small">ผู้อนุมัติจะเห็นเฉพาะข้อมูลบัญชี ไม่เห็นเว็บ To Do List และแก้ไขรายการไม่ได้ อนุมัติได้อย่างเดียว</p>
+        <p className="muted small">ผู้อนุมัติจะเห็นเฉพาะข้อมูลบัญชีและงานรับเหมา ไม่เห็นเว็บ To Do List · ในบัญชีแก้ไขรายการไม่ได้ อนุมัติได้อย่างเดียว · ในงานรับเหมาบันทึกได้</p>
       </section>
     </div>
   );

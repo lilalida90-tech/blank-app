@@ -8,6 +8,7 @@ import Report from "./pages/Report.jsx";
 import Settings from "./pages/Settings.jsx";
 import Approve from "./pages/Approve.jsx";
 import Licence from "./pages/Licence.jsx";
+import Site from "./pages/Site.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -18,6 +19,7 @@ const TABS = [
   ["ledger", "📒 รายการ", "all"],
   ["voucher", "🧾 ใบสำคัญ", "all"],
   ["report", "📊 รายงาน", "all"],
+  ["site", "🏗️ งานรับเหมา", "all"],
   ["licence", "🪪 Licence", "admin"],
   ["settings", "⚙️ ตั้งค่า", "admin"]
 ];
@@ -180,6 +182,7 @@ function Main({ user }) {
         {cur === "ledger" && <Ledger />}
         {cur === "voucher" && <Voucher docNo={printDoc} setDocNo={setPrintDoc} />}
         {cur === "report" && <Report />}
+        {cur === "site" && <Site />}
         {cur === "licence" && <Licence />}
         {cur === "settings" && <Settings />}
       </main>
