@@ -8,6 +8,7 @@ import Report from "./pages/Report.jsx";
 import Settings from "./pages/Settings.jsx";
 import Approve from "./pages/Approve.jsx";
 import Licence from "./pages/Licence.jsx";
+import Site from "./pages/Site.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -18,6 +19,7 @@ const TABS = [
   ["ledger", "📒 รายการ", "all"],
   ["voucher", "🧾 ใบสำคัญ", "all"],
   ["report", "📊 รายงาน", "all"],
+  ["site", "🏗️ งานรับเหมา", "all"],
   ["licence", "🪪 Licence", "admin"],
   ["settings", "⚙️ ตั้งค่า", "admin"]
 ];
@@ -109,12 +111,12 @@ function Main({ user }) {
   const me = useMemo(() => {
     if (!users) return null;
     const email = (user.email || "").toLowerCase();
-    const p = users.find((u) => u.username && toEmail(u.username) === email);
+    // จับคู่ด้วยชื่อผู้ใช้ หรือ User UID อย่างใดอย่างหนึ่ง
+    const p = users.find((u) => u.username && toEmail(u.username) === email) || users.find((u) => u.uid && u.uid === user.uid);
     if (p) return { ...p, uid: user.uid, email };
-    if (extraAdmins.includes(user.uid)) return { id: "", fullName: "", nick: email.split("@")[0], role: "admin", uid: user.uid, email };
     if (!users.length) return { id: "", fullName: "", nick: "", role: "admin", uid: user.uid, email, setup: true };
     return { role: "none", uid: user.uid, email };
-  }, [users, user, extraAdmins]);
+  }, [users, user]);
   const role = me ? me.role : "none";
   const go = useCallback((t, opts = {}) => {
     if (opts.draft !== undefined) setDraft(opts.draft);
@@ -129,7 +131,17 @@ function Main({ user }) {
     write: (puts, dels) => backend().write(puts, dels)
   }), [entries, cfg, go, users, me, role, extraAdmins]);
 
-  if (err) return <div className="center err">{err}</div>;
+  if (err) return (
+    <div className="center"><div className="card login-card">
+      <h2>เข้าข้อมูลบัญชีไม่ได้</h2>
+      {/permission/.test(err) ? <>
+        <p>บัญชี <b>{(user.email || "").split("@")[0]}</b> ล็อกอินผ่านแล้ว แต่ยังไม่มีสิทธิ์อ่านข้อมูล</p>
+        <p className="muted small">ต้องเอา User UID ของบัญชีนี้ใส่ใน Firestore Rules แล้วกด Publish ก่อน (ทำจากหน้า 🪪 Licence ด้วยบัญชีผู้ดูแลเดิม)</p>
+        <p className="muted small">UID ของบัญชีนี้: <code>{user.uid}</code></p>
+      </> : <p className="err">{err}</p>}
+      <button className="btn primary" onClick={() => backend().logout().then(() => location.reload())}>ออกจากระบบ แล้วล็อกอินด้วยบัญชีอื่น</button>
+    </div></div>
+  );
   if (!entries || rawCfg === undefined || !users) return <div className="center muted">กำลังโหลดข้อมูล…</div>;
   if (role === "none") return (
     <div className="center"><div className="card login-card">
@@ -169,6 +181,7 @@ function Main({ user }) {
         {cur === "ledger" && <Ledger />}
         {cur === "voucher" && <Voucher docNo={printDoc} setDocNo={setPrintDoc} />}
         {cur === "report" && <Report />}
+        {cur === "site" && <Site />}
         {cur === "licence" && <Licence />}
         {cur === "settings" && <Settings />}
       </main>
