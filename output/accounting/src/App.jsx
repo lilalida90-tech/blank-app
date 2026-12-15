@@ -9,11 +9,13 @@ import Settings from "./pages/Settings.jsx";
 import Approve from "./pages/Approve.jsx";
 import Licence from "./pages/Licence.jsx";
 import Site from "./pages/Site.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 const TABS = [
+  ["home", "🏠 ภาพรวม", "all"],
   ["entry", "✏️ บันทึก", "admin"],
   ["approve", "✅ อนุมัติ", "all"],
   ["ledger", "📒 รายการ", "all"],
@@ -152,7 +154,7 @@ function Main({ user }) {
     </div></div>
   );
   const tabs = TABS.filter(([, , who]) => who === "all" || who === role);
-  const cur = tabs.some(([k]) => k === tab) ? tab : role === "approver" ? "approve" : "entry";
+  const cur = tabs.some(([k]) => k === tab) ? tab : "home";
   const pending = (() => {
     let n = 0;
     for (const v of vouchers(entries).values()) { const s = v[0].status; if (role === "approver" ? s === "checked" : s === "wait" || s === "rejected" || s === "checked") n++; }
@@ -178,6 +180,7 @@ function Main({ user }) {
       </header>
       <main className="page">
         {me.setup && cur !== "licence" && <div className="card hint noprint">ยังไม่ได้ตั้งค่าผู้ใช้ ไปที่ <button className="btn sm" onClick={() => setTab("licence")}>🪪 Licence</button> เพื่อเพิ่มชื่อ ตำแหน่ง และลายเซ็นของคุณกับผู้อนุมัติ</div>}
+        {cur === "home" && <Dashboard />}
         {cur === "entry" && <Entry key={draft ? draft.key : "new"} draft={draft} />}
         {cur === "approve" && <Approve docNo={apDoc} setDocNo={setApDoc} />}
         {cur === "ledger" && <Ledger />}
