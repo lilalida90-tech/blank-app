@@ -35,7 +35,7 @@ function loadSig(file, clearWhite) {
 export default function Licence() {
   const { users, saveUsers, cfg, me, toast, extraAdmins } = useApp();
   // UID ของบัญชีที่ใช้อยู่ตอนตั้งระบบ (บัญชีเว็บ To Do List เดิม) เก็บไว้เป็นผู้ดูแลด้วย จะได้เข้าเว็บ To Do List ได้ต่อ
-  const [extra, setExtra] = useState(() => (extraAdmins.length ? extraAdmins : users.length ? [] : [me.uid].filter(Boolean)).join(", "));
+  const [extra, setExtra] = useState(() => extraAdmins.join(", "));
   const extraList = extra.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
   const [list, setList] = useState(() => {
     if (users.length) return JSON.parse(JSON.stringify(users));
@@ -65,38 +65,49 @@ export default function Licence() {
     setBusy(false);
   };
 
-  const uidsOf = (r) => [...new Set([...list.filter((u) => u.role === r && u.uid.trim()).map((u) => u.uid.trim()), ...(r === "admin" ? extraList : [])])].map((x) => `"${x}"`);
+  const uidsOf = (r) => [...new Set(list.filter((u) => u.role === r && u.uid.trim()).map((u) => u.uid.trim()))].map((x) => `"${x}"`);
   const admins = uidsOf("admin"), approvers = uidsOf("approver");
+  const todo = extraList.map((x) => `"${x}"`);
+  // แยกสิทธิ์ 2 เว็บ: To Do List (app, photos) ใช้ได้เฉพาะบัญชี To Do List · บัญชี/งานรับเหมา ใช้ได้เฉพาะผู้ใช้ใน Licence
   const rules = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isTodo() { return request.auth != null && request.auth.uid in [${todo.join(", ") || '"ใส่_UID_บัญชี_To_Do_List"'}]; }
     function isAdmin() { return request.auth != null && request.auth.uid in [${admins.join(", ") || '"ใส่_UID_ผู้ดูแล"'}]; }
     function isApprover() { return request.auth != null && request.auth.uid in [${approvers.join(", ") || '"ใส่_UID_ผู้อนุมัติ"'}]; }
 
-    // ผู้ดูแลระบบ: อ่าน/เขียนได้ทุกอย่าง (รวมเว็บ To Do List)
-    match /{document=**} {
-      allow read, write: if isAdmin();
+    // ===== เว็บ To Do List: เฉพาะบัญชี To Do List =====
+    match /app/{doc=**} {
+      allow read, write: if isTodo();
     }
-    // ผู้อนุมัติ: อ่านบัญชีได้ และแก้ได้เฉพาะช่องอนุมัติ ของใบที่ผู้จัดทำอนุมัติแล้วเท่านั้น
+    match /photos/{id} {
+      allow read, write: if isTodo();
+    }
+
+    // ===== เว็บบัญชีรับ-จ่าย =====
     match /acct/{doc} {
+      allow read, write: if isAdmin();
       allow read: if isApprover();
     }
-    // งานรับเหมา: ผู้อนุมัติอ่านและบันทึกได้
-    match /site_projects/{id} {
-      allow read, write: if isApprover();
-    }
-    match /site_logs/{id} {
-      allow read, write: if isApprover();
-    }
-    match /site_photos/{id} {
-      allow read, write: if isApprover();
-    }
+    // ผู้อนุมัติ: อ่านได้ และแก้ได้เฉพาะช่องอนุมัติ ของใบที่ผู้จัดทำอนุมัติแล้วเท่านั้น
     match /acct_entries/{id} {
+      allow read, write: if isAdmin();
       allow read: if isApprover();
       allow update: if isApprover()
         && resource.data.status == "checked"
         && request.resource.data.status in ["approved", "rejected"]
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
+    }
+
+    // ===== งานรับเหมา: ทั้งผู้ดูแลและผู้อนุมัติ =====
+    match /site_projects/{id} {
+      allow read, write: if isAdmin() || isApprover();
+    }
+    match /site_logs/{id} {
+      allow read, write: if isAdmin() || isApprover();
+    }
+    match /site_photos/{id} {
+      allow read, write: if isAdmin() || isApprover();
     }
   }
 }`;
@@ -164,12 +175,12 @@ service cloud.firestore {
           <li>คัดลอก <b>User UID</b> ของแต่ละคนมาใส่ช่อง User UID ด้านบน แล้วกด <b>บันทึก Licence</b>{me.uid && <> (UID ของคุณคือ <code>{me.uid}</code>)</>}</li>
           <li>Firestore Database &gt; แท็บ <b>Rules</b> ลบของเดิม วางข้อความด้านล่าง แล้วกด <b>Publish</b></li>
         </ol>
-        <label>UID เพิ่มเติมที่ให้สิทธิ์ผู้ดูแล <span className="muted small">(เช่น บัญชีเดิมของเว็บ To Do List เพื่อให้ยังเข้าเว็บ To Do List ได้ · คั่นด้วยจุลภาค)</span>
+        <label>UID ของบัญชีเว็บ To Do List <span className="muted small">(บัญชีนี้เข้าได้เฉพาะเว็บ To Do List · ผู้ใช้ใน Licence เข้าได้เฉพาะเว็บบัญชี · คั่นด้วยจุลภาคถ้ามีหลายบัญชี)</span>
           <input value={extra} onChange={(e) => setExtra(e.target.value)} />
         </label>
         <textarea readOnly rows={14} value={rules} className="code" onFocus={(e) => e.target.select()} />
         <button className="btn" onClick={() => navigator.clipboard.writeText(rules).then(() => toast("คัดลอก Rules แล้ว"))}>📋 คัดลอก Rules</button>
-        <p className="muted small">ผู้อนุมัติจะเห็นเฉพาะข้อมูลบัญชีและงานรับเหมา ไม่เห็นเว็บ To Do List · ในบัญชีแก้ไขรายการไม่ได้ อนุมัติได้อย่างเดียว · ในงานรับเหมาบันทึกได้</p>
+        <p className="muted small">สองเว็บแยกสิทธิ์กัน: บัญชี To Do List ไม่เห็นข้อมูลบัญชี และผู้ใช้ใน Licence ไม่เห็นเว็บ To Do List · ในบัญชีแก้ไขรายการไม่ได้ อนุมัติได้อย่างเดียว · ในงานรับเหมาบันทึกได้</p>
       </section>
     </div>
   );

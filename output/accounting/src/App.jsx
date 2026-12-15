@@ -114,10 +114,9 @@ function Main({ user }) {
     // จับคู่ด้วยชื่อผู้ใช้ หรือ User UID อย่างใดอย่างหนึ่ง
     const p = users.find((u) => u.username && toEmail(u.username) === email) || users.find((u) => u.uid && u.uid === user.uid);
     if (p) return { ...p, uid: user.uid, email };
-    if (extraAdmins.includes(user.uid)) return { id: "", fullName: "", nick: email.split("@")[0], role: "admin", uid: user.uid, email };
     if (!users.length) return { id: "", fullName: "", nick: "", role: "admin", uid: user.uid, email, setup: true };
     return { role: "none", uid: user.uid, email };
-  }, [users, user, extraAdmins]);
+  }, [users, user]);
   const role = me ? me.role : "none";
   const go = useCallback((t, opts = {}) => {
     if (opts.draft !== undefined) setDraft(opts.draft);
