@@ -64,7 +64,7 @@ export default function Licence() {
       await saveUsers(out, extraList);
       // พนักงาน: เก็บโปรไฟล์แยก (ไม่มีลายเซ็นของใคร) ให้พนักงานอ่านได้เฉพาะของตัวเอง
       const staffNow = out.filter((u) => u.role === "staff" && u.uid);
-      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone });
+      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt || 0, openingDate: u.openingDate || "", openingNote: u.openingNote || "" });
       for (const u of users) if (u.role === "staff" && u.uid && !staffNow.some((x) => x.uid === u.uid)) await backend().del("acct_staff", u.uid);
       setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว");
     }
@@ -106,6 +106,16 @@ service cloud.firestore {
         && resource.data.status == "checked"
         && request.resource.data.status in ["approved", "rejected"]
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
+    }
+
+    // ===== เอกสารแนบ (สลิป ใบกำกับภาษี บิล) =====
+    match /acct_files/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+    }
+    match /acct_filedata/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
     }
 
     // ===== พนักงาน: ขอเบิก/ยืมเงิน เห็นเฉพาะของตัวเอง =====

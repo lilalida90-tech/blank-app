@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
+import Attachments from "./Attachments.jsx";
 import { TYPES, TYPE_KEYS, vouchers, apStatus, advStatus, num, money, bahtText, thaiDateLong, thaiDate, partyOf, STATUS } from "../core/logic.js";
 
 export default function Voucher({ docNo, setDocNo }) {
-  const { entries, cfg } = useApp();
+  const { entries, cfg, role, me } = useApp();
+  const [withAtt, setWithAtt] = useState(true);
   const all = useMemo(() => vouchers(entries), [entries]);
   const ap = useMemo(() => apStatus(entries), [entries]);
   const list = useMemo(() => [...all.keys()].reverse(), [all]);
@@ -25,10 +27,12 @@ export default function Voucher({ docNo, setDocNo }) {
           </select>
           <button className="btn ghost sm" disabled={idx <= 0} onClick={() => setDocNo(list[idx - 1])}>ใบถัดไป ▶</button>
         </div>
+        <label className="radio"><input type="checkbox" checked={withAtt} onChange={(e) => setWithAtt(e.target.checked)} /> พิมพ์รูปเอกสารแนบต่อท้าย</label>
         <button className="btn primary" disabled={!cur} onClick={() => window.print()}>🖨️ พิมพ์ / บันทึกเป็น PDF</button>
       </div>
       {cur && lines[0].status && <p className="noprint center-text"><span className={`status ${STATUS[lines[0].status].cls}`}>{STATUS[lines[0].status].long}</span></p>}
       {cur ? <Paper lines={lines} cfg={cfg} ap={ap} entries={entries} /> : <div className="card muted">ยังไม่มีใบสำคัญ</div>}
+      {cur && <div className={`card att-card ${withAtt ? "" : "no-att-print"}`}><Attachments docNo={cur} editable={role === "admin"} type={lines[0].type} payBy={lines[0].payBy} by={me.fullName || me.nick} printable /></div>}
     </div>
   );
 }
