@@ -218,3 +218,4 @@ select:disabled { background: #f1f4f8; color: #4d5866; }
 .pw { position: relative; }
 .pw input { padding-right: 2.8em; }
 .pw .btn { position: absolute; right: .2em; top: 50%; transform: translateY(-50%); }
+.link-me { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }

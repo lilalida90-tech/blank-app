@@ -109,7 +109,8 @@ function Main({ user }) {
   const me = useMemo(() => {
     if (!users) return null;
     const email = (user.email || "").toLowerCase();
-    const p = users.find((u) => u.username && toEmail(u.username) === email);
+    // จับคู่ด้วยชื่อผู้ใช้ หรือ User UID อย่างใดอย่างหนึ่ง
+    const p = users.find((u) => u.username && toEmail(u.username) === email) || users.find((u) => u.uid && u.uid === user.uid);
     if (p) return { ...p, uid: user.uid, email };
     if (extraAdmins.includes(user.uid)) return { id: "", fullName: "", nick: email.split("@")[0], role: "admin", uid: user.uid, email };
     if (!users.length) return { id: "", fullName: "", nick: "", role: "admin", uid: user.uid, email, setup: true };

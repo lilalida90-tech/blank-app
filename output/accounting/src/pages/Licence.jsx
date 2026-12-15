@@ -106,7 +106,7 @@ service cloud.firestore {
           {list.map((u, i) => (
             <div className="user-card" key={u.id}>
               <div className="row-between">
-                <h3>{u.nick ? `${u.nick} · ` : ""}{u.fullName || "ผู้ใช้ใหม่"} {toEmail(u.username) === me.email && <span className="pill pill-ok">คุณ</span>}</h3>
+                <h3>{u.nick ? `${u.nick} · ` : ""}{u.fullName || "ผู้ใช้ใหม่"} {(toEmail(u.username) === me.email || (u.uid && u.uid === me.uid)) && <span className="pill pill-ok">คุณ (บัญชีที่ล็อกอินอยู่)</span>}</h3>
                 <button className="btn ghost sm" onClick={() => confirm("ลบผู้ใช้นี้?") && setList((l) => l.filter((_, j) => j !== i))}>🗑️ ลบ</button>
               </div>
               <div className="grid2">
@@ -119,6 +119,12 @@ service cloud.firestore {
                     {Object.entries(ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
                 </label>
+                {!list.some((x) => toEmail(x.username) === me.email || (x.uid && x.uid === me.uid)) && u.role === "admin" && (
+                  <div className="hint link-me">
+                    บัญชีที่ล็อกอินอยู่ (<b>{(me.email || "").split("@")[0]}</b>) ยังไม่ได้ผูกกับการ์ดไหน จึงยังใช้ลายเซ็นอนุมัติไม่ได้
+                    <button className="btn sm" onClick={() => set(i, { username: (me.email || "").split("@")[0], uid: me.uid || "" })}>นี่คือฉัน: ผูกกับการ์ดนี้</button>
+                  </div>
+                )}
                 <label>ชื่อผู้ใช้ (ใช้ล็อกอิน)<input value={u.username} onChange={(e) => set(i, { username: e.target.value })} autoCapitalize="none" placeholder="เช่น Datarone001" />
                   <span className="muted small">อีเมลใน Firebase: {u.username ? toEmail(u.username) : "-"}</span>
                 </label>
