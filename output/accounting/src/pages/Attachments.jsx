@@ -133,3 +133,35 @@ export function Thumb({ id, name, onBig, plain }) {
   if (isPdfD(d)) return <button className="ph pdf" onClick={() => openPdf(d)}>📄 PDF</button>;
   return <span className="ph">?</span>;
 }
+
+// เอกสารประกอบเป็นหน้า A4 ต่อท้ายใบสำคัญ (เห็นบนจอเมื่อเลื่อนลง และพิมพ์ออกมาด้วย)
+export function AttachPages({ docNo, hidePrint }) {
+  const [list, setList] = useState(null);
+  useEffect(() => { setList(null); return backend().watchCol("acct_files", setList, () => setList([]), "docNo", docNo); }, [docNo]);
+  const files = (list || []).slice().sort((a, b) => a.t - b.t);
+  if (!files.length) return null;
+  return (
+    <div className={`att-pages ${hidePrint ? "no-print-pages" : ""}`}>
+      {files.map((f, i) => (
+        <article key={f.id} className="paper att-paper">
+          <div className="att-cap">เอกสารประกอบ {i + 1}/{files.length} · {docNo} · {FILE_KINDS[f.kind] || f.kind} · <span className="muted">{f.name}</span></div>
+          <PageBody id={f.id} name={f.name} />
+        </article>
+      ))}
+    </div>
+  );
+}
+function PageBody({ id, name }) {
+  const [d, setD] = useState(null);
+  useEffect(() => backend().watchDoc("acct_filedata", id, (x) => setD(x ? x.d : ""), () => setD("")), [id]);
+  if (d === null) return <p className="muted">กำลังโหลด…</p>;
+  if (isImgD(d)) return <img className="att-img" src={d} alt={name} />;
+  if (isPdfD(d)) return (
+    <div className="att-pdf">
+      <p>📄 ไฟล์ PDF: {name}</p>
+      <button className="btn noprint" onClick={() => openPdf(d)}>เปิดดู / พิมพ์ไฟล์ PDF</button>
+      <p className="muted small">ไฟล์ PDF พิมพ์แยกจากหน้าใบสำคัญ</p>
+    </div>
+  );
+  return null;
+}

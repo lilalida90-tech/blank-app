@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { backend } from "../core/backend.js";
 import { useApp } from "../App.jsx";
 import { Paper } from "./Voucher.jsx";
-import Attachments, { copyDataFile } from "./Attachments.jsx";
+import Attachments, { copyDataFile, AttachPages } from "./Attachments.jsx";
 import { draftFrom } from "./Ledger.jsx";
 import { vouchers, apStatus, STATUS, num, money, thaiDate, partyOf, REQ_KINDS, nextDocNo, recvCat, todayISO, uid, guessCat, isDebtKind } from "../core/logic.js";
 import { approveFirst, approveFinal, rejectDoc, paperSigned, resetToWait, approveLink, canSign } from "../core/approval.js";
@@ -174,6 +174,7 @@ export default function Approve({ docNo, setDocNo }) {
           </div>
           <div className="card noprint"><Attachments docNo={cur} editable={role === "admin"} type={f.type} payBy={f.payBy} by={me.fullName || me.nick} /></div>
           <Paper lines={lines} cfg={cfg} ap={ap} entries={entries} />
+          <AttachPages docNo={cur} />
         </>}
       </section>
     </div>
