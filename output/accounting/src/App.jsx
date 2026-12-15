@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, createContext, useContext, useCallback } from "react";
-import { backend, configured, isLocal, toEmail } from "./core/backend.js";
+import { backend, configured, isLocal, toEmail, pendingWrites } from "./core/backend.js";
 import { withDefaults, vouchers, ROLES } from "./core/logic.js";
 import Entry from "./pages/Entry.jsx";
 import Ledger from "./pages/Ledger.jsx";
@@ -10,6 +10,7 @@ import Approve from "./pages/Approve.jsx";
 import Licence from "./pages/Licence.jsx";
 import Site from "./pages/Site.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import StaffApp from "./pages/StaffApp.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -37,6 +38,15 @@ export default function App() {
   useEffect(() => (configured ? backend().onUser((u) => setUser(u || null)) : setUser(null)), []);
   if (user === undefined) return <div className="center muted">กำลังโหลด…</div>;
   if (!user) return <Login />;
+  return <Gate key={user.uid} user={user} />;
+}
+
+// พนักงาน (acct_staff/{uid} มีอยู่) เห็นเฉพาะหน้าขอเบิก/ยืมของตัวเอง · คนอื่นเข้าหน้าบัญชีตามปกติ
+function Gate({ user }) {
+  const [staff, setStaff] = useState(undefined);
+  useEffect(() => backend().watchDoc("acct_staff", user.uid, (d) => setStaff(d), () => setStaff(null)), [user.uid]);
+  if (staff === undefined) return <div className="center muted">กำลังโหลด…</div>;
+  if (staff) return <StaffApp user={user} profile={staff} ChangePassword={ChangePassword} />;
   return <Main user={user} />;
 }
 
@@ -91,6 +101,18 @@ function Main({ user }) {
   const [apDoc, setApDoc] = useState(() => readHash().doc);
   const [toast, setToast] = useState("");
   const [pwOpen, setPwOpen] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [syncN, setSyncN] = useState(0);
+  const [reqN, setReqN] = useState(0);
+  useEffect(() => backend().watchCol("acct_requests", (l) => setReqN(l.filter((r) => r.status === "submitted").length), () => setReqN(0)), []);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    const sc = () => setSyncN(pendingWrites);
+    const se = (e) => setToast("ส่งข้อมูลขึ้นระบบไม่สำเร็จ: " + ((e.detail && e.detail.code) || e.detail));
+    window.addEventListener("online", on); window.addEventListener("offline", on);
+    window.addEventListener("sync-change", sc); window.addEventListener("sync-error", se);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on); window.removeEventListener("sync-change", sc); window.removeEventListener("sync-error", se); };
+  }, []);
 
   useEffect(() => {
     const be = backend();
@@ -146,7 +168,7 @@ function Main({ user }) {
     </div></div>
   );
   if (!entries || rawCfg === undefined || !users) return <div className="center muted">กำลังโหลดข้อมูล…</div>;
-  if (role === "none") return (
+  if (role === "none" || role === "staff") return (
     <div className="center"><div className="card login-card">
       <h2>บัญชีนี้ยังไม่ได้รับสิทธิ์</h2>
       <p className="muted">ล็อกอินด้วย {user.email} แล้ว แต่ยังไม่มีชื่อในหน้า Licence ให้ผู้ดูแลระบบเพิ่มชื่อผู้ใช้นี้ก่อน</p>
@@ -156,7 +178,7 @@ function Main({ user }) {
   const tabs = TABS.filter(([, , who]) => who === "all" || who === role);
   const cur = tabs.some(([k]) => k === tab) ? tab : "home";
   const pending = (() => {
-    let n = 0;
+    let n = role === "admin" ? reqN : 0;
     for (const v of vouchers(entries).values()) { const s = v[0].status; if (role === "approver" ? s === "checked" : s === "wait" || s === "rejected" || s === "checked") n++; }
     return n;
   })();
@@ -177,6 +199,11 @@ function Main({ user }) {
           <button className="btn ghost sm light" onClick={() => setPwOpen(true)} title="เปลี่ยนรหัสผ่าน">🔑</button>
           <button className="btn ghost sm light" onClick={() => backend().logout()} title="ออกจากระบบ">⎋</button>
         </div>
+      {(!online || syncN > 0) && (
+        <div className={`netbar noprint ${online ? "syncing" : ""}`} role="status">
+          {online ? `⏳ กำลังส่งข้อมูลขึ้นระบบ (${syncN})…` : `📴 ไม่มีสัญญาณ: บันทึกได้ตามปกติ ข้อมูลเก็บไว้ในเครื่อง${syncN ? ` (${syncN} รายการรอส่ง)` : ""} แล้วจะส่งขึ้นระบบเองเมื่อมีสัญญาณ`}
+        </div>
+      )}
       </header>
       <main className="page">
         {me.setup && cur !== "licence" && <div className="card hint noprint">ยังไม่ได้ตั้งค่าผู้ใช้ ไปที่ <button className="btn sm" onClick={() => setTab("licence")}>🪪 Licence</button> เพื่อเพิ่มชื่อ ตำแหน่ง และลายเซ็นของคุณกับผู้อนุมัติ</div>}

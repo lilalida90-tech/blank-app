@@ -118,9 +118,10 @@ export function Paper({ lines, cfg, ap, entries }) {
           <div>{box(f.payBy === "เช็ค")} เช็ค (Cheque) ธนาคาร (Bank) ........................................ เลขที่ (No.) ......................................</div>
         </div>
       )}
-      <div className="v-sign">
+      <div className={`v-sign ${f.type === "PC" ? "three" : ""}`}>
         <SignBox title="ผู้จัดทำ / Prepared by" ap={f.appr1} users={users} fallback={(users.find((u) => u.role === "admin") || {}).fullName || b.preparedBy} />
         <SignBox title="ผู้อนุมัติ / Approved by" ap={f.appr2 && !f.appr2.rejected ? f.appr2 : null} users={users} fallback={(users.find((u) => u.role === "approver") || {}).fullName || b.approvedBy} />
+        {f.type === "PC" && <SignBox title="ผู้รับเงิน / Received by" ap={null} users={users} fallback={f.payee} />}
       </div>
     </article>
   );

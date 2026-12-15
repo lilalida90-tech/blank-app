@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { useApp } from "../App.jsx";
 import {
   TYPES, TYPE_KEYS, PAY_BY, todayISO, nextDocNo, docPrefix, guessCat, num, money, uid,
-  apStatus, advStatus, recvCat, thaiDate, sortEntries, partyOf, UNCAT, STATUS
+  apStatus, advStatus, recvCat, ownerFor, thaiDate, sortEntries, partyOf, UNCAT, STATUS
 } from "../core/logic.js";
 
 const blankLine = () => ({ k: uid(), desc: "", qty: "", amount: "", cat: "", auto: true });
@@ -10,7 +10,7 @@ let lastDate = todayISO();
 let lastType = "PV";
 
 export default function Entry({ draft }) {
-  const { entries, cfg, write, toast, go, me } = useApp();
+  const { entries, cfg, write, toast, go, me, users } = useApp();
   const editing = draft && draft.mode === "edit";
   const [h, setH] = useState(() => draft ? { ...draft.header } : { type: lastType, date: lastDate, company: "", payee: "", ref: "", payBy: "", remark: "" });
   const [lines, setLines] = useState(() => draft && draft.lines.length ? draft.lines.map((l) => ({ k: uid(), auto: !l.cat, ...l })) : [blankLine()]);
@@ -29,6 +29,7 @@ export default function Entry({ draft }) {
       if (e.company && e.company !== "-") comps.set(e.company, (comps.get(e.company) || 0) + 1);
     }
     for (const c of cfg.contacts) { if (!names.has(c.name)) names.set(c.name, 0); }
+    for (const u of users) if (u.role === "staff" && u.fullName && !names.has(u.fullName)) names.set(u.fullName, 1);
     const top = [...freq.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([d]) => byDesc.get(d));
     const sortK = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     return { byDesc, top, descs: sortK(freq), names: sortK(names), comps: sortK(comps) };
@@ -135,7 +136,10 @@ export default function Entry({ draft }) {
       company: h.company.trim(), payee: h.payee.trim(), desc: l.desc.trim(), qty: num(l.qty) || "",
       cat: l.cat || "", ref: h.ref.trim(), payBy: h.payBy,
       rec: T.side === "rec" ? num(l.amount) : 0, paid: T.side === "rec" ? 0 : num(l.amount),
-      remark: i === 0 ? h.remark.trim() : (l.remark || ""), ts: ts0 + i, ...stamp
+      remark: i === 0 ? h.remark.trim() : (l.remark || ""), ts: ts0 + i, ...stamp,
+      // พนักงานเห็นรายการของตัวเอง (เบิก/ยืม เคลียร์ คืนเงิน)
+      ownerUid: ownerFor({ payee: h.payee, ref: h.ref }, entries, users) || (old && old.ownerUid) || "",
+      kind: old && old.kind, reqId: old && old.reqId
     }));
     const dels = ids.slice(used.length);
     setBusy(true);

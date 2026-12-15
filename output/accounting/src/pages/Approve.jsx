@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { backend } from "../core/backend.js";
 import { useApp } from "../App.jsx";
 import { Paper } from "./Voucher.jsx";
 import { draftFrom } from "./Ledger.jsx";
-import { vouchers, apStatus, STATUS, num, money, thaiDate, partyOf } from "../core/logic.js";
+import { vouchers, apStatus, STATUS, num, money, thaiDate, partyOf, REQ_KINDS, nextDocNo, recvCat, todayISO, uid } from "../core/logic.js";
 import { approveFirst, approveFinal, rejectDoc, paperSigned, resetToWait, approveLink, canSign } from "../core/approval.js";
 
 export default function Approve({ docNo, setDocNo }) {
@@ -11,6 +12,38 @@ export default function Approve({ docNo, setDocNo }) {
   const ap = useMemo(() => apStatus(entries), [entries]);
   const [busy, setBusy] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [reqs, setReqs] = useState([]);
+  useEffect(() => backend().watchCol("acct_requests", setReqs, () => setReqs([])), []);
+  const openReqs = reqs.filter((r) => r.status === "submitted").sort((a, b) => a.ts - b.ts);
+
+  // อานารับคำขอ: ออกใบ PC (หมวดลูกหนี้พนักงาน) พร้อมลายเซ็นผู้จัดทำ แล้วส่งต่อให้ผู้อนุมัติ
+  const acceptReq = async (r) => {
+    if (!canSign(me)) return toast("แนบรูปลายเซ็นของคุณที่หน้า 🪪 Licence ก่อน");
+    if (!confirm(`อนุมัติคำขอ${REQ_KINDS[r.kind]}ของ ${r.name} ${money(r.amount)} บาท แล้วส่งต่อให้ผู้อนุมัติ?`)) return;
+    setBusy(true);
+    try {
+      const date = todayISO();
+      const no = nextDocNo("PC", date, entries, cfg);
+      const at = new Date().toISOString();
+      await write([{
+        id: "e" + uid(), date, type: "PC", docNo: no, line: 1, company: "", payee: r.name,
+        desc: `${r.kind === "loan" ? "ยืมเงิน" : "เบิกเงินทดรอง"}: ${r.reason}`, qty: "", cat: recvCat(cfg), ref: "", payBy: "เงินสด",
+        rec: 0, paid: num(r.amount), remark: r.note || "", ts: Date.now(),
+        status: "checked", appr1: { id: me.id || "", uid: me.uid || "", name: me.fullName || me.nick || "", at },
+        ownerUid: r.uid, reqId: r.id, kind: r.kind
+      }], []);
+      await backend().put("acct_requests", r.id, { ...r, status: "accepted", docNo: no, acceptedAt: at, acceptedBy: me.fullName || me.nick || "" });
+      toast(`ออกใบ ${no} แล้ว ส่งต่อให้ผู้อนุมัติ`);
+      setDocNo(no);
+    } catch (e) { toast("ทำรายการไม่สำเร็จ: " + ((e && e.code) || e)); }
+    setBusy(false);
+  };
+  const rejectReq = async (r) => {
+    const note = prompt(`เหตุผลที่ไม่อนุมัติคำขอของ ${r.name}`);
+    if (note == null) return;
+    await backend().put("acct_requests", r.id, { ...r, status: "rejected", rejectNote: note, rejectedBy: me.fullName || me.nick || "" });
+    toast("แจ้งไม่อนุมัติแล้ว");
+  };
 
   const groups = useMemo(() => {
     const g = { wait: [], checked: [], rejected: [], approved: [] };
@@ -68,6 +101,23 @@ export default function Approve({ docNo, setDocNo }) {
   return (
     <div className="approve">
       <aside className="card ap-side noprint">
+        {role === "admin" && openReqs.length > 0 && (
+          <div className="req-box">
+            <h3>📨 คำขอจากพนักงาน <span className="count">{openReqs.length}</span></h3>
+            {openReqs.map((r) => (
+              <div key={r.id} className="req-item">
+                <div><b>{r.name}</b> · {REQ_KINDS[r.kind]}</div>
+                <div className="kpi-v sm">{money(r.amount)} บาท</div>
+                <div className="small">{r.reason}</div>
+                <div className="muted small">ส่งเมื่อ {thaiDate(new Date(r.ts).toISOString().slice(0, 10))} · ต้องการใช้ {thaiDate(r.needed)}{r.note && ` · ${r.note}`}</div>
+                <div className="inline">
+                  <button className="btn primary sm" disabled={busy} onClick={() => acceptReq(r)}>✅ อนุมัติ ส่งต่อเจ้านาย</button>
+                  <button className="btn sm" disabled={busy} onClick={() => rejectReq(r)}>✖ ไม่อนุมัติ</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <h2>{role === "approver" ? "เอกสารรออนุมัติ" : "ขั้นตอนเอกสาร"}</h2>
         {order.filter((k) => k !== "approved").every((k) => groups[k].length === 0) && <p className="muted">🎉 ไม่มีเอกสารค้างอนุมัติ</p>}
         {order.filter((k) => k !== "approved").map((k) => <List key={k} k={k} items={groups[k]} />)}
