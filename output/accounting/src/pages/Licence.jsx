@@ -108,6 +108,16 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
     }
 
+    // ===== เอกสารแนบ (สลิป ใบกำกับภาษี บิล) =====
+    match /acct_files/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+    }
+    match /acct_filedata/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+    }
+
     // ===== พนักงาน: ขอเบิก/ยืมเงิน เห็นเฉพาะของตัวเอง =====
     match /acct_staff/{uid} {
       allow read, write: if isAdmin();

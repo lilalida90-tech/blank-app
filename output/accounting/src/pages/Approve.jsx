@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { backend } from "../core/backend.js";
 import { useApp } from "../App.jsx";
 import { Paper } from "./Voucher.jsx";
+import Attachments, { copyDataFile } from "./Attachments.jsx";
 import { draftFrom } from "./Ledger.jsx";
 import { vouchers, apStatus, STATUS, num, money, thaiDate, partyOf, REQ_KINDS, nextDocNo, recvCat, todayISO, uid, guessCat, isDebtKind } from "../core/logic.js";
 import { approveFirst, approveFinal, rejectDoc, paperSigned, resetToWait, approveLink, canSign } from "../core/approval.js";
@@ -34,7 +35,9 @@ export default function Approve({ docNo, setDocNo }) {
         status: "checked", appr1: { id: me.id || "", uid: me.uid || "", name: me.fullName || me.nick || "", at },
         ownerUid: r.uid, reqId: r.id, kind: r.kind
       }], []);
-      await backend().put("acct_requests", r.id, { ...r, status: "accepted", docNo: no, acceptedAt: at, acceptedBy: me.fullName || me.nick || "" });
+      if (/^data:image\//.test(r.bill || "")) await copyDataFile(no, r.bill, "cash_bill", `บิลจาก ${r.name}.jpg`, r.name);
+      const { bill, ...rest } = r;
+      await backend().put("acct_requests", r.id, { ...rest, status: "accepted", docNo: no, acceptedAt: at, acceptedBy: me.fullName || me.nick || "" });
       toast(`ออกใบ ${no} แล้ว ส่งต่อให้ผู้อนุมัติ`);
       setDocNo(no);
     } catch (e) { toast("ทำรายการไม่สำเร็จ: " + ((e && e.code) || e)); }
@@ -169,6 +172,7 @@ export default function Approve({ docNo, setDocNo }) {
             )}
             {role === "approver" && st !== "checked" && st && <p className="muted small">{st === "wait" ? "ใบนี้ผู้จัดทำยังไม่อนุมัติ" : ""}</p>}
           </div>
+          <div className="card noprint"><Attachments docNo={cur} editable={role === "admin"} type={f.type} payBy={f.payBy} by={me.fullName || me.nick} /></div>
           <Paper lines={lines} cfg={cfg} ap={ap} entries={entries} />
         </>}
       </section>

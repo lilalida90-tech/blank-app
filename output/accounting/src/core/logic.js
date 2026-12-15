@@ -317,3 +317,21 @@ export function staffDebt(entries, uid, opening = 0) {
   r.balance = Math.round((r.opening + r.borrowed - r.cleared - r.returned) * 100) / 100;
   return r;
 }
+
+// ---------- ตรวจหมวดบัญชีก่อนบันทึก ----------
+// error = บันทึกไม่ได้ · warn = ถามยืนยันก่อน
+export function catProblem({ type, kind, cat }, cfg) {
+  const c = String(cat || "");
+  const recv = recvCat(cfg);
+  if (!c) return { level: "error", msg: "ยังไม่ได้เลือกหมวดบัญชี" };
+  const income = /^หมวด 4/.test(c), expense = /^หมวด 5/.test(c), debt = c === recv || isDebtCat(c);
+  if (type === "RV") {
+    if (income || debt) return null;
+    return { level: "warn", msg: "ใบรับเงิน แต่เลือกหมวดค่าใช้จ่าย (ใช่ไหม เช่น ได้เงินคืนจากร้าน)" };
+  }
+  if (income) return { level: "error", msg: "ใบจ่ายเงิน แต่เลือกหมวดรายได้ (หมวด 4)" };
+  if (type === "CL" && debt) return { level: "error", msg: "CL ต้องเลือกหมวดค่าใช้จ่ายจริงของบิล ไม่ใช่หมวดลูกหนี้" };
+  if (type === "PC" && kind === "reimburse" && debt) return { level: "error", msg: "เบิกคืนต้องเลือกหมวดค่าใช้จ่ายจริง ไม่ใช่หมวดลูกหนี้" };
+  if (!expense && !debt && /^หมวด/.test(c)) return { level: "warn", msg: "หมวดนี้ไม่ใช่หมวดค่าใช้จ่าย (หมวด 5) ตรวจอีกครั้ง" };
+  return null;
+}

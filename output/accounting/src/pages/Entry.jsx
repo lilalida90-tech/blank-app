@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useApp } from "../App.jsx";
+import Attachments, { StagedFiles, uploadFiles } from "./Attachments.jsx";
 import {
   TYPES, TYPE_KEYS, PAY_BY, todayISO, nextDocNo, docPrefix, guessCat, num, money, uid,
-  apStatus, advStatus, recvCat, ownerFor, PC_KINDS, isDebtKind, thaiDate, sortEntries, partyOf, UNCAT, STATUS
+  apStatus, advStatus, recvCat, ownerFor, PC_KINDS, isDebtKind, catProblem, thaiDate, sortEntries, partyOf, UNCAT, STATUS
 } from "../core/logic.js";
 
 const blankLine = () => ({ k: uid(), desc: "", qty: "", amount: "", cat: "", auto: true });
@@ -10,7 +11,9 @@ let lastDate = todayISO();
 let lastType = "PV";
 
 export default function Entry({ draft }) {
-  const { entries, cfg, write, toast, go, me, users } = useApp();
+  const { entries, cfg, write, toast, go, me, users, saveConfig } = useApp();
+  const [staged, setStaged] = useState([]);
+  const [learn, setLearn] = useState(true);
   const editing = draft && draft.mode === "edit";
   const [h, setH] = useState(() => draft ? { ...draft.header } : { type: lastType, date: lastDate, company: "", payee: "", ref: "", payBy: "", remark: "" });
   const [lines, setLines] = useState(() => draft && draft.lines.length ? draft.lines.map((l) => ({ k: uid(), auto: !l.cat, ...l })) : [blankLine()]);
@@ -118,6 +121,14 @@ export default function Entry({ draft }) {
   };
 
   const total = lines.reduce((s, l) => s + num(l.amount), 0);
+  const newCat = async (i) => {
+    const hint = h.type === "RV" ? "หมวด 4: รายได้ (…)" : "หมวด 5: ค่าใช้จ่ายบริหาร (…)";
+    const name = (prompt(`ชื่อหมวดใหม่ (ขึ้นต้นด้วยเลขหมวด เช่น ${hint})`, h.type === "RV" ? "หมวด 4: รายได้ ()" : "หมวด 5: ค่าใช้จ่ายบริหาร ()") || "").trim();
+    if (!name || /\(\)$/.test(name)) return;
+    if (!cfg.categories.includes(name)) await saveConfig({ ...cfg, categories: [...cfg.categories, name] });
+    setLine(i, { cat: name, auto: false });
+    toast(`เพิ่มหมวด “${name}” แล้ว`);
+  };
 
   async function save(mode) {
     if (busy) return;
@@ -128,6 +139,12 @@ export default function Entry({ draft }) {
     if (!used.length) return setErr("ใส่รายการและจำนวนเงินอย่างน้อย 1 บรรทัด");
     if (used.some((l) => !l.desc.trim())) return setErr("มีบรรทัดที่ยังไม่ได้ใส่ 'รายการ'");
     if (used.some((l) => !num(l.amount))) return setErr("มีบรรทัดที่ยังไม่ได้ใส่จำนวนเงิน");
+    // ตรวจหมวดบัญชีทุกบรรทัด
+    const probs = used.map((l, i) => ({ i, p: catProblem({ type: h.type, kind: pcKind, cat: l.cat }, cfg) })).filter((x) => x.p);
+    const hard = probs.find((x) => x.p.level === "error");
+    if (hard) return setErr(`บรรทัดที่ ${hard.i + 1}: ${hard.p.msg}`);
+    const soft = probs.filter((x) => x.p.level === "warn");
+    if (soft.length && !confirm(soft.map((x) => `บรรทัดที่ ${x.i + 1}: ${x.p.msg}`).join("\n") + "\n\nบันทึกต่อไหม?")) return;
     if (!docNo.trim()) return setErr("ไม่มีเลขที่เอกสาร");
     if (h.type === "CL" && !adv.has(h.ref)) return setErr("เลือกเลข PC (เงินทดรอง) ที่จะเคลียร์ในช่อง “อ้างอิง”");
     if (mode === "checked" && !me.sig) return setErr("ยังไม่มีรูปลายเซ็นของคุณ แนบที่หน้า 🪪 Licence ก่อน หรือกด “บันทึก (Wait)” ไปก่อน");
@@ -153,6 +170,19 @@ export default function Entry({ draft }) {
     setBusy(true);
     try {
       await write(puts, dels);
+      if (staged.length) { await uploadFiles(docNo.trim(), staged, me.fullName || me.nick || ""); setStaged([]); }
+      // จำหมวด: รายการที่เลือกหมวดเองและระบบยังจัดให้ไม่ได้ เพิ่มเป็นคำค้น ครั้งหน้าจะจัดให้อัตโนมัติ
+      if (learn && !lockCat) {
+        const add = [];
+        for (const l of used) {
+          const d = l.desc.trim();
+          if (!l.cat || d.length < 3) continue;
+          if (guessCat({ type: h.type, desc: d, company: h.company, payee: h.payee }, cfg) === l.cat) continue;
+          if (cfg.keywords.some((k) => k.k === d && k.c === l.cat) || add.some((k) => k.k === d)) continue;
+          add.push({ k: d, t: h.type === "RV" ? "RV" : "", c: l.cat });
+        }
+        if (add.length) await saveConfig({ ...cfg, keywords: [...cfg.keywords, ...add] });
+      }
       lastDate = h.date; lastType = h.type;
       toast(`บันทึกแล้ว ${docNo} · ${money(total)} บาท · ${STATUS[stamp.status].label}`);
       if (andPrint) go("approve", { doc: docNo.trim() });
@@ -247,9 +277,10 @@ export default function Entry({ draft }) {
               <input ref={i === 0 ? firstDesc : null} list="dl-desc" value={l.desc} onChange={(e) => onDesc(i, e.target.value)} placeholder={i === 0 ? "เช่น ค่าน้ำมัน, รับค่าเขียนแบบ…" : "รายการเพิ่ม (ใบเดียวกัน)"} aria-label="รายการ" autoFocus={i === 0 && !draft} />
               <input inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} aria-label="จำนวน" />
               <input id={`amt-${i}`} inputMode="decimal" className="num" value={l.amount} onChange={(e) => setLine(i, { amount: e.target.value })} placeholder="0.00" aria-label="จำนวนเงิน" />
-              <select value={l.cat} disabled={lockCat} onChange={(e) => setLine(i, { cat: e.target.value, auto: false })} className={!l.cat ? "warn" : l.auto ? "auto" : ""} aria-label="หมวดบัญชี">
+              <select value={l.cat} disabled={lockCat} onChange={(e) => (e.target.value === "__new" ? newCat(i) : setLine(i, { cat: e.target.value, auto: false }))} className={!l.cat ? "warn" : l.auto ? "auto" : ""} aria-label="หมวดบัญชี">
                 <option value="">{UNCAT} – เลือกเอง</option>
                 {[...new Set([...allCats, l.cat].filter(Boolean))].map((c) => <option key={c} value={c}>{c}</option>)}
+                <option value="__new">＋ เพิ่มหมวดใหม่…</option>
               </select>
               <button type="button" className="btn ghost sm x" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()]))} aria-label="ลบบรรทัด">✕</button>
             </div>
@@ -284,6 +315,12 @@ export default function Entry({ draft }) {
             : "ยืมเงิน: ลงหมวดลูกหนี้พนักงาน · เวลาคืนให้ทำ RV ผู้จ่ายเป็นชื่อพนักงาน (หรือเลือกเลข PC ในช่องอ้างอิง)"}</p>}
         {h.type === "CL" && <p className="hint">CL = เอาบิลค่าใช้จ่ายจริงมาหักล้างเงินทดรอง (ไม่ตัดยอดเงินซ้ำ เพราะเงินออกไปตอน PC แล้ว) ใส่แต่ละบิลเป็นบรรทัด แล้วเลือกหมวดให้ถูก{adv.get(h.ref) ? ` · ค้างเคลียร์ ${money(adv.get(h.ref).left)} บาท` : ""}</p>}
         {h.type === "AP" && <p className="hint">AP = ได้บิลแต่ยังไม่จ่าย (ไม่ตัดยอดเงินคงเหลือ) พอจ่ายจริงให้ทำ PV แล้วเลือกเลข AP ในช่อง “อ้างอิง”</p>}
+        {lines.some((l) => l.desc || l.amount) && (() => {
+          const msgs = lines.map((l, i) => (l.desc || l.amount) && l.cat ? catProblem({ type: h.type, kind: pcKind, cat: l.cat }, cfg) : null).map((p, i) => p && { i, p }).filter(Boolean);
+          return msgs.length ? <ul className="cat-check">{msgs.map(({ i, p }) => <li key={i} className={p.level === "error" ? "err-t" : "warn-t"}>{p.level === "error" ? "⛔" : "⚠️"} บรรทัดที่ {i + 1}: {p.msg}</li>)}</ul> : null;
+        })()}
+        {editing ? <Attachments docNo={draft.docNo} editable type={h.type} payBy={h.payBy} by={me.fullName || me.nick} /> : <StagedFiles staged={staged} setStaged={setStaged} type={h.type} payBy={h.payBy} />}
+        {!lockCat && <label className="radio small"><input type="checkbox" checked={learn} onChange={(e) => setLearn(e.target.checked)} /> 🧠 จำหมวดที่เลือกเอง ครั้งหน้าระบบจัดให้อัตโนมัติ</label>}
         {err && <p className="err" role="alert">{err}</p>}
         <div className="actions">
           <button className="btn big" disabled={busy}>💾 บันทึก (Wait) <span className="kbd">Ctrl+Enter</span></button>
