@@ -139,7 +139,7 @@ select.warn { background: #fff6e5; border-color: #f0c36d; }
 
 /* ---------- ใบสำคัญ (กระดาษ A4) ---------- */
 .paper { background: #fff; width: 210mm; min-height: 297mm; margin: 0 auto 2em; padding: 14mm 14mm; box-shadow: 0 6px 30px rgba(0,0,0,.12); font-size: 13.5px; color: #000; }
-.v-title { text-align: left; font-size: 20px; margin-bottom: 6px; }
+.v-title { text-align: center; font-size: 20px; margin-bottom: 6px; }
 .v-biz { text-align: left; line-height: 1.5; margin-bottom: 14px; }
 .v-head { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; border: 1px solid #000; padding: 8px 12px; margin-bottom: 10px; }
 .v-head p { margin: 3px 0; } .v-head span { font-weight: 600; margin-right: 4px; }
