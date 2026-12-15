@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, createContext, useContext, useCallback } from "react";
-import { backend, configured, isLocal, toEmail } from "./core/backend.js";
+import { backend, configured, isLocal, toEmail, pendingWrites } from "./core/backend.js";
 import { withDefaults, vouchers, ROLES } from "./core/logic.js";
 import Entry from "./pages/Entry.jsx";
 import Ledger from "./pages/Ledger.jsx";
@@ -91,6 +91,16 @@ function Main({ user }) {
   const [apDoc, setApDoc] = useState(() => readHash().doc);
   const [toast, setToast] = useState("");
   const [pwOpen, setPwOpen] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [syncN, setSyncN] = useState(0);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    const sc = () => setSyncN(pendingWrites);
+    const se = (e) => setToast("ส่งข้อมูลขึ้นระบบไม่สำเร็จ: " + ((e.detail && e.detail.code) || e.detail));
+    window.addEventListener("online", on); window.addEventListener("offline", on);
+    window.addEventListener("sync-change", sc); window.addEventListener("sync-error", se);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on); window.removeEventListener("sync-change", sc); window.removeEventListener("sync-error", se); };
+  }, []);
 
   useEffect(() => {
     const be = backend();
@@ -177,6 +187,11 @@ function Main({ user }) {
           <button className="btn ghost sm light" onClick={() => setPwOpen(true)} title="เปลี่ยนรหัสผ่าน">🔑</button>
           <button className="btn ghost sm light" onClick={() => backend().logout()} title="ออกจากระบบ">⎋</button>
         </div>
+      {(!online || syncN > 0) && (
+        <div className={`netbar noprint ${online ? "syncing" : ""}`} role="status">
+          {online ? `⏳ กำลังส่งข้อมูลขึ้นระบบ (${syncN})…` : `📴 ไม่มีสัญญาณ: บันทึกได้ตามปกติ ข้อมูลเก็บไว้ในเครื่อง${syncN ? ` (${syncN} รายการรอส่ง)` : ""} แล้วจะส่งขึ้นระบบเองเมื่อมีสัญญาณ`}
+        </div>
+      )}
       </header>
       <main className="page">
         {me.setup && cur !== "licence" && <div className="card hint noprint">ยังไม่ได้ตั้งค่าผู้ใช้ ไปที่ <button className="btn sm" onClick={() => setTab("licence")}>🪪 Licence</button> เพื่อเพิ่มชื่อ ตำแหน่ง และลายเซ็นของคุณกับผู้อนุมัติ</div>}
