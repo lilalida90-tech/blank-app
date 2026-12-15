@@ -313,3 +313,19 @@ select:disabled { background: #f1f4f8; color: #4d5866; }
 .dash-list button:hover { background: #f6f8fb; }
 .top nav button { padding: .5em .6em; font-size: .95rem; }
 @media (max-width: 1400px) { .top .brand .muted { display: none; } }
+
+/* ---------- มือถือ / ออฟไลน์ ---------- */
+.netbar { flex-basis: 100%; background: #fff0d6; color: #6e4a00; padding: .4em .8em; font-size: .88rem; border-radius: 8px; }
+.netbar.syncing { background: #e1ecfb; color: #1f4f8f; }
+@media (max-width: 760px) {
+  .top { padding: .4em .6em; gap: .3em; }
+  .top nav { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .top nav::-webkit-scrollbar { display: none; }
+  .top nav button { flex: 0 0 auto; padding: .45em .7em; }
+  .who { width: 100%; justify-content: flex-end; }
+  .kbd { display: none; }
+  .page { padding: .7em; }
+  .card { padding: .9em; }
+  .actions .btn.big { flex: 1 1 100%; }
+  input, select, textarea { font-size: 16px; }
+}
