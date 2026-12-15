@@ -66,6 +66,7 @@ function firebaseBackend() {
     },
     remove: (id) => deleteDoc(doc(fdb, ENTRIES, id)),
     // งานรับเหมา: site_projects (หน้างาน), site_logs (บันทึกเข้าหน้างาน), site_photos (รูป)
+    watchDoc: (name, id, ok, bad) => onSnapshot(doc(fdb, name, id), (s) => ok(s.exists() ? { ...s.data(), id: s.id } : null), bad),
     watchCol: (name, ok, bad, field, value) => onSnapshot(field ? query(collection(fdb, name), where(field, "==", value)) : collection(fdb, name),
       (s) => ok(s.docs.map((d) => ({ ...d.data(), id: d.id }))), bad),
     put: (name, id, data) => { const { id: _x, ...rest } = data; return soft(setDoc(doc(fdb, name, id), clean(rest))); },
@@ -102,7 +103,8 @@ function localBackend() {
       save(s);
     },
     remove: async (id) => { const s = read(); delete s.entries[id]; save(s); },
-    watchCol: (name, ok, bad, field, value) => sub((s) => ok(Object.entries((s.cols || {})[name] || {}).map(([id, d]) => ({ ...d, id })).filter((d) => !field || d[field] === value))),
+    watchDoc: (name, id, ok) => sub((s) => { const d = ((s.cols || {})[name] || {})[id]; ok(d ? { ...d, id } : null); }),
+    watchCol: (name, ok, bad, field, value) => sub((s) => ok(Object.entries(name === ENTRIES ? s.entries : (s.cols || {})[name] || {}).map(([id, d]) => ({ ...d, id })).filter((d) => !field || d[field] === value))),
     put: async (name, id, data) => { const s = read(); s.cols = s.cols || {}; s.cols[name] = s.cols[name] || {}; const { id: _x, ...rest } = data; s.cols[name][id] = clean(rest); save(s); },
     del: async (name, id) => { const s = read(); if (s.cols && s.cols[name]) delete s.cols[name][id]; save(s); },
     putMany: async (name, list) => { const s = read(); s.cols = s.cols || {}; s.cols[name] = s.cols[name] || {}; list.forEach(({ id, ...r }) => { s.cols[name][id] = clean(r); }); save(s); }

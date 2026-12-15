@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../App.jsx";
-import { toEmail } from "../core/backend.js";
+import { toEmail, backend } from "../core/backend.js";
 import { ROLES, uid } from "../core/logic.js";
 
 const blank = (role) => ({ id: uid(), username: "", uid: "", fullName: "", nick: "", position: "", role, phone: "", sig: "" });
@@ -60,13 +60,20 @@ export default function Licence() {
       if (!confirm(`บัญชีที่ล็อกอินอยู่ตอนนี้ (${me.email}) ไม่มีชื่อในรายชื่อด้านบน หลังบันทึก บัญชีนี้จะเข้าเว็บบัญชีไม่ได้ ต้องล็อกอินใหม่ด้วยชื่อผู้ใช้ในรายชื่อ\n\nสร้างบัญชีใน Firebase และ Publish Rules ที่มี UID ใหม่แล้วใช่ไหม?`)) return;
     }
     setBusy(true);
-    try { await saveUsers(out, extraList); setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว"); }
+    try {
+      await saveUsers(out, extraList);
+      // พนักงาน: เก็บโปรไฟล์แยก (ไม่มีลายเซ็นของใคร) ให้พนักงานอ่านได้เฉพาะของตัวเอง
+      const staffNow = out.filter((u) => u.role === "staff" && u.uid);
+      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone });
+      for (const u of users) if (u.role === "staff" && u.uid && !staffNow.some((x) => x.uid === u.uid)) await backend().del("acct_staff", u.uid);
+      setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว");
+    }
     catch (e) { toast("บันทึกไม่สำเร็จ: " + ((e && e.code) || e)); }
     setBusy(false);
   };
 
   const uidsOf = (r) => [...new Set(list.filter((u) => u.role === r && u.uid.trim()).map((u) => u.uid.trim()))].map((x) => `"${x}"`);
-  const admins = uidsOf("admin"), approvers = uidsOf("approver");
+  const admins = uidsOf("admin"), approvers = uidsOf("approver"), staffs = uidsOf("staff");
   const todo = extraList.map((x) => `"${x}"`);
   // แยกสิทธิ์ 2 เว็บ: To Do List (app, photos) ใช้ได้เฉพาะบัญชี To Do List · บัญชี/งานรับเหมา ใช้ได้เฉพาะผู้ใช้ใน Licence
   const rules = `rules_version = '2';
@@ -75,6 +82,7 @@ service cloud.firestore {
     function isTodo() { return request.auth != null && request.auth.uid in [${todo.join(", ") || '"ใส่_UID_บัญชี_To_Do_List"'}]; }
     function isAdmin() { return request.auth != null && request.auth.uid in [${admins.join(", ") || '"ใส่_UID_ผู้ดูแล"'}]; }
     function isApprover() { return request.auth != null && request.auth.uid in [${approvers.join(", ") || '"ใส่_UID_ผู้อนุมัติ"'}]; }
+    function isStaff() { return request.auth != null && request.auth.uid in [${staffs.join(", ") || '"ไม่มีพนักงาน"'}]; }
 
     // ===== เว็บ To Do List: เฉพาะบัญชี To Do List =====
     match /app/{doc=**} {
@@ -93,10 +101,24 @@ service cloud.firestore {
     match /acct_entries/{id} {
       allow read, write: if isAdmin();
       allow read: if isApprover();
+      allow read: if isStaff() && resource.data.ownerUid == request.auth.uid;
       allow update: if isApprover()
         && resource.data.status == "checked"
         && request.resource.data.status in ["approved", "rejected"]
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
+    }
+
+    // ===== พนักงาน: ขอเบิก/ยืมเงิน เห็นเฉพาะของตัวเอง =====
+    match /acct_staff/{uid} {
+      allow read, write: if isAdmin();
+      allow read: if request.auth != null && request.auth.uid == uid;
+    }
+    match /acct_requests/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+      allow read: if isStaff() && resource.data.uid == request.auth.uid;
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid && request.resource.data.status == "submitted";
+      allow delete: if isStaff() && resource.data.uid == request.auth.uid && resource.data.status == "submitted";
     }
 
     // ===== งานรับเหมา: ทั้งผู้ดูแลและผู้อนุมัติ =====
@@ -121,7 +143,7 @@ service cloud.firestore {
 
       <section className="card">
         <h2>🪪 Licence · ผู้ใช้งานระบบ</h2>
-        <p className="muted small">ผู้ดูแลระบบ / ผู้จัดทำ: บันทึก แก้ไข อนุมัติคนแรก ตั้งค่า · ผู้อนุมัติ: ดูทุกอย่าง และอนุมัติจบ (แก้ไขรายการไม่ได้)</p>
+        <p className="muted small">ผู้ดูแลระบบ / ผู้จัดทำ: บันทึก แก้ไข อนุมัติคนแรก ตั้งค่า · ผู้อนุมัติ: ดูทุกอย่าง และอนุมัติจบ (แก้ไขรายการไม่ได้) · พนักงาน: ขอเบิกเงินทดรอง/ยืมเงิน และดูยอดค้างของตัวเองเท่านั้น (ไม่เห็นบัญชี)</p>
         <label className="radio"><input type="checkbox" checked={clearWhite} onChange={(e) => setClearWhite(e.target.checked)} /> ทำพื้นหลังสีขาวของรูปลายเซ็นให้โปร่งใส</label>
         <div className="users">
           {list.map((u, i) => (
@@ -163,7 +185,8 @@ service cloud.firestore {
           ))}
         </div>
         <div className="inline wrap">
-          <button className="btn ghost" onClick={() => setList((l) => [...l, blank("approver")])}>＋ เพิ่มผู้ใช้</button>
+          <button className="btn ghost" onClick={() => setList((l) => [...l, { ...blank("staff"), position: "พนักงานเขียนแบบ" }])}>＋ เพิ่มพนักงาน</button>
+          <button className="btn ghost" onClick={() => setList((l) => [...l, blank("approver")])}>＋ เพิ่มผู้อนุมัติ</button>
         </div>
         <p className="muted small">เคล็ดลับ: เซ็นบนกระดาษขาวด้วยปากกาสีน้ำเงินหรือดำ ถ่ายรูปให้ตรง แล้วครอปให้เหลือแค่ลายเซ็น</p>
       </section>

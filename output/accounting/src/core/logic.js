@@ -21,7 +21,15 @@ export const STATUS = {
   approved: { label: "อนุมัติแล้ว", long: "อนุมัติเรียบร้อย", cls: "st-ok" },
   rejected: { label: "ส่งกลับแก้ไข", long: "ผู้อนุมัติส่งกลับให้แก้ไข", cls: "st-rej" }
 };
-export const ROLES = { admin: "ผู้ดูแลระบบ / ผู้จัดทำ", approver: "ผู้อนุมัติ" };
+export const ROLES = { admin: "ผู้ดูแลระบบ / ผู้จัดทำ", approver: "ผู้อนุมัติ", staff: "พนักงาน (ขอเบิก/ยืมเงินเท่านั้น)" };
+export const REQ_KINDS = { advance: "เบิกเงินทดรอง (เงินสด)", loan: "ยืมเงิน" };
+// เจ้าของรายการ (พนักงาน): ชื่อผู้รับเงินตรงกับพนักงานใน Licence หรืออ้างอิงใบ PC ของพนักงาน
+export function ownerFor({ payee, ref }, entries, users) {
+  const s = (users || []).find((u) => u.role === "staff" && u.uid && u.fullName && u.fullName.trim() === String(payee || "").trim());
+  if (s) return s.uid;
+  if (ref) { const r = (entries || []).find((e) => e.docNo === ref && e.ownerUid); if (r) return r.ownerUid; }
+  return "";
+}
 export const PAY_BY = ["เงินสด", "โอน", "เช็ค"];
 export const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 export const MONTHS_S = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
