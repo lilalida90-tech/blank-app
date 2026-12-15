@@ -11,6 +11,7 @@ import Licence from "./pages/Licence.jsx";
 import Site from "./pages/Site.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import StaffApp from "./pages/StaffApp.jsx";
+import StaffDebt from "./pages/StaffDebt.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -22,6 +23,7 @@ const TABS = [
   ["ledger", "📒 รายการ", "all"],
   ["voucher", "🧾 ใบสำคัญ", "all"],
   ["report", "📊 รายงาน", "all"],
+  ["debt", "👷 หนี้พนักงาน", "all"],
   ["site", "🏗️ งานรับเหมา", "all"],
   ["licence", "🪪 Licence", "admin"],
   ["settings", "⚙️ ตั้งค่า", "admin"]
@@ -214,6 +216,7 @@ function Main({ user }) {
         {cur === "voucher" && <Voucher docNo={printDoc} setDocNo={setPrintDoc} />}
         {cur === "report" && <Report />}
         {cur === "site" && <Site />}
+        {cur === "debt" && <StaffDebt />}
         {cur === "licence" && <Licence />}
         {cur === "settings" && <Settings />}
       </main>

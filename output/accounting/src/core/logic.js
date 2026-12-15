@@ -2,7 +2,7 @@
 
 export const TYPES = {
   PV: { label: "PV", name: "ใบสำคัญจ่าย", title: "ใบสำคัญจ่าย / Payment Voucher", party: "จ่ายให้ (Paid To):", side: "paid", short: "จ่าย" },
-  PC: { label: "PC", name: "เบิกเงินทดรอง", title: "ใบสำคัญเงินสดย่อย (เบิกเงินทดรอง) / Petty Cash Advance", party: "ผู้เบิก (Employee):", side: "paid", short: "เบิกเงินทดรอง" },
+  PC: { label: "PC", name: "เงินสดย่อย", title: "ใบสำคัญเงินสดย่อย / Petty Cash Voucher", party: "ผู้เบิก (Employee):", side: "paid", short: "เงินสดย่อย / เบิก" },
   RV: { label: "RV", name: "ใบสำคัญรับ", title: "ใบสำคัญรับเงิน / Receipt Voucher", party: "ได้รับเงินจาก (Received From):", side: "rec", short: "รับเงิน" },
   AP: { label: "AP", name: "ตั้งหนี้", title: "ใบสำคัญตั้งหนี้ / AP Voucher", party: "เจ้าหนี้ (Vendor):", side: "paid", short: "ตั้งหนี้ (ยังไม่จ่าย)" },
   CL: { label: "CL", name: "เคลียร์เงินทดรอง", title: "ใบเคลียร์เงินทดรอง / Advance Clearing", party: "ผู้เบิก (Employee):", side: "paid", short: "เคลียร์เงินทดรอง" }
@@ -22,7 +22,10 @@ export const STATUS = {
   rejected: { label: "ส่งกลับแก้ไข", long: "ผู้อนุมัติส่งกลับให้แก้ไข", cls: "st-rej" }
 };
 export const ROLES = { admin: "ผู้ดูแลระบบ / ผู้จัดทำ", approver: "ผู้อนุมัติ", staff: "พนักงาน (ขอเบิก/ยืมเงินเท่านั้น)" };
-export const REQ_KINDS = { advance: "เบิกเงินทดรอง (เงินสด)", loan: "ยืมเงิน" };
+// PC มี 3 แบบ: เบิกคืนเงินที่สำรองจ่ายไปก่อน (ค่าใช้จ่ายจริง) · เบิกเงินทดรองล่วงหน้า และยืมเงิน (เป็นหนี้พนักงาน)
+export const REQ_KINDS = { reimburse: "เบิกคืน (จ่ายไปก่อนแล้ว)", advance: "เบิกเงินทดรองล่วงหน้า", loan: "ยืมเงิน" };
+export const PC_KINDS = REQ_KINDS;
+export const isDebtKind = (k) => k === "advance" || k === "loan";
 // เจ้าของรายการ (พนักงาน): ชื่อผู้รับเงินตรงกับพนักงานใน Licence หรืออ้างอิงใบ PC ของพนักงาน
 export function ownerFor({ payee, ref }, entries, users) {
   const s = (users || []).find((u) => u.role === "staff" && u.uid && u.fullName && u.fullName.trim() === String(payee || "").trim());
@@ -290,4 +293,27 @@ export function bahtText(v) {
   let t = (num(v) < 0 ? "ลบ" : "") + (baht ? readInt(String(baht)) + "บาท" : "");
   t += sat ? readInt(String(sat)) + "สตางค์" : "ถ้วน";
   return t;
+}
+
+// ---------- หนี้พนักงาน (เงินทดรอง + เงินยืม) ----------
+// นับเฉพาะใบที่อนุมัติแล้ว หรือข้อมูลเดิมที่ไม่มีสถานะ · ใบที่ยังรออนุมัติแยกไว้เป็น "รออนุมัติ"
+export const isDebtCat = (c) => /ลูกหนี้|เงินยืม/.test(String(c || ""));
+const done = (e) => !e.status || e.status === "approved";
+export function staffDebt(entries, uid, opening = 0) {
+  const mine = entries.filter((e) => e.ownerUid === uid);
+  const r = { opening: num(opening), borrowed: 0, cleared: 0, returned: 0, pending: 0, items: [] };
+  for (const e of sortEntries(mine)) {
+    let kind = "";
+    if ((e.type === "PC" || e.type === "PV") && isDebtCat(e.cat)) kind = "borrow";
+    else if (e.type === "CL") kind = "clear";
+    else if (e.type === "RV" && (isDebtCat(e.cat) || e.ref)) kind = "return";
+    if (!kind) continue;
+    const amt = kind === "return" ? num(e.rec) : num(e.paid);
+    if (e.status === "rejected") continue;
+    if (!done(e)) { if (kind === "borrow") r.pending += amt; r.items.push({ e, kind, amt, pending: true }); continue; }
+    if (kind === "borrow") r.borrowed += amt; else if (kind === "clear") r.cleared += amt; else r.returned += amt;
+    r.items.push({ e, kind, amt });
+  }
+  r.balance = Math.round((r.opening + r.borrowed - r.cleared - r.returned) * 100) / 100;
+  return r;
 }

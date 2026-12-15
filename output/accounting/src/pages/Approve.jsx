@@ -3,7 +3,7 @@ import { backend } from "../core/backend.js";
 import { useApp } from "../App.jsx";
 import { Paper } from "./Voucher.jsx";
 import { draftFrom } from "./Ledger.jsx";
-import { vouchers, apStatus, STATUS, num, money, thaiDate, partyOf, REQ_KINDS, nextDocNo, recvCat, todayISO, uid } from "../core/logic.js";
+import { vouchers, apStatus, STATUS, num, money, thaiDate, partyOf, REQ_KINDS, nextDocNo, recvCat, todayISO, uid, guessCat, isDebtKind } from "../core/logic.js";
 import { approveFirst, approveFinal, rejectDoc, paperSigned, resetToWait, approveLink, canSign } from "../core/approval.js";
 
 export default function Approve({ docNo, setDocNo }) {
@@ -13,6 +13,7 @@ export default function Approve({ docNo, setDocNo }) {
   const [busy, setBusy] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [reqs, setReqs] = useState([]);
+  const [bigBill, setBigBill] = useState("");
   useEffect(() => backend().watchCol("acct_requests", setReqs, () => setReqs([])), []);
   const openReqs = reqs.filter((r) => r.status === "submitted").sort((a, b) => a.ts - b.ts);
 
@@ -27,7 +28,8 @@ export default function Approve({ docNo, setDocNo }) {
       const at = new Date().toISOString();
       await write([{
         id: "e" + uid(), date, type: "PC", docNo: no, line: 1, company: "", payee: r.name,
-        desc: `${r.kind === "loan" ? "ยืมเงิน" : "เบิกเงินทดรอง"}: ${r.reason}`, qty: "", cat: recvCat(cfg), ref: "", payBy: "เงินสด",
+        desc: `${{ loan: "ยืมเงิน", advance: "เบิกเงินทดรอง", reimburse: "เบิกคืน" }[r.kind] || "เบิก"}: ${r.reason}`, qty: "",
+        cat: isDebtKind(r.kind) ? recvCat(cfg) : guessCat({ type: "PC", desc: r.reason, company: "", payee: "" }, cfg), ref: "", payBy: "เงินสด",
         rec: 0, paid: num(r.amount), remark: r.note || "", ts: Date.now(),
         status: "checked", appr1: { id: me.id || "", uid: me.uid || "", name: me.fullName || me.nick || "", at },
         ownerUid: r.uid, reqId: r.id, kind: r.kind
@@ -100,6 +102,7 @@ export default function Approve({ docNo, setDocNo }) {
 
   return (
     <div className="approve">
+      {bigBill && <div className="lightbox" onClick={() => setBigBill("")} role="dialog" aria-label="รูปบิล"><img src={bigBill} alt="รูปบิล" /></div>}
       <aside className="card ap-side noprint">
         {role === "admin" && openReqs.length > 0 && (
           <div className="req-box">
@@ -109,6 +112,7 @@ export default function Approve({ docNo, setDocNo }) {
                 <div><b>{r.name}</b> · {REQ_KINDS[r.kind]}</div>
                 <div className="kpi-v sm">{money(r.amount)} บาท</div>
                 <div className="small">{r.reason}</div>
+                {/^data:image\//.test(r.bill || "") && <button className="bill-thumb" onClick={() => setBigBill(r.bill)}><img src={r.bill} alt="รูปบิล" /></button>}
                 <div className="muted small">ส่งเมื่อ {thaiDate(new Date(r.ts).toISOString().slice(0, 10))} · ต้องการใช้ {thaiDate(r.needed)}{r.note && ` · ${r.note}`}</div>
                 <div className="inline">
                   <button className="btn primary sm" disabled={busy} onClick={() => acceptReq(r)}>✅ อนุมัติ ส่งต่อเจ้านาย</button>

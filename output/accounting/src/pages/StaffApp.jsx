@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { backend } from "../core/backend.js";
-import { REQ_KINDS, STATUS, num, money, uid, todayISO, thaiDate } from "../core/logic.js";
+import { REQ_KINDS, STATUS, num, money, uid, todayISO, thaiDate, staffDebt } from "../core/logic.js";
+import { shrinkPhoto } from "../core/site.js";
 
 // หน้าของพนักงาน: ขอเบิกเงินทดรอง (เงินสด) / ขอยืมเงิน และดูยอดค้างของตัวเองเท่านั้น
 export default function StaffApp({ user, profile, ChangePassword }) {
@@ -8,7 +9,8 @@ export default function StaffApp({ user, profile, ChangePassword }) {
   const [mine, setMine] = useState(null);
   const [toast, setToast] = useState("");
   const [pwOpen, setPwOpen] = useState(false);
-  const [f, setF] = useState({ kind: "advance", amount: "", reason: "", needed: todayISO(), note: "" });
+  const [f, setF] = useState({ kind: "reimburse", amount: "", reason: "", needed: todayISO(), note: "" });
+  const [bill, setBill] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -23,22 +25,8 @@ export default function StaffApp({ user, profile, ChangePassword }) {
   const name = profile.fullName || profile.nick || user.email;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
-  // ยอดค้าง: ใบเบิก/ยืม (PC) - เคลียร์ด้วยบิล (CL) - คืนเงิน (RV)
-  const balances = useMemo(() => {
-    if (!mine) return [];
-    const m = new Map();
-    for (const e of mine) if (e.type === "PC") {
-      const r = m.get(e.docNo) || { docNo: e.docNo, date: e.date, desc: e.desc, kind: e.kind, status: e.status, total: 0, cleared: 0, returned: 0 };
-      r.total += num(e.paid); m.set(e.docNo, r);
-    }
-    for (const e of mine) {
-      if (!e.ref || !m.has(e.ref)) continue;
-      if (e.type === "CL") m.get(e.ref).cleared += num(e.paid);
-      if (e.type === "RV") m.get(e.ref).returned += num(e.rec);
-    }
-    return [...m.values()].map((r) => ({ ...r, left: Math.round((r.total - r.cleared - r.returned) * 100) / 100 })).sort((a, b) => b.date.localeCompare(a.date));
-  }, [mine]);
-  const owed = balances.filter((b) => b.status === "approved" || !b.status).reduce((s, b) => s + Math.max(0, b.left), 0);
+  // หนี้คงเหลือ: ยอดยกมา + เบิกทดรอง/ยืม − เคลียร์บิล − คืนเงิน (ไม่นับเบิกคืนที่สำรองจ่ายไปก่อน)
+  const debt = useMemo(() => staffDebt(mine || [], user.uid, profile.openingDebt), [mine, user.uid, profile.openingDebt]);
 
   const submit = async (e) => {
     e.preventDefault(); setErr("");
@@ -49,8 +37,9 @@ export default function StaffApp({ user, profile, ChangePassword }) {
       const id = "r" + uid();
       await backend().put("acct_requests", id, {
         uid: user.uid, userId: profile.userId || "", name, kind: f.kind, amount: num(f.amount),
-        reason: f.reason.trim(), needed: f.needed, note: f.note.trim(), status: "submitted", ts: Date.now()
+        reason: f.reason.trim(), needed: f.needed, note: f.note.trim(), status: "submitted", ts: Date.now(), bill
       });
+      setBill("");
       setToast("ส่งคำขอแล้ว รอผู้จัดทำตรวจ แล้วส่งต่อให้ผู้อนุมัติ");
       setF({ kind: f.kind, amount: "", reason: "", needed: todayISO(), note: "" });
     } catch (x) { setErr("ส่งไม่สำเร็จ: " + ((x && x.code) || x)); }
@@ -88,28 +77,35 @@ export default function StaffApp({ user, profile, ChangePassword }) {
           <div className="grid2">
             <label>จำนวนเงิน (บาท)<input inputMode="decimal" className="num" value={f.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0.00" /></label>
             <label>ต้องการใช้วันที่<input type="date" value={f.needed} onChange={(e) => set("needed", e.target.value)} /></label>
-            <label className="span2">{f.kind === "loan" ? "เหตุผลที่ขอยืม" : "ใช้ทำอะไร (เบิกไปซื้อ/จ่ายอะไร)"}<input value={f.reason} onChange={(e) => set("reason", e.target.value)} placeholder={f.kind === "loan" ? "เช่น ยืมค่าเทอมลูก จะคืนสิ้นเดือน" : "เช่น ซื้อกระดาษ A1 / ค่าน้ำมันไปหน้างาน"} /></label>
+            <label className="span2">{f.kind === "loan" ? "เหตุผลที่ขอยืม" : f.kind === "reimburse" ? "จ่ายค่าอะไรไปก่อน" : "จะเอาไปซื้อ/จ่ายอะไร"}<input value={f.reason} onChange={(e) => set("reason", e.target.value)} placeholder={f.kind === "loan" ? "เช่น ยืมค่าเทอมลูก จะคืนสิ้นเดือน" : f.kind === "reimburse" ? "เช่น ค่ากระดาษ A1 ร้านออฟฟิศเมท" : "เช่น ซื้อหมึกพิมพ์ / ค่าน้ำมันไปหน้างาน"} /></label>
             <label className="span2">หมายเหตุ <span className="muted small">(ถ้ามี เช่น จะคืนเมื่อไหร่ ผ่อนกี่งวด)</span><input value={f.note} onChange={(e) => set("note", e.target.value)} /></label>
           </div>
-          {f.kind === "advance" && <p className="hint">เบิกเงินทดรอง: ได้บิลกลับมาให้ส่งบิลตัวจริงกับผู้จัดทำ ถ้าเงินเหลือให้คืน</p>}
+          {f.kind === "reimburse" && (
+            <div className="inline wrap">
+              <label className="btn sm">📷 แนบรูปบิล{bill && " ✓"}<input type="file" accept="image/*" hidden onChange={async (e) => { const fl = e.target.files[0]; e.target.value = ""; if (fl) setBill(await shrinkPhoto(fl, 1000, 0.6)); }} /></label>
+              {bill && <><img src={bill} alt="รูปบิล" className="bill-prev" /><button type="button" className="btn ghost sm" onClick={() => setBill("")}>ลบรูป</button></>}
+            </div>
+          )}
+          <p className="hint">{f.kind === "reimburse" ? "เบิกคืน: จ่ายค่าของไปก่อนแล้ว ส่งบิลตัวจริงให้ผู้จัดทำด้วย (ไม่เป็นหนี้)" : f.kind === "advance" ? "เบิกเงินทดรองล่วงหน้า: ได้บิลแล้วส่งบิลตัวจริงกับผู้จัดทำ ถ้าเงินเหลือให้คืน (นับเป็นยอดค้างจนกว่าจะเคลียร์)" : "ยืมเงิน: นับเป็นยอดค้างจนกว่าจะคืนครบ"}</p>
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn primary big" disabled={busy}>📨 ส่งคำขอ</button>
           <p className="muted small">ขั้นตอน: ส่งคำขอ → ผู้จัดทำตรวจ → ผู้อนุมัติอนุมัติ → รับเงินสด</p>
         </form>
 
         <section className="card">
-          <div className="row-between"><h2>ยอดค้างของฉัน</h2><b className="kpi-v sm">{money(owed)} บาท</b></div>
-          {!mine ? <p className="muted">กำลังโหลด…</p> : balances.length === 0 ? <p className="muted">ยังไม่มีรายการเบิกหรือยืม</p> : (
+          <div className="row-between"><h2>หนี้คงเหลือของฉัน</h2><b className="kpi-v sm">{money(debt.balance)} บาท</b></div>
+          <p className="muted small">ยกมา {money(debt.opening)} + เบิกทดรอง/ยืม {money(debt.borrowed)} − เคลียร์บิล {money(debt.cleared)} − คืนเงิน {money(debt.returned)}{debt.pending > 0 && ` · รออนุมัติ ${money(debt.pending)}`}</p>
+          {!mine ? <p className="muted">กำลังโหลด…</p> : debt.items.length === 0 ? <p className="muted">ยังไม่มีรายการเบิกทดรองหรือยืม</p> : (
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>เลขที่</th><th>วันที่</th><th>รายการ</th><th className="num">เบิก/ยืม</th><th className="num">เคลียร์บิล</th><th className="num">คืนแล้ว</th><th className="num">คงค้าง</th></tr></thead>
+                <thead><tr><th>วันที่</th><th>เลขที่</th><th>รายการ</th><th className="num">เพิ่มหนี้</th><th className="num">ลดหนี้</th></tr></thead>
                 <tbody>
-                  {balances.map((b) => (
-                    <tr key={b.docNo}>
-                      <td className="nowrap">{b.docNo}</td><td className="nowrap">{thaiDate(b.date)}</td>
-                      <td>{b.desc}{b.status && b.status !== "approved" && <span className={`status ${STATUS[b.status].cls}`}> {STATUS[b.status].label}</span>}</td>
-                      <td className="num">{money(b.total)}</td><td className="num">{money(b.cleared)}</td><td className="num">{money(b.returned)}</td>
-                      <td className="num"><b>{b.left > 0 ? money(b.left) : "✅ ครบ"}</b></td>
+                  {debt.items.map(({ e, kind, amt, pending }) => (
+                    <tr key={e.id} className={pending ? "dim" : ""}>
+                      <td className="nowrap">{thaiDate(e.date)}</td><td className="nowrap">{e.docNo}</td>
+                      <td>{e.desc}{pending && <span className={`status ${STATUS[e.status].cls}`}> {STATUS[e.status].label}</span>}</td>
+                      <td className="num">{kind === "borrow" ? money(amt) : ""}</td>
+                      <td className="num">{kind !== "borrow" ? money(amt) : ""}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { useApp } from "../App.jsx";
 import {
   TYPES, TYPE_KEYS, PAY_BY, todayISO, nextDocNo, docPrefix, guessCat, num, money, uid,
-  apStatus, advStatus, recvCat, ownerFor, thaiDate, sortEntries, partyOf, UNCAT, STATUS
+  apStatus, advStatus, recvCat, ownerFor, PC_KINDS, isDebtKind, thaiDate, sortEntries, partyOf, UNCAT, STATUS
 } from "../core/logic.js";
 
 const blankLine = () => ({ k: uid(), desc: "", qty: "", amount: "", cat: "", auto: true });
@@ -40,7 +40,14 @@ export default function Entry({ draft }) {
   const adv = useMemo(() => advStatus(entries, cfg), [entries, cfg]);
   const openAdv = [...adv.values()].filter((a) => a.left > 0 || (editing && a.docNo === draft.header.ref));
   const RECV = recvCat(cfg);
-  const lockCat = h.type === "PC"; // PC ใช้เบิกเงินทดรอง (ลูกหนี้พนักงาน) เท่านั้น
+  // PC: เบิกคืน (ค่าใช้จ่ายจริง เลือกหมวดตามของที่ซื้อ) / ทดรองล่วงหน้า / ยืมเงิน (สองแบบหลังล็อกหมวดลูกหนี้พนักงาน)
+  const [pcKind, setPcKind] = useState(() => {
+    const old = draft && draft.ids && entries.find((e) => e.id === draft.ids[0]);
+    if (old && old.kind) return old.kind;
+    if (draft && draft.header.type === "PC" && draft.lines[0] && draft.lines[0].cat === recvCat(cfg)) return "advance";
+    return "reimburse";
+  });
+  const lockCat = h.type === "PC" && isDebtKind(pcKind);
   const [openAfter, setOpenAfter] = useState(false);
 
   const original = editing ? draft.docNo : "";
@@ -58,7 +65,7 @@ export default function Entry({ draft }) {
   };
   useEffect(() => {
     setLines((ls) => ls.map((l) => (lockCat ? { ...l, cat: RECV, auto: false } : l.auto || l.cat === RECV && h.type !== "RV" ? { ...l, cat: catFor(l.desc), auto: true } : l)));
-  }, [h.type, h.company, h.payee]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [h.type, h.company, h.payee, pcKind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // CL เคลียร์ / RV คืนเงิน: เลือกเลข PC ที่ยังค้างเคลียร์
   const pickAdv = (no) => {
@@ -93,7 +100,8 @@ export default function Entry({ draft }) {
     const amt = num(e.rec) || num(e.paid);
     const hh = { ...h, type: e.type, company: e.company === "-" ? "" : e.company || "", payee: e.payee === "-" ? "" : e.payee || "", payBy: e.payBy || h.payBy };
     setH(hh);
-    setLines([{ k: uid(), desc: e.desc, qty: e.qty || "", amount: amt ? String(amt) : "", cat: e.type === "PC" ? RECV : e.cat || catFor(e.desc, hh), auto: e.type !== "PC" && !e.cat }]);
+    setLines([{ k: uid(), desc: e.desc, qty: e.qty || "", amount: amt ? String(amt) : "", cat: e.cat || catFor(e.desc, hh), auto: !e.cat }]);
+    if (e.type === "PC") setPcKind(e.kind || (e.cat === RECV ? "advance" : "reimburse"));
     setManualNo(null);
     setTimeout(() => { const el = document.getElementById("amt-0"); if (el) { el.focus(); el.select(); } }, 0);
   };
@@ -139,7 +147,7 @@ export default function Entry({ draft }) {
       remark: i === 0 ? h.remark.trim() : (l.remark || ""), ts: ts0 + i, ...stamp,
       // พนักงานเห็นรายการของตัวเอง (เบิก/ยืม เคลียร์ คืนเงิน)
       ownerUid: ownerFor({ payee: h.payee, ref: h.ref }, entries, users) || (old && old.ownerUid) || "",
-      kind: old && old.kind, reqId: old && old.reqId
+      kind: h.type === "PC" ? pcKind : old && old.kind, reqId: old && old.reqId
     }));
     const dels = ids.slice(used.length);
     setBusy(true);
@@ -215,6 +223,14 @@ export default function Entry({ draft }) {
           </div>
         )}
 
+        {h.type === "PC" && (
+          <div className="pc-kind">
+            <span className="muted small">PC แบบไหน:</span>
+            <div className="seg">
+              {Object.entries(PC_KINDS).map(([k, l]) => <button type="button" key={k} className={pcKind === k ? "on" : ""} onClick={() => setPcKind(k)}>{l}</button>)}
+            </div>
+          </div>
+        )}
         <div className="grid2">
           <label>{h.type === "RV" ? "ได้รับเงินจาก (ลูกค้า)" : h.type === "PC" || h.type === "CL" ? "ผู้เบิก (พนักงาน)" : "ผู้รับเงิน / ลูกค้า"}
             <input list="dl-names" value={h.payee} onChange={(e) => setHead("payee", e.target.value)} placeholder="พิมพ์ชื่อ หรือเลือกจากรายชื่อ" />
@@ -261,7 +277,11 @@ export default function Entry({ draft }) {
           <label>หมายเหตุ<input value={h.remark} onChange={(e) => setHead("remark", e.target.value)} /></label>
         </div>
 
-        {h.type === "PC" && <p className="hint">PC = เบิกเงินทดรองให้พนักงาน (ลงหมวดลูกหนี้พนักงานเสมอ) พอได้บิลกลับมา ให้ทำ CL เคลียร์ ถ้ามีเงินเหลือคืน ให้ทำ RV แล้วเลือกเลข PC ในช่องอ้างอิง</p>}
+        {h.type === "PC" && <p className="hint">{pcKind === "reimburse"
+          ? "เบิกคืน: พนักงานจ่ายค่าของไปก่อน มีบิลแล้ว · เลือกหมวดตามของที่ซื้อ (ไม่ใช่หนี้พนักงาน)"
+          : pcKind === "advance"
+            ? "เบิกเงินทดรองล่วงหน้า: ลงหมวดลูกหนี้พนักงาน · ได้บิลกลับมาให้ทำ CL เคลียร์ ถ้ามีเงินเหลือคืนให้ทำ RV แล้วเลือกเลข PC ในช่องอ้างอิง"
+            : "ยืมเงิน: ลงหมวดลูกหนี้พนักงาน · เวลาคืนให้ทำ RV ผู้จ่ายเป็นชื่อพนักงาน (หรือเลือกเลข PC ในช่องอ้างอิง)"}</p>}
         {h.type === "CL" && <p className="hint">CL = เอาบิลค่าใช้จ่ายจริงมาหักล้างเงินทดรอง (ไม่ตัดยอดเงินซ้ำ เพราะเงินออกไปตอน PC แล้ว) ใส่แต่ละบิลเป็นบรรทัด แล้วเลือกหมวดให้ถูก{adv.get(h.ref) ? ` · ค้างเคลียร์ ${money(adv.get(h.ref).left)} บาท` : ""}</p>}
         {h.type === "AP" && <p className="hint">AP = ได้บิลแต่ยังไม่จ่าย (ไม่ตัดยอดเงินคงเหลือ) พอจ่ายจริงให้ทำ PV แล้วเลือกเลข AP ในช่อง “อ้างอิง”</p>}
         {err && <p className="err" role="alert">{err}</p>}
