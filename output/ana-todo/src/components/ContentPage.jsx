@@ -4,9 +4,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { S, save, useStore, toast } from "../lib/store.js";
 import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
-import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, saveVideo, loadVideo, delVideo, shrink } from "../lib/clips.js";
+import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink } from "../lib/clips.js";
 import PageHead from "./PageHead.jsx";
 import SlideMaker from "./SlideMaker.jsx";
+import Collage from "./Collage.jsx";
 
 // หมวดคอนเทนต์: คลังคลิป/รูปของเราเอง (แนบไฟล์เก็บในเครื่องนี้) · แม่แบบ prompt · สถิติของช่องตัวเอง
 const FRAMES = [["none", "ไม่มีกรอบ"], ["glass", "แก้วใส"], ["polaroid", "โพลารอยด์"], ["film", "ฟิล์ม"]];
@@ -31,7 +32,7 @@ export default function ContentPage() {
       </PageHead>
       <div className="lg-panel cp">
         <div className="cp-tabs" role="tablist">
-          {[["gallery", "คลังของฉัน"], ["slide", "ทำสไลด์"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
+          {[["gallery", "คลังของฉัน"], ["slide", "ทำสไลด์"], ["collage", "ตกแต่งรูป"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{T(l)}</button>
           ))}
         </div>
@@ -49,6 +50,7 @@ export default function ContentPage() {
           </>
         )}
         {tab === "slide" && <SlideMaker />}
+        {tab === "collage" && <Collage />}
         {tab === "tpl" && <Templates />}
         {tab === "stats" && <Stats st={st} />}
       </div>
@@ -431,7 +433,21 @@ function TplSheet({ k, onClose }) {
 }
 
 // ---------- สถิติของช่องเราเอง (ไม่ใช่การทำนาย) ----------
+const ADV = {
+  tag: (r) => T("แนว “{a}” วิวเฉลี่ยสูงกว่าค่าเฉลี่ยช่อง {b} เท่า (จาก {c} คลิป) ลองทำแนวนี้ต่อ", { a: r.name, b: r.x.toFixed(1), c: r.n }),
+  plat: (r) => T("แพลตฟอร์ม {a} ให้วิวเฉลี่ย {b} เท่าของค่าเฉลี่ยช่อง (จาก {c} คลิป)", { a: r.name, b: r.x.toFixed(1), c: r.n }),
+  slot: (r) => T("โพสต์ช่วง {a} ได้วิวเฉลี่ย {b} เท่าของค่าเฉลี่ย (จาก {c} คลิป)", { a: r.name, b: r.x.toFixed(1), c: r.n }),
+  day: (r) => T("โพสต์วัน{a} ได้วิวเฉลี่ย {b} เท่าของค่าเฉลี่ย (จาก {c} คลิป)", { a: r.name, b: r.x.toFixed(1), c: r.n }),
+  eng: (r) => T("คลิป “{a}” มีอัตราโต้ตอบสูงสุด {b}% ลองดูว่าฮุกและเนื้อหามีอะไรที่คนอินเป็นพิเศษ", { a: r.name, b: (r.r * 100).toFixed(1) }),
+  top: (r) => T("คลิป “{a}” วิวสูงกว่าค่าเฉลี่ยช่อง {b} เท่า ลองทำภาคต่อหรือแนวคล้ายกัน", { a: r.name, b: r.x.toFixed(1) }),
+  weak: (r) => T("แนว “{a}” วิวต่ำกว่าค่าเฉลี่ย ({b} เท่า) ลองลดความถี่ หรือเปลี่ยนฮุกก่อน", { a: r.name, b: r.x.toFixed(1) })
+};
+
 function Stats({ st }) {
+  const items = S.content.items;
+  const adv = advice(items, st);
+  const [ok, setOk] = useState(false);
+  const copyAI = async () => { const d = await copyText(aiText(items, st)); setOk(d); toast(T(d ? "คัดลอกแล้ว ไปวางใน Claude หรือ GPT ได้เลย" : "คัดลอกไม่ได้ กดค้างที่ข้อความแล้วเลือกคัดลอก")); setTimeout(() => setOk(false), 2500); };
   const rows = (a, f) => a.map((r) => (
     <li key={r.k}><span>{T(r.k)}</span><b>{fmtN(r.views)}</b><small>{r.n} {T("คลิป")}{f ? "" : ""}</small></li>
   ));
@@ -447,6 +463,12 @@ function Stats({ st }) {
         <div><span>{T("อัตราโต้ตอบเฉลี่ย")}</span><b>{(st.avgRate * 100).toFixed(1)}%</b></div>
       </div>
       {st.posted < 3 && <p className="cp-note">{T("จดอย่างน้อย 3 คลิป ถึงจะเทียบ “กี่เท่าของค่าเฉลี่ย” ได้")}</p>}
+      <h4>{T("คำแนะนำจากสถิติของช่องเรา")}</h4>
+      {adv[0] && adv[0].k === "need" ? <p className="cp-note">{T("จดยอดวิวของคลิปที่โพสต์แล้วอีก {a} คลิป เว็บจะเริ่มแนะนำให้", { a: adv[0].a })}</p> : (
+        <ul className="cps-adv">{adv.map((r, i) => <li key={i}>{ADV[r.k](r)}</li>)}</ul>
+      )}
+      <p className="cp-note">{T("คำแนะนำมาจากการคำนวณตัวเลขที่เราจดเอง ถ้าคลิปน้อยหรือแนวไม่หลากหลาย ผลอาจคลาดเคลื่อน ใช้เป็นแนวทาง ไม่ใช่คำรับรองว่าจะแมส")}</p>
+      <button type="button" className="btn-pill" onClick={copyAI}>{ok ? T("คัดลอกแล้ว ✓") : T("คัดลอกสถิติไปถาม AI")}</button>
       {best.length > 0 && <><h4>{T("คลิปที่วิวสูงสุด")}</h4><ol className="cps-list">{best.map((x) => <li key={x.id}><span translate="no">{x.text}</span><b>{fmtN(x.views)}</b></li>)}</ol></>}
       {[["ตามแพลตฟอร์ม", st.byPlatform], ["ตามแนวคลิป", st.byTag], ["ตามช่วงเวลาที่โพสต์", st.bySlot], ["ตามวันที่โพสต์", st.byDay]].map(([h, a]) => a.length > 0 && (
         <section key={h}><h4>{T(h)} <small>{T("วิวเฉลี่ย")}</small></h4><ul className="cps-list">{rows(a)}</ul></section>

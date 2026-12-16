@@ -1250,3 +1250,23 @@ html.modal-open { overflow: hidden; }
 .sm-f fieldset { margin: 0; padding: 10px 12px 12px; border: 1px solid rgba(36, 64, 42, 0.2); border-radius: 16px; display: grid; gap: 10px; min-width: 0; }
 .sm-f legend { padding: 0 6px; font-size: 13px; color: var(--mute, #5c6b5d); }
 .sm-act { margin-top: 12px; }
+
+.cps-adv { margin: 0 0 8px; padding: 0 0 0 20px; display: grid; gap: 6px; font-size: 15px; line-height: 1.5; }
+.cp-tabs { overflow-x: auto; scrollbar-width: none; }
+.cp-tabs::-webkit-scrollbar { display: none; }
+.cp-tabs button { flex: 1 0 auto; padding-left: 14px; padding-right: 14px; }
+
+.cl-cv { max-height: 70vh; width: auto; max-width: 100%; justify-self: center; cursor: grab; }
+.cl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-chips button { padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(60,80,60,.3); background: rgba(255,255,255,.55); font: inherit; font-size: 14px; }
+.cl-chips button.on { background: #1f4f3d; color: #fff; border-color: #1f4f3d; }
+.cl-chips .cl-sw { width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+.cl-chips .cl-sw.on { outline: 3px solid #1f4f3d; outline-offset: 2px; }
+.cl-stk { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px; }
+.cl-stk button { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 14px; border: 1px solid rgba(60,80,60,.25); background: rgba(210,225,205,.7); display: grid; place-items: center; font: inherit; }
+.cl-stk canvas { width: 48px; height: 48px; }
+.cl-stk .txt { font-size: 20px; font-weight: 700; line-height: 1; } .cl-stk .txt small { display: block; font-size: 11px; font-weight: 400; }
+.cl-sel { display: grid; gap: 8px; border: 1px solid rgba(60,80,60,.25); border-radius: 14px; padding: 10px; }
+.cl-sel textarea { width: 100%; font: inherit; border-radius: 10px; padding: 8px; }
+
+.cl-cv { height: auto !important; aspect-ratio: auto; object-fit: contain; max-height: none; width: min(100%, 420px); }
