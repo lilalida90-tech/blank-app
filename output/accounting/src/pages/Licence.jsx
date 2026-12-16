@@ -17,10 +17,17 @@ function loadSig(file, clearWhite) {
       g.drawImage(img, 0, 0, c.width, c.height);
       if (clearWhite) {
         const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+        // ความสว่างของพื้นกระดาษ: วัดจากขอบรูป (รูปถ่ายกระดาษมักเป็นสีเทา ไม่ใช่ขาวล้วน)
+        const edge = [];
+        for (let x = 0; x < c.width; x += 4) for (const y of [0, c.height - 1]) { const i = (y * c.width + x) * 4; edge.push((p[i] + p[i + 1] + p[i + 2]) / 3); }
+        for (let y = 0; y < c.height; y += 4) for (const x of [0, c.width - 1]) { const i = (y * c.width + x) * 4; edge.push((p[i] + p[i + 1] + p[i + 2]) / 3); }
+        edge.sort((a, b) => a - b);
+        const bg = edge[Math.floor(edge.length / 2)] || 255;
+        const hi = Math.min(bg - 18, 235), lo = hi - 55;
         for (let i = 0; i < p.length; i += 4) {
           const v = (p[i] + p[i + 1] + p[i + 2]) / 3;
-          if (v > 215) p[i + 3] = 0;
-          else if (v > 160) p[i + 3] = Math.round(p[i + 3] * (215 - v) / 55);
+          if (v > hi) p[i + 3] = 0;
+          else if (v > lo) p[i + 3] = Math.round(p[i + 3] * (hi - v) / (hi - lo));
         }
         g.putImageData(d, 0, 0);
       }
