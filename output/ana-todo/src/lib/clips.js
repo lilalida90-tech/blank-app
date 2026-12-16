@@ -33,6 +33,38 @@ export function stats(items) {
   };
 }
 
+// ---------- คำแนะนำจากสถิติของช่องเราเอง (กฎคำนวณ ไม่ใช่ AI และไม่ใช่การทำนาย) ----------
+export function advice(items, st) {
+  const out = [];
+  const p = items.filter((x) => posted(x) && n(x.views) > 0);
+  if (p.length < 3) return [{ k: "need", a: 3 - p.length }];
+  const avg = st.avgViews;
+  const best = (arr, min = 2) => arr.filter((r) => r.n >= min && avg > 0).sort((a, b) => b.views - a.views)[0];
+  const tag = best(st.byTag); if (tag && tag.views >= avg * 1.15) out.push({ k: "tag", name: tag.k, x: tag.views / avg, n: tag.n });
+  const plat = best(st.byPlatform); if (plat && st.byPlatform.length > 1) out.push({ k: "plat", name: plat.k, x: plat.views / avg, n: plat.n });
+  const slot = best(st.bySlot); if (slot && st.bySlot.length > 1) out.push({ k: "slot", name: slot.k, x: slot.views / avg, n: slot.n });
+  const day = best(st.byDay); if (day && st.byDay.length > 1) out.push({ k: "day", name: day.k, x: day.views / avg, n: day.n });
+  const eng = p.slice().sort((a, b) => rate(b) - rate(a))[0];
+  if (eng) out.push({ k: "eng", name: eng.text, r: rate(eng) });
+  const top = p.slice().sort((a, b) => n(b.views) - n(a.views))[0];
+  if (top && n(top.views) >= avg * 1.5) out.push({ k: "top", name: top.text, x: n(top.views) / avg });
+  const weak = st.byTag.filter((r) => r.n >= 2).sort((a, b) => a.views - b.views)[0];
+  if (weak && weak.views < avg * 0.7) out.push({ k: "weak", name: weak.k, x: weak.views / avg });
+  return out;
+}
+// ข้อความสถิติให้คัดลอกไปวางถาม AI (ข้อมูลของเราเอง ไม่ส่งออกไปไหนเอง)
+export function aiText(items, st) {
+  const p = items.filter((x) => posted(x) && n(x.views) > 0).sort((a, b) => ((b.date || "") < (a.date || "") ? -1 : 1)).slice(0, 40);
+  const rows = p.map((x) => [x.date || "-", x.time || "-", x.platform || "-", (x.tags || []).join("/") || "-", n(x.views), n(x.likes), n(x.comments), n(x.shares), (x.text || "").slice(0, 60)].join(" | "));
+  return `ฉันทำคอนเทนต์แนวเดินป่า/ท่องเที่ยวธรรมชาติ ช่องอยู่ในช่วงเริ่มโต ช่วยวิเคราะห์สถิติคลิปของฉันด้านล่าง
+ตอบเป็นภาษาไทย แยกเป็น: (1) แนวคลิปที่ควรทำต่อ พร้อมเหตุผลจากตัวเลข (2) แนวที่ควรลด (3) เวลาและแพลตฟอร์มที่เหมาะ (4) ไอเดียคลิปถัดไป 5 อัน (5) สิ่งที่ข้อมูลยังไม่พอจะสรุป ห้ามทำนายว่าคลิปจะไวรัลแน่นอน
+
+สรุป: คลิปที่มีข้อมูล ${st.posted} คลิป วิวเฉลี่ย ${Math.round(st.avgViews)} วิวรวม ${st.totalViews} อัตราโต้ตอบเฉลี่ย ${(st.avgRate * 100).toFixed(1)}%
+
+วันที่ | เวลา | แพลตฟอร์ม | แนว | วิว | ไลก์ | คอมเมนต์ | แชร์ | ชื่อคลิป
+${rows.join("\n")}`;
+}
+
 // ---------- ไฟล์วิดีโอในเครื่อง ----------
 const DB = "todo-clips-db", ST = "v";
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });

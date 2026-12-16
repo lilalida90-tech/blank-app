@@ -1,0 +1,147 @@
+// ตัดต่อรูปแนวคอลลาจ/โพลารอยด์/สตอรี่ ลงบน canvas ทั้งหมดวาดเองด้วยโค้ด ไม่ใช้รูปสำเร็จจากที่อื่น
+export const SIZES = { story: [1080, 1920], p34: [1080, 1440] };
+export const LAYOUTS = [
+  { k: "stack2", t: "ซ้อน 2 ช่อง + กรอบสีหลังภาพ", n: 2 },
+  { k: "stack3", t: "ซ้อน 3 ช่อง", n: 3 },
+  { k: "polaroid", t: "โพลารอยด์", n: 3 },
+  { k: "full", t: "ภาพเต็ม + ลายเส้นวาดมือ", n: 1 },
+  { k: "circle", t: "วงกลม + ข้อความสตอรี่", n: 1 },
+  { k: "tiles", t: "ช่องหมากรุก", n: 2 }
+];
+export const PALETTES = [
+  { k: "sky", t: "ฟ้า", bg: "#cfe3f1", ac: "#2f6fd6" },
+  { k: "sage", t: "เขียวเสจ", bg: "#dfe8d6", ac: "#4f7a45" },
+  { k: "sand", t: "ทราย", bg: "#f2e6d0", ac: "#e07a3f" },
+  { k: "rose", t: "ชมพู", bg: "#f6dde0", ac: "#d6577a" },
+  { k: "sea", t: "ทะเล", bg: "#8fd4d8", ac: "#f5f0e0" },
+  { k: "ink", t: "เข้ม", bg: "#1c2a22", ac: "#e6d9a8" }
+];
+// สติกเกอร์: kind → วาดที่จุด (0,0) ขนาดประมาณ 1 หน่วย = รัศมี
+const P = (g, f) => { g.beginPath(); f(g); };
+export const STICKERS = [
+  { k: "sun", t: "ดวงอาทิตย์", line: true },
+  { k: "star", t: "ดาว", line: true },
+  { k: "heart", t: "หัวใจ", line: true },
+  { k: "leaf", t: "ใบไม้", line: true },
+  { k: "spark", t: "ประกาย", line: true },
+  { k: "cloud", t: "เมฆ", line: true },
+  { k: "shell", t: "เปลือกหอย", line: false },
+  { k: "starfish", t: "ดาวทะเล", line: false },
+  { k: "flower", t: "ดอกไม้", line: false },
+  { k: "coconut", t: "มะพร้าว", line: false },
+  { k: "wave", t: "คลื่น", line: true },
+  { k: "tape", t: "เทปกาว", line: false }
+];
+const starPath = (g, n, r1, r2) => { for (let i = 0; i < n * 2; i++) { const a = (Math.PI * i) / n - Math.PI / 2, r = i % 2 ? r2 : r1; g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+export function drawSticker(g, kind, s, color) {
+  g.save(); g.scale(s, s); g.lineCap = "round"; g.lineJoin = "round";
+  const line = (w = 0.07) => { g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
+  const fill = (c, edge = "#fff") => { g.fillStyle = c; g.fill(); g.strokeStyle = edge; g.lineWidth = 0.07; g.stroke(); };
+  switch (kind) {
+    case "sun": P(g, (g) => g.arc(0, 0, 0.42, 0, 7)); line(); for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; P(g, (g) => { g.moveTo(Math.cos(a) * 0.6, Math.sin(a) * 0.6); g.lineTo(Math.cos(a) * (i % 2 ? 0.78 : 0.92), Math.sin(a) * (i % 2 ? 0.78 : 0.92)); }); line(); } break;
+    case "star": P(g, (g) => starPath(g, 5, 0.9, 0.38)); line(0.08); break;
+    case "heart": P(g, (g) => { g.moveTo(0, 0.75); g.bezierCurveTo(-1.1, 0.05, -0.65, -0.8, 0, -0.3); g.bezierCurveTo(0.65, -0.8, 1.1, 0.05, 0, 0.75); }); line(0.08); break;
+    case "leaf": P(g, (g) => { g.moveTo(-0.8, 0.6); g.bezierCurveTo(-0.9, -0.5, 0.1, -0.9, 0.85, -0.7); g.bezierCurveTo(0.9, 0.1, 0.2, 0.8, -0.8, 0.6); }); line(0.07); P(g, (g) => { g.moveTo(-0.8, 0.6); g.lineTo(0.3, -0.3); }); line(0.05); break;
+    case "spark": P(g, (g) => { g.moveTo(0, -0.9); g.quadraticCurveTo(0.08, -0.08, 0.9, 0); g.quadraticCurveTo(0.08, 0.08, 0, 0.9); g.quadraticCurveTo(-0.08, 0.08, -0.9, 0); g.quadraticCurveTo(-0.08, -0.08, 0, -0.9); }); line(0.06); break;
+    case "cloud": P(g, (g) => { g.moveTo(-0.7, 0.3); g.arc(-0.45, 0.02, 0.3, 2.3, 4.6); g.arc(-0.05, -0.2, 0.38, 3.5, 6); g.arc(0.5, 0.02, 0.3, 4.6, 1.2); g.lineTo(-0.7, 0.3); }); line(0.07); break;
+    case "wave": P(g, (g) => { g.moveTo(-0.9, 0); for (let i = 0; i < 3; i++) { g.quadraticCurveTo(-0.9 + i * 0.6 + 0.15, -0.35, -0.9 + i * 0.6 + 0.3, 0); g.quadraticCurveTo(-0.9 + i * 0.6 + 0.45, 0.35, -0.9 + i * 0.6 + 0.6, 0); } }); line(0.08); break;
+    case "shell": P(g, (g) => { g.moveTo(0, 0.8); g.bezierCurveTo(-1, 0.3, -0.9, -0.7, 0, -0.75); g.bezierCurveTo(0.9, -0.7, 1, 0.3, 0, 0.8); }); fill("#f6d9c4"); for (let i = -2; i <= 2; i++) { P(g, (g) => { g.moveTo(0, 0.78); g.lineTo(i * 0.3, -0.62 + Math.abs(i) * 0.1); }); g.strokeStyle = "#d9a98a"; g.lineWidth = 0.04; g.stroke(); } break;
+    case "starfish": P(g, (g) => starPath(g, 5, 0.9, 0.42)); fill("#f08a5d"); for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 - 1.57; P(g, (g) => g.arc(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.04, 0, 7)); g.fillStyle = "#fbd2b8"; g.fill(); } break;
+    case "flower": for (let i = 0; i < 5; i++) { g.save(); g.rotate((i / 5) * 6.283); P(g, (g) => g.ellipse(0, -0.5, 0.3, 0.45, 0, 0, 7)); fill("#fff6f0", "#f0b8c8"); g.restore(); } P(g, (g) => g.arc(0, 0, 0.22, 0, 7)); fill("#f7c948", "#fff"); break;
+    case "coconut": P(g, (g) => g.arc(0, 0, 0.7, 0, 7)); fill("#8a5a3b"); P(g, (g) => g.arc(-0.2, -0.2, 0.08, 0, 7)); g.fillStyle = "#3a2417"; g.fill(); P(g, (g) => g.arc(0.15, -0.28, 0.08, 0, 7)); g.fill(); P(g, (g) => g.arc(-0.02, -0.02, 0.08, 0, 7)); g.fill(); break;
+    case "tape": g.rotate(-0.12); g.fillStyle = "rgba(240,225,170,.85)"; g.fillRect(-0.9, -0.3, 1.8, 0.6); g.strokeStyle = "rgba(0,0,0,.08)"; g.lineWidth = 0.03; g.strokeRect(-0.9, -0.3, 1.8, 0.6); break;
+    default: break;
+  }
+  g.restore();
+}
+
+const cover = (g, img, x, y, w, h, fx = 50, fy = 50) => {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.drawImage(img, x - (dw - w) * (fx / 100), y - (dh - h) * (fy / 100), dw, dh); g.restore();
+};
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+// รูปในกรอบหมุนได้ + เงา
+function frame(g, img, cx, cy, w, h, rot, o) {
+  g.save(); g.translate(cx, cy); g.rotate((rot * Math.PI) / 180);
+  if (o.back) { g.save(); g.rotate((o.back.rot * Math.PI) / 180); g.fillStyle = o.back.c; g.fillRect(-w / 2 + o.back.dx, -h / 2 + o.back.dy, w, h); g.restore(); }
+  g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 36; g.shadowOffsetY = 14;
+  if (o.polaroid) {
+    const pad = w * 0.05, bot = h * 0.2; g.fillStyle = "#fffdf8"; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = "transparent";
+    if (img) cover(g, img, -w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad - bot, o.fx, o.fy);
+    else { g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(-w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad - bot); }
+  } else {
+    g.fillStyle = "#fff"; g.fillRect(-w / 2 - (o.border || 0), -h / 2 - (o.border || 0), w + (o.border || 0) * 2, h + (o.border || 0) * 2); g.shadowColor = "transparent";
+    if (img) cover(g, img, -w / 2, -h / 2, w, h, o.fx, o.fy); else { g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(-w / 2, -h / 2, w, h); }
+  }
+  g.restore();
+}
+
+let noiseTile;
+const noise = () => {
+  if (noiseTile) return noiseTile;
+  const c = document.createElement("canvas"); c.width = c.height = 220; const g = c.getContext("2d"), d = g.createImageData(220, 220);
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return (noiseTile = c);
+};
+
+export const FONTS = { prompt: '"Prompt", sans-serif', web: '"Mashmellow", "Itim", sans-serif', mine: '"MySlideFont", "Prompt", sans-serif' };
+
+// o: { size, layout, bg, ac, imgs:[Image], focus:[{x,y}], grain, bright, items:[{id,type:'st'|'tx',kind,text,x,y,s,rot,color,font}] }
+export function drawCollage(canvas, o) {
+  const [W, H] = SIZES[o.size] || SIZES.story;
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d");
+  const im = (i) => (o.imgs.length ? o.imgs[i % o.imgs.length] : null);
+  const fo = (i) => (o.focus && o.focus[i % Math.max(1, o.imgs.length)]) || { x: 50, y: 50 };
+  // พื้นหลัง
+  if (o.layout === "polaroid" && o.bg === "#8fd4d8") { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, "#bfe8ea"); s.addColorStop(1, "#5fb8c4"); g.fillStyle = s; } else g.fillStyle = o.bg;
+  g.fillRect(0, 0, W, H);
+  const s = H / 1920, u = W / 1080;
+  const L = o.layout;
+  if (L === "full") {
+    if (im(0)) cover(g, im(0), 0, 0, W, H, fo(0).x, fo(0).y);
+  } else if (L === "stack2") {
+    const w = W * 0.74, h = H * 0.32;
+    frame(g, im(0), W * 0.42, H * 0.3, w, h, -3, { fx: fo(0).x, fy: fo(0).y, back: { c: o.ac, dx: 38 * u, dy: 38 * s, rot: 0 } });
+    frame(g, im(1), W * 0.58, H * 0.68, w, h, 2.5, { fx: fo(1).x, fy: fo(1).y, back: { c: o.ac, dx: -38 * u, dy: 38 * s, rot: 0 } });
+  } else if (L === "stack3") {
+    const w = W * 0.62, h = H * (o.size === "story" ? 0.25 : 0.2);
+    [[0.34, 0.2, -4], [0.66, 0.5, 3.5], [0.38, 0.8, -2]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { fx: fo(i).x, fy: fo(i).y, border: 8, back: i === 1 ? { c: o.ac, dx: 30 * u, dy: 30 * s, rot: 0 } : null }));
+  } else if (L === "polaroid") {
+    const w = W * 0.58, h = w * 1.2;
+    [[0.36, 0.22, -7], [0.66, 0.5, 6], [0.4, 0.78, -3]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { polaroid: true, fx: fo(i).x, fy: fo(i).y }));
+  } else if (L === "circle") {
+    const r = W * 0.36, cx = W / 2, cy = H * 0.4;
+    g.fillStyle = o.ac; g.beginPath(); g.arc(cx + 24 * u, cy + 24 * u, r + 14 * u, 0, 7); g.fill();
+    g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 30; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore();
+    g.save(); g.beginPath(); g.arc(cx, cy, r - 10 * u, 0, 7); g.clip(); if (im(0)) cover(g, im(0), cx - r, cy - r, r * 2, r * 2, fo(0).x, fo(0).y); g.restore();
+  } else if (L === "tiles") {
+    const cols = 2, rows = o.size === "story" ? 4 : 3, tw = W / cols, th = H / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const photo = (r + c) % 2 === 0, x = c * tw, y = r * th;
+      if (photo) { const idx = Math.floor((r * cols + c) / 2); if (im(idx)) cover(g, im(idx), x, y, tw, th, fo(idx).x, fo(idx).y); else { g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(x, y, tw, th); } }
+      else { g.fillStyle = (r + c) % 4 === 1 ? o.ac : o.bg; g.fillRect(x, y, tw, th); }
+    }
+  }
+  // เกรน + ความสว่าง
+  if (o.bright) { g.fillStyle = o.bright > 0 ? `rgba(255,255,255,${o.bright / 250})` : `rgba(0,0,0,${-o.bright / 250})`; g.fillRect(0, 0, W, H); }
+  if (o.grain > 0) { g.save(); g.globalAlpha = o.grain / 100 * 0.35; g.globalCompositeOperation = "overlay"; g.fillStyle = g.createPattern(noise(), "repeat"); g.fillRect(0, 0, W, H); g.restore(); }
+  // สติกเกอร์ + ข้อความ
+  (o.items || []).forEach((it) => {
+    g.save(); g.translate(it.x * W, it.y * H); g.rotate((it.rot * Math.PI) / 180);
+    if (it.type === "st") { if (it.kind === "img" && it.img) { const k = (it.s * u * 2) / Math.max(it.img.naturalWidth, it.img.naturalHeight); const w = it.img.naturalWidth * k, h = it.img.naturalHeight * k; g.drawImage(it.img, -w / 2, -h / 2, w, h); it.r = Math.max(w, h) / 2; } else { drawSticker(g, it.kind, it.s * u, it.color); it.r = it.s * u * 0.9; } }
+    else {
+      const fs = it.s * u * 0.5; g.font = `700 ${fs}px ${FONTS[it.font] || FONTS.prompt}`; g.textAlign = "center"; g.textBaseline = "middle";
+      const lines = (it.text || "").split("\n"); const lh = fs * 1.15; let mw = 0;
+      lines.forEach((t, i) => { const y = (i - (lines.length - 1) / 2) * lh; mw = Math.max(mw, g.measureText(t).width);
+        if (it.stroke) { g.lineWidth = fs * 0.14; g.strokeStyle = it.stroke; g.lineJoin = "round"; g.strokeText(t, 0, y); }
+        g.fillStyle = it.color; g.fillText(t, 0, y); });
+      it.r = Math.max(mw / 2, fs * 0.6); it.rh = (lines.length * lh) / 2;
+    }
+    if (o.sel === it.id && !o.export) { g.strokeStyle = "#1f8a6a"; g.setLineDash([12, 10]); g.lineWidth = 4; const rw = (it.type === "st" ? it.r : it.r), rh = it.type === "st" ? it.r : it.rh + 8; g.strokeRect(-rw, -rh, rw * 2, rh * 2); }
+    g.restore();
+  });
+  return [W, H];
+}
