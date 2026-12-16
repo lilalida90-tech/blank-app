@@ -430,3 +430,4 @@ u.fill { text-decoration: none; border-bottom: 1px dotted #000; display: inline-
   .sig-area { height: 32px; }
   .tb-c { width: 13px; height: 15px; font-size: 11px; }
 }
+.paper-note { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
