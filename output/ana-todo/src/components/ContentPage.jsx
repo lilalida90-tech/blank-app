@@ -6,6 +6,7 @@ import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, saveVideo, loadVideo, delVideo, shrink } from "../lib/clips.js";
 import PageHead from "./PageHead.jsx";
+import SlideMaker from "./SlideMaker.jsx";
 
 // หมวดคอนเทนต์: คลังคลิป/รูปของเราเอง (แนบไฟล์เก็บในเครื่องนี้) · แม่แบบ prompt · สถิติของช่องตัวเอง
 const FRAMES = [["none", "ไม่มีกรอบ"], ["glass", "แก้วใส"], ["polaroid", "โพลารอยด์"], ["film", "ฟิล์ม"]];
@@ -30,7 +31,7 @@ export default function ContentPage() {
       </PageHead>
       <div className="lg-panel cp">
         <div className="cp-tabs" role="tablist">
-          {[["gallery", "คลังของฉัน"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
+          {[["gallery", "คลังของฉัน"], ["slide", "ทำสไลด์"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{T(l)}</button>
           ))}
         </div>
@@ -47,6 +48,7 @@ export default function ContentPage() {
             <p className="cp-note">{T("ไฟล์ที่แนบเก็บไว้ในเครื่องนี้เท่านั้น (ไม่ขึ้นเซิร์ฟเวอร์ ไม่ซิงค์ข้ามเครื่อง) ส่วนชื่อ สถิติ และแคปชั่นซิงค์ตามปกติ")}</p>
           </>
         )}
+        {tab === "slide" && <SlideMaker />}
         {tab === "tpl" && <Templates />}
         {tab === "stats" && <Stats st={st} />}
       </div>
