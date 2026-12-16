@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { S, save, useStore, toast } from "../lib/store.js";
 import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
-import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink } from "../lib/clips.js";
+import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink, fromLink } from "../lib/clips.js";
 import PageHead from "./PageHead.jsx";
 import SlideMaker from "./SlideMaker.jsx";
 import Collage from "./Collage.jsx";
@@ -24,6 +24,8 @@ export default function ContentPage() {
   const items = S.content.items.slice().sort((a, b) => ((b.date || "") < (a.date || "") ? -1 : 1));
   const list = plat ? items.filter((x) => (x.platform || "อื่นๆ") === plat) : items;
   const st = stats(S.content.items);
+  const [lk, setLk] = useState("");
+  const addLink = (e) => { e.preventDefault(); const r = fromLink(lk); if (!r) { toast(T("วางลิงก์ที่ขึ้นต้นด้วย https:// ")); return; } setLk(""); setEdit({ ...r, text: r.platform + " " + thD(today()) }); };
 
   return (
     <section className="sect">
@@ -38,6 +40,10 @@ export default function ContentPage() {
         </div>
         {tab === "gallery" && (
           <>
+            <form className="cp-link" onSubmit={addLink}>
+              <input type="url" inputMode="url" value={lk} onChange={(e) => setLk(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text"); if (fromLink(t)) { e.preventDefault(); setLk(""); const q = fromLink(t); setEdit({ ...q, text: q.platform + " " + thD(today()) }); } }} placeholder={T("วางลิงก์คลิป (TikTok / IG / Facebook / YouTube) แล้วกรอกแค่ยอดวิว")} aria-label={T("วางลิงก์คลิป")} />
+              <button type="submit" className="btn-pill sm">{T("เพิ่มจากลิงก์")}</button>
+            </form>
             <div className="cp-filter">
               {["", ...PLATFORMS].map((p) => <button key={p || "all"} type="button" className={plat === p ? "on" : ""} onClick={() => setPlat(p)}>{p ? T(p) : T("ทั้งหมด")}</button>)}
             </div>
@@ -54,7 +60,7 @@ export default function ContentPage() {
         {tab === "tpl" && <Templates />}
         {tab === "stats" && <Stats st={st} />}
       </div>
-      {createPortal(<AnimatePresence>{edit && <Editor key={edit} id={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}</AnimatePresence>, document.body)}
+      {createPortal(<AnimatePresence>{edit && <Editor key={typeof edit === "object" ? edit.link : edit} init={typeof edit === "object" ? edit : null} id={edit === "new" || typeof edit === "object" ? null : edit} onClose={() => setEdit(null)} />}</AnimatePresence>, document.body)}
     </section>
   );
 }
@@ -149,11 +155,11 @@ function Card({ x, avg, onEdit }) {
 }
 
 // ---------- หน้าต่างแก้ไข / แนบไฟล์ / ตกแต่ง ----------
-function Editor({ id, onClose }) {
+function Editor({ id, init, onClose }) {
   const old = id ? S.content.items.find((x) => x.id === id) : null;
   const [f, setF] = useState(() => ({
     text: "", platform: "TikTok", status: "ไอเดีย", date: today(), time: "", tags: [], views: "", likes: "", comments: "", shares: "", note: "", link: "",
-    deco: { frame: "none", accent: "#C9A24A", pos: "top", title: "", sub: "", sign: "" }, ...(old ? JSON.parse(JSON.stringify(old)) : {})
+    deco: { frame: "none", accent: "#C9A24A", pos: "top", title: "", sub: "", sign: "" }, ...(old ? JSON.parse(JSON.stringify(old)) : init ? { ...init, status: "โพสต์แล้ว" } : {})
   }));
   const [vid, setVid] = useState(null);         // ไฟล์ใหม่ที่เลือก
   const [imgs, setImgs] = useState([]);

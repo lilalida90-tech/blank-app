@@ -5,6 +5,15 @@ export const TAGS = ["น้ำตก", "ป่า", "ฮีลใจ", "เท�
 export const MAX_VIDEO_MB = 200;
 
 const n = (v) => (+v > 0 ? +v : 0);
+// เดาแพลตฟอร์มและชื่อชั่วคราวจากลิงก์ (ไม่ได้เข้าไปอ่านโพสต์ ใช้เฉพาะตัวลิงก์)
+export function fromLink(raw) {
+  const u = (raw || "").trim(); let h = "";
+  try { h = new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch (e) { return null; }
+  if (!/^https:\/\//.test(u)) return null;
+  const has = (...d) => d.some((x) => h === x || h.endsWith("." + x));
+  const platform = has("tiktok.com") ? "TikTok" : has("instagram.com") ? "Instagram" : has("facebook.com", "fb.watch", "fb.com") ? "Facebook" : has("youtube.com", "youtu.be") ? "YouTube" : "อื่นๆ";
+  return { link: u, platform };
+}
 export const posted = (x) => x.status === "โพสต์แล้ว" || x.done;
 export const eng = (x) => n(x.likes) + n(x.comments) + n(x.shares);
 export const rate = (x) => (n(x.views) ? eng(x) / n(x.views) : 0);
