@@ -58,8 +58,6 @@ export const SECTIONS = [
   ["cal", "Calendar", "ปฏิทิน", "ปฏิทิน", "Calendar", "Plans and appointments"],
   ["todo", "To-do", "สมุดงานประจำวัน", "To-do", "To-do", "A fresh page for every day"],
   ["daily", "Daily Rituals", "เช็กลิสต์ประจำวัน", "เช็กลิสต์", "Rituals", "Small habits, ticked each day"],
-  ["secretary", "Secretary", "งานเลขา", "งานเลขา", "Secretary", "Tasks handed to you"],
-  ["sites", "Field Sites", "บันทึกออกหน้างาน", "หน้างาน", "Sites", "Site visit logs and photos"],
   ["projects", "Projects", "โปรเจกต์", "โปรเจกต์", "Projects", "Bigger goals, step by step"],
   ["content", "Content", "คอนเทนต์", "คอนเทนต์", "Content", "Ideas, scripts and posts"],
   ["trips", "Trips", "ทริปที่วางแผน", "ทริป", "Trips", "Places you plan to go"],
@@ -74,5 +72,6 @@ export const SECTIONS = [
   ["prompts", "Prompt Library", "คลัง Prompt", "Prompt", "Prompts", "Prompts worth keeping"],
   ["backup", "Backup", "สำรองข้อมูล", "สำรอง", "Backup", "Keep a copy of everything"]
 ];
+// งานเลขาและหน้างาน (งานของเจ้านาย) ย้ายไปเว็บบัญชีแล้ว: ../accounting/#secretary
 export const SECTION_KEYS = SECTIONS.map((s) => s[0]);
 export const sectionOf = (k) => SECTIONS.find((s) => s[0] === k) || SECTIONS[0];

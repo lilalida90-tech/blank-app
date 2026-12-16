@@ -14,6 +14,7 @@ import StaffApp from "./pages/StaffApp.jsx";
 import StaffDebt from "./pages/StaffDebt.jsx";
 import Docs from "./pages/Docs.jsx";
 import Wht from "./pages/Wht.jsx";
+import Secretary from "./pages/Secretary.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -21,6 +22,7 @@ export const useApp = () => useContext(Ctx);
 const TABS = [
   ["home", "🏠 ภาพรวม", "all"],
   ["entry", "✏️ บันทึก", "admin"],
+  ["secretary", "📋 งานเลขา", "all"],
   ["approve", "✅ อนุมัติ", "all"],
   ["ledger", "📒 รายการ", "all"],
   ["voucher", "🧾 ใบสำคัญ", "all"],
@@ -223,6 +225,7 @@ function Main({ user }) {
         {cur === "debt" && <StaffDebt />}
         {cur === "docs" && <Docs />}
         {cur === "wht" && <Wht />}
+        {cur === "secretary" && <Secretary />}
         {cur === "licence" && <Licence />}
         {cur === "settings" && <Settings />}
       </main>

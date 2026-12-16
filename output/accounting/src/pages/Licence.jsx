@@ -115,6 +115,17 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
     }
 
+    // ===== งานเลขา นัดหมาย คู่มือ: อานาและเจ้านาย =====
+    match /sec_tasks/{id} {
+      allow read, write: if isAdmin() || isApprover();
+    }
+    match /sec_events/{id} {
+      allow read, write: if isAdmin() || isApprover();
+    }
+    match /sec_manuals/{id} {
+      allow read, write: if isAdmin() || isApprover();
+    }
+
     // ===== หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) =====
     match /acct_wht/{id} {
       allow read, write: if isAdmin();
