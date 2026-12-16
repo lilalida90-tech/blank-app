@@ -124,20 +124,23 @@ export function Paper({ lines, cfg, ap, entries }) {
         </div>
       )}
       <div className={`v-sign ${f.type === "PC" ? "three" : ""}`}>
-        <SignBox title="ผู้จัดทำ / Prepared by" role="admin" ap={f.appr1} users={users} fallback={(users.find((u) => u.role === "admin") || {}).fullName || b.preparedBy} />
-        <SignBox title="ผู้อนุมัติ / Approved by" role="approver" ap={f.appr2 && !f.appr2.rejected ? f.appr2 : null} users={users} fallback={(users.find((u) => u.role === "approver") || {}).fullName || b.approvedBy} />
+        <SignBox title="ผู้จัดทำ / Prepared by" role="admin" docDate={f.date} ap={f.appr1} users={users} fallback={(users.find((u) => u.role === "admin") || {}).fullName || b.preparedBy} />
+        <SignBox title="ผู้อนุมัติ / Approved by" role="approver" docDate={f.date} ap={f.appr2 && !f.appr2.rejected ? f.appr2 : null} users={users} fallback={(users.find((u) => u.role === "approver") || {}).fullName || b.approvedBy} />
         {f.type === "PC" && <SignBox title="ผู้รับเงิน / Received by" ap={null} users={users} fallback={f.payee} />}
       </div>
     </article>
   );
 }
 
-function SignBox({ title, ap, users, fallback, role }) {
+function SignBox({ title, ap, users, fallback, role, docDate }) {
   // หาเจ้าของลายเซ็น: id → UID → ชื่อ → คนที่มีสิทธิ์นั้น (กันกรณีลบแล้วเพิ่มการ์ดใหม่ใน Licence หรือ UID เปลี่ยน)
   const withSig = users.filter((x) => x.sig);
   const u = ap && !ap.paper ? (withSig.find((x) => ap.id && x.id === ap.id) || withSig.find((x) => ap.uid && x.uid === ap.uid)
     || withSig.find((x) => ap.name && x.fullName && x.fullName.trim() === ap.name.trim()) || (role && withSig.filter((x) => x.role === role).length === 1 ? withSig.find((x) => x.role === role) : null)) : null;
-  const d = ap && ap.at ? thaiDateLong(ap.at.slice(0, 10)) : "";
+  // เอกสารเก่าที่มาอนุมัติย้อนหลัง (อนุมัติคนละเดือนกับเอกสาร) ให้วันที่ลงนามตรงกับวันที่ของเอกสาร
+  const at = ap && ap.at ? ap.at.slice(0, 10) : "";
+  const signDate = at && docDate && at.slice(0, 7) > docDate.slice(0, 7) ? docDate : at;
+  const d = signDate ? thaiDateLong(signDate) : "";
   return (
     <div>
       <div>{title}</div>

@@ -5,7 +5,21 @@ import { staffDebt, isDebtCat, money, num, thaiDate, todayISO, STATUS, partyOf }
 
 // หนี้พนักงานคงเหลือ: อานาและเจ้านายเห็นทุกคน · พนักงานเห็นเฉพาะของตัวเอง (ในหน้าขอเบิก/ยืม)
 export default function StaffDebt() {
-  const { entries, users, role, saveUsers, extraAdmins, write, toast } = useApp();
+  const { entries, users, role, saveUsers, extraAdmins, write, toast, cfg } = useApp();
+  const expenseCats = cfg.categories.filter((c) => /^หมวด 5/.test(c));
+  // แก้รายการที่ไม่ใช่หนี้: เปลี่ยนหมวดเป็นค่าใช้จ่ายจริง (เช่น ค่าล่วงเวลา) หรือยกเลิกการผูกกับพนักงานคนนี้
+  const fixItem = async (e, v) => {
+    if (!v) return;
+    const lines = entries.filter((x) => x.docNo === e.docNo);
+    if (v === "__unlink") {
+      if (!confirm(`${e.docNo} ไม่ใช่รายการของพนักงานคนนี้? (ยกเลิกการผูก)`)) return;
+      await write(lines.map((x) => ({ ...x, ownerUid: "" })), []);
+      return toast(`ยกเลิกการผูก ${e.docNo} แล้ว`);
+    }
+    if (!confirm(`${e.docNo} ไม่ใช่หนี้ เปลี่ยนหมวดเป็น\n“${v}”?\n(ยอดเงินและการอนุมัติไม่เปลี่ยน)`)) return;
+    await write(lines.map((x) => ({ ...x, cat: v, kind: x.type === "PC" ? "reimburse" : x.kind || "" })), []);
+    toast(`เปลี่ยนหมวด ${e.docNo} แล้ว ไม่นับเป็นหนี้`);
+  };
   const admin = role === "admin";
   const staff = users.filter((u) => u.role === "staff");
   const [open, setOpen] = useState("");
@@ -76,13 +90,20 @@ export default function StaffDebt() {
           {d.items.length === 0 ? <p className="muted">ไม่มีรายการ</p> : (
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>วันที่</th><th>เลขที่</th><th>รายการ</th><th className="num">เพิ่มหนี้</th><th className="num">ลดหนี้</th></tr></thead>
+                <thead><tr><th>วันที่</th><th>เลขที่</th><th>รายการ</th><th className="num">เพิ่มหนี้</th><th className="num">ลดหนี้</th>{admin && <th>ไม่ใช่หนี้?</th>}</tr></thead>
                 <tbody>
                   {d.items.map(({ e, kind, amt, pending }) => (
                     <tr key={e.id} className={pending ? "dim" : ""}>
                       <td className="nowrap">{thaiDate(e.date)}</td><td className="nowrap">{e.docNo}</td>
                       <td>{e.desc}{pending && e.status && <span className={`status ${STATUS[e.status].cls}`}> {STATUS[e.status].label}</span>}</td>
                       <td className="num">{kind === "borrow" ? money(amt) : ""}</td><td className="num">{kind !== "borrow" ? money(amt) : ""}</td>
+                      {admin && <td>{kind === "borrow" && (
+                        <select defaultValue="" onChange={(ev) => { fixItem(e, ev.target.value); ev.target.value = ""; }} aria-label="แก้รายการ">
+                          <option value="">— แก้ —</option>
+                          <optgroup label="ไม่ใช่หนี้ เปลี่ยนหมวดเป็น">{expenseCats.map((c) => <option key={c} value={c}>{c.replace(/^หมวด 5: /, "")}</option>)}</optgroup>
+                          <option value="__unlink">ไม่ใช่ของคนนี้ (ยกเลิกการผูก)</option>
+                        </select>
+                      )}</td>}
                     </tr>
                   ))}
                 </tbody>
