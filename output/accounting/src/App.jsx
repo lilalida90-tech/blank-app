@@ -13,6 +13,8 @@ import Dashboard from "./pages/Dashboard.jsx";
 import StaffApp from "./pages/StaffApp.jsx";
 import StaffDebt from "./pages/StaffDebt.jsx";
 import Docs from "./pages/Docs.jsx";
+import Wht from "./pages/Wht.jsx";
+import Secretary from "./pages/Secretary.jsx";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -20,11 +22,13 @@ export const useApp = () => useContext(Ctx);
 const TABS = [
   ["home", "🏠 ภาพรวม", "all"],
   ["entry", "✏️ บันทึก", "admin"],
+  ["secretary", "📋 งานเลขา", "all"],
   ["approve", "✅ อนุมัติ", "all"],
   ["ledger", "📒 รายการ", "all"],
   ["voucher", "🧾 ใบสำคัญ", "all"],
   ["report", "📊 รายงาน", "all"],
   ["docs", "📎 เอกสาร", "all"],
+  ["wht", "🧾 50 ทวิ", "all"],
   ["debt", "👷 หนี้พนักงาน", "all"],
   ["site", "🏗️ งานรับเหมา", "all"],
   ["licence", "🪪 Licence", "admin"],
@@ -220,6 +224,8 @@ function Main({ user }) {
         {cur === "site" && <Site />}
         {cur === "debt" && <StaffDebt />}
         {cur === "docs" && <Docs />}
+        {cur === "wht" && <Wht />}
+        {cur === "secretary" && <Secretary />}
         {cur === "licence" && <Licence />}
         {cur === "settings" && <Settings />}
       </main>

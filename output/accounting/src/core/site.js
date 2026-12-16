@@ -16,13 +16,30 @@ export const weekOf = (s) => { const d = parse(s); const k = (d.getDay() + 6) % 
 export const sortLogs = (l) => [...l].sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.ts || 0) - (b.ts || 0));
 
 // เกินกำหนด: เข้าหน้างานเกิน N วันในสัปดาห์เดียวกัน (จันทร์–อาทิตย์) วันที่ N+1 เป็นต้นไปถือว่าเกิน · หรือติ๊กเองในรายการ
+// รอบตัดยอด: วันตัดรอบ = วันสุดท้ายของรอบเดิม รอบใหม่เริ่มวันถัดไป
+export const cutoffsOf = (p) => [...new Set((p && p.cutoffs) || [])].filter(Boolean).sort();
+export const cycleOf = (date, cuts) => { let i = 0; for (const c of cuts) if (date > c) i++; return i; };
+const nextDay = (s) => { const d = parse(s); d.setDate(d.getDate() + 1); return iso(d); };
+export function cyclesOf(p) {
+  const cuts = cutoffsOf(p);
+  const out = [];
+  for (let i = 0; i <= cuts.length; i++) {
+    const from = i === 0 ? "" : nextDay(cuts[i - 1]);
+    const to = i < cuts.length ? cuts[i] : "";
+    out.push({ key: "c" + i, i, from, to, current: i === cuts.length,
+      label: i === cuts.length ? (from ? `รอบปัจจุบัน: ${shortDate(from)} – ปัจจุบัน` : "รอบปัจจุบัน") : `รอบที่ ${i + 1}: ${from ? shortDate(from) : "เริ่มงาน"} – ${shortDate(to)}` });
+  }
+  return out;
+}
+
 export function withOverdue(logs, project) {
   const max = Number(project && project.maxPerWeek) || 0;
-  const days = new Map(); // week -> ลำดับวันที่ไม่ซ้ำ
+  const cuts = cutoffsOf(project);
+  const days = new Map(); // รอบ|สัปดาห์ -> ลำดับวันที่ไม่ซ้ำ (ตัดรอบแล้วนับใหม่)
   return sortLogs(logs).map((l) => {
     let auto = false;
     if (max > 0 && l.status !== "ยกเลิก" && l.date) {
-      const w = weekOf(l.date);
+      const w = cycleOf(l.date, cuts) + "|" + weekOf(l.date);
       const list = days.get(w) || [];
       if (!list.includes(l.date)) list.push(l.date);
       days.set(w, list);

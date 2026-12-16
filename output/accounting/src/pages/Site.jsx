@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { todayISO, uid, monthLabel, monthOf } from "../core/logic.js";
-import { SITE_STATUS, dayName, shortDate, longToday, withOverdue, logsFromCSV, nameFromFile, toCSV, shrinkPhoto } from "../core/site.js";
+import { SITE_STATUS, dayName, shortDate, longToday, withOverdue, logsFromCSV, nameFromFile, toCSV, shrinkPhoto, cyclesOf, cutoffsOf } from "../core/site.js";
 
 const P = "site_projects", L = "site_logs", PH = "site_photos";
 const blankProject = () => ({ id: "s" + uid(), name: "", jobType: "", address: "", note: "", maxPerWeek: "", active: true });
@@ -81,7 +81,7 @@ export default function Site() {
             const last = ls.reduce((m, l) => (l.date > m ? l.date : m), "");
             return (
               <li key={p.id}>
-                <button className={cur && cur.id === p.id ? "on" : ""} onClick={() => { setSel(p.id); setEditP(null); setMonth("ALL"); }}>
+                <button className={cur && cur.id === p.id ? "on" : ""} onClick={() => { setSel(p.id); setEditP(null); setMonth((p.cutoffs || []).length ? "c" + p.cutoffs.length : "ALL"); }}>
                   <b>{p.name}</b>{p.active === false && <span className="pill">ปิดงาน</span>}
                   <span className="muted small">{p.jobType || "-"} · {ls.length} ครั้ง{last && ` · ล่าสุด ${shortDate(last)}`}</span>
                 </button>
@@ -141,7 +141,32 @@ function ProjectView({ p, logs, owners, defOwner, month, setMonth, onEdit }) {
 
   const all = useMemo(() => withOverdue(logs, p), [logs, p]);
   const months = [...new Set(all.map((l) => monthOf(l.date)))].sort().reverse();
-  const rows = all.filter((l) => month === "ALL" || monthOf(l.date) === month);
+  const cycles = cyclesOf(p);
+  const cuts = cutoffsOf(p);
+  // ช่วงที่แสดง: ALL / เดือน (2026-11) / รอบ (c0, c1…) / กำหนดเอง
+  const [range, setRange] = useState({ from: "", to: "" });
+  const [cutDate, setCutDate] = useState(todayISO());
+  const sel = month.startsWith("c") ? cycles.find((c) => c.key === month) : null;
+  const inView = (d) => {
+    if (month === "ALL") return true;
+    if (month === "CUSTOM") return (!range.from || d >= range.from) && (!range.to || d <= range.to);
+    if (sel) return (!sel.from || d >= sel.from) && (!sel.to || d <= sel.to);
+    return monthOf(d) === month;
+  };
+  const rows = all.filter((l) => inView(l.date));
+  const viewLabel = month === "ALL" ? "" : month === "CUSTOM" ? `ช่วง ${range.from ? shortDate(range.from) : "เริ่ม"} – ${range.to ? shortDate(range.to) : "ปัจจุบัน"}` : sel ? sel.label : `เฉพาะเดือน${monthLabel(month)}`;
+  const addCut = async () => {
+    if (!cutDate) return;
+    if (!confirm(`ตัดรอบวันที่ ${shortDate(cutDate)}? รายการหลังวันนี้จะนับเป็นรอบใหม่ (นับวันเกินกำหนดใหม่ด้วย)`)) return;
+    await backend().put(P, p.id, { ...p, cutoffs: [...cuts, cutDate].filter((v, i, a) => a.indexOf(v) === i).sort() });
+    setMonth("c" + (cuts.filter((c) => c < cutDate).length + 1));
+    toast(`ตัดรอบ ${shortDate(cutDate)} แล้ว`);
+  };
+  const delCut = async (c) => {
+    if (!confirm(`ยกเลิกการตัดรอบวันที่ ${shortDate(c)}?`)) return;
+    await backend().put(P, p.id, { ...p, cutoffs: cuts.filter((x) => x !== c) });
+    setMonth("ALL");
+  };
   const overN = rows.filter((l) => l.isOver).length;
   const details = [...new Set(logs.map((l) => l.detail).filter(Boolean))];
   const others = owners.filter((o) => o !== f.owner);
@@ -213,19 +238,36 @@ function ProjectView({ p, logs, owners, defOwner, month, setMonth, onEdit }) {
       </div>
 
       <div className="card filters noprint">
-        <select value={month} onChange={(e) => setMonth(e.target.value)}>
-          <option value="ALL">ทุกเดือน</option>
-          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="ช่วงที่แสดง">
+          <option value="ALL">ทั้งหมด</option>
+          {cuts.length > 0 && <optgroup label="รอบตัดยอด">{[...cycles].reverse().map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</optgroup>}
+          <optgroup label="รายเดือน">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</optgroup>
+          <option value="CUSTOM">กำหนดช่วงวันที่เอง…</option>
         </select>
+        {month === "CUSTOM" && <>
+          <input type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} aria-label="ตั้งแต่วันที่" />
+          <span>ถึง</span>
+          <input type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} aria-label="ถึงวันที่" />
+        </>}
         <span>เข้าหน้างาน <b>{rows.length}</b> ครั้ง</span>
         {overN > 0 && <span className="warn-t">· เกินกำหนด <b>{overN}</b> วัน</span>}
+      </div>
+
+      <div className="card noprint cut-box">
+        <b>✂️ ตัดรอบ</b>
+        <span className="muted small">วันตัดรอบ = วันสุดท้ายของรอบเดิม รายการหลังวันนั้นนับเป็นรอบใหม่ (นับวันเกินกำหนดใหม่ด้วย)</span>
+        <div className="inline wrap">
+          <input type="date" value={cutDate} onChange={(e) => setCutDate(e.target.value)} aria-label="วันตัดรอบ" />
+          <button className="btn sm" onClick={addCut}>✂️ ตัดรอบวันที่เลือก</button>
+          {cuts.map((c) => <span key={c} className="chip">ตัดรอบ {shortDate(c)} <button className="btn ghost sm" onClick={() => delCut(c)} aria-label={`ยกเลิกตัดรอบ ${c}`}>✕</button></span>)}
+        </div>
       </div>
 
       <article className="card site-sheet">
         <h1>{p.name}</h1>
         <div className="site-sub">{[p.jobType, p.address].filter(Boolean).join(" · ")}</div>
         {p.note && <div className="site-note">{p.note}</div>}
-        <div className="site-printed">พิมพ์เมื่อ {longToday()}{month !== "ALL" && ` · เฉพาะเดือน${monthLabel(month)}`}</div>
+        <div className="site-printed">พิมพ์เมื่อ {longToday()}{viewLabel && ` · ${viewLabel}`}</div>
         <table className="site-tbl">
           <thead><tr><th>#</th><th>วันที่</th><th>รายละเอียดงาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>หมายเหตุ</th><th className="noprint" /></tr></thead>
           <tbody>
