@@ -12,6 +12,7 @@ import Home from "./components/Home.jsx";
 import TodoBook from "./components/TodoBook.jsx";
 import JournalBook from "./components/JournalBook.jsx";
 import SectionPage from "./components/SectionPage.jsx";
+import ContentPage from "./components/ContentPage.jsx";
 import Mascot from "./components/Mascot.jsx";
 import Celebrate from "./components/Celebrate.jsx";
 import Toast from "./components/Toast.jsx";
@@ -50,6 +51,7 @@ function Page({ route }) {
   if (route.name === "home") return <Home />;
   if (route.name === "todo") return <TodoBook />;
   if (route.name === "journal") return <JournalBook id={route.id} />;
+  if (route.name === "content") return <ContentPage />;
   return <SectionPage view={route.name} />;
 }
 

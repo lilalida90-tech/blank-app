@@ -1,0 +1,67 @@
+// หมวดคอนเทนต์: ตัวช่วยคำนวณสถิติ + ไฟล์วิดีโอที่แนบ (เก็บในเครื่องนี้เท่านั้น ด้วย IndexedDB)
+export const PLATFORMS = ["TikTok", "Instagram", "Facebook", "YouTube", "อื่นๆ"];
+export const STATUSES = ["ไอเดีย", "เขียนสคริปต์", "ถ่าย/วาด", "ตัดต่อ", "โพสต์แล้ว"];
+export const TAGS = ["น้ำตก", "ป่า", "ฮีลใจ", "เที่ยวกินคาเฟ่", "รีวิวที่อื่น", "วาดรูป", "ไลฟ์สไตล์", "อาหาร", "ของใช้เดินป่า", "ของใช้ประจำวัน"];
+export const MAX_VIDEO_MB = 200;
+
+const n = (v) => (+v > 0 ? +v : 0);
+export const posted = (x) => x.status === "โพสต์แล้ว" || x.done;
+export const eng = (x) => n(x.likes) + n(x.comments) + n(x.shares);
+export const rate = (x) => (n(x.views) ? eng(x) / n(x.views) : 0);
+
+// ค่าเฉลี่ยของ "ช่องของเราเอง" เทียบกับคลิปนั้น ๆ (ไม่ใช่การทำนาย)
+export function stats(items) {
+  const p = items.filter((x) => posted(x) && n(x.views) > 0);
+  const avg = (a, f) => (a.length ? a.reduce((s, x) => s + f(x), 0) / a.length : 0);
+  const group = (keyf) => {
+    const m = new Map();
+    p.forEach((x) => { keyf(x).forEach((k) => { if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); });
+    return [...m].map(([k, a]) => ({ k, n: a.length, views: avg(a, (x) => n(x.views)), rate: avg(a, rate) })).sort((a, b) => b.views - a.views);
+  };
+  const slot = (x) => { const h = +(x.time || "").slice(0, 2); if (!x.time) return []; return [h < 6 ? "ดึก (00–06)" : h < 11 ? "เช้า (06–11)" : h < 15 ? "กลางวัน (11–15)" : h < 19 ? "เย็น (15–19)" : "ค่ำ (19–24)"]; };
+  const dow = (x) => (x.date ? [["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"][new Date(x.date + "T00:00").getDay()]] : []);
+  const avgViews = avg(p, (x) => n(x.views));
+  return {
+    count: items.length, posted: p.length, avgViews,
+    totalViews: p.reduce((s, x) => s + n(x.views), 0),
+    avgRate: avg(p, rate),
+    byPlatform: group((x) => [x.platform || "อื่นๆ"]),
+    byTag: group((x) => x.tags || []),
+    bySlot: group(slot), byDay: group(dow),
+    // คลิปที่ดีกว่าค่าเฉลี่ยของตัวเองกี่เท่า (ใช้ได้เมื่อมีคลิปที่โพสต์แล้วอย่างน้อย 3 คลิป)
+    times: (x) => (p.length >= 3 && avgViews && n(x.views) ? n(x.views) / avgViews : 0)
+  };
+}
+
+// ---------- ไฟล์วิดีโอในเครื่อง ----------
+const DB = "todo-clips-db", ST = "v";
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+export async function saveVideo(id, file) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction(ST, "readwrite"); t.objectStore(ST).put(file, id); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+export async function loadVideo(id) { const d = await idb(); return new Promise((res) => { const q = d.transaction(ST).objectStore(ST).get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }
+export async function delVideo(id) { const d = await idb(); return new Promise((res) => { const t = d.transaction(ST, "readwrite"); t.objectStore(ST).delete(id); t.oncomplete = () => res(); t.onerror = () => res(); }); }
+
+export function shrink(file, max = 1200, q = 0.8) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((b) => (b ? res(b) : rej(new Error("blob"))), "image/jpeg", q); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("img")); };
+    img.src = u;
+  });
+}
+
+// ---------- แม่แบบ prompt (คลังเหมือนการ์ดสกิล: หมวด แท็ก ตัวอย่างผลงาน) ----------
+// type: video = สร้างวิดีโอด้วย AI · image = สร้างภาพด้วย AI · text = ให้ AI เขียนข้อความ · app = ทำในแอปได้เลย
+export const COLLECTIONS = [["ท่องเที่ยว", "🗺️"], ["ธรรมชาติ", "🌿"], ["เล่าเรื่อง", "📖"], ["ปกและสไลด์", "🖼️"], ["กราฟิกซ้อนภาพ", "🎮"], ["ข้อความ", "✍️"]];
+export const TYPES = [["video", "ใช้ AI สร้างวิดีโอ"], ["image", "ใช้ AI สร้างภาพ"], ["text", "ให้ AI เขียนข้อความ"], ["app", "ทำในแอปได้เลย"]];
+export const PROMPTS = [
+  { k: "gem", t: "ฟุตเทจเสริมวิวป่า/น้ำตก", u: "Gemini", type: "video", col: ["ธรรมชาติ"], tags: ["น้ำตก", "ป่า", "ฮีลใจ"], d: "คลิปวิวสั้นไว้แทรกระหว่างฟุตเทจจริง ให้ภาพดูต่อเนื่อง", p: "Cinematic 8-second vertical 9:16 video, [ป่าฝน / น้ำตกหินเรียบ / ลำธารใส], soft morning light through the trees, gentle camera push-in, leaves moving slightly, natural sounds only, calm healing mood, realistic photography look, no people, no text." },
+  { k: "hook", t: "ฉากเปิด 3 วินาที (ฮุก)", u: "Gemini", type: "video", col: ["ท่องเที่ยว", "ธรรมชาติ"], tags: ["ฮุก", "เดินป่า"], d: "ช็อตเปิดมุมมองคนเดินเส้นทาง จบด้วยภาพกว้างให้คนหยุดดู", p: "Vertical 9:16, a hiker's point of view walking up a forest trail, camera slightly shaky like a phone, sunlight flickering, ends with a wide reveal of [น้ำตก/ทะเลสาบ], 6 seconds, realistic, no text." },
+  { k: "script", t: "โครงคลิปยาว 30–60 วินาที (สคริปต์)", u: "Claude / GPT", type: "text", col: ["เล่าเรื่อง", "ข้อความ"], tags: ["สคริปต์"], d: "แบ่งคลิปเป็นช่วง บอกว่าถ่ายอะไร ใส่ข้อความอะไร", p: "ช่วยวางโครงคลิป [ความยาว เช่น 53] วินาที เรื่อง [สถานที่] สายเดินป่า/เที่ยวธรรมชาติ แบ่งเป็น: ฮุก 3 วินาที, 4–5 ช่วงสั้น (ช่วงละ 8–10 วินาที บอกว่าถ่ายอะไรและใส่ข้อความบนจออะไร), ปิดท้าย 5 วินาทีชวนคอมเมนต์ ภาษาพูดเป็นกันเอง ไม่ขายของ" },
+  { k: "cover", t: "ปกสไลด์ท่องเที่ยว (ชื่อสถานที่ + แคปซูล)", u: "GPT", type: "image", col: ["ปกและสไลด์", "ท่องเที่ยว"], tags: ["ปก", "สถานที่"], d: "ชื่อสถานที่ตัวใหญ่ แคปซูลที่ตั้ง และลายเซ็นท้ายภาพ", p: "Use my attached travel photo as the background without changing it. Add a clean cover design for a vertical 3:4 slide: the place name \"[ชื่อสถานที่]\" in large bold white Thai text at the top with a soft shadow, below it a frosted-glass rounded pill with a small map-pin icon and the text \"[ตำบล · อำเภอ · จังหวัด]\", and a small letter-spaced signature \"[ชื่อช่อง]\" at the bottom center. Keep the photo realistic and the text sharp and readable. No other text." },
+  { k: "slide", t: "สไลด์รายละเอียด (หัวข้อ + บรรทัดสั้น)", u: "GPT", type: "image", col: ["ปกและสไลด์", "ท่องเที่ยว"], tags: ["สไลด์"], d: "สไลด์ถัดไปในชุดเดียวกัน หัวข้อสั้น ๆ กับแคปซูลข้อความ", p: "Use my attached photo as the background. Add: a bold white Thai headline \"[หัวข้อ เช่น ทางขึ้นถ้ำ]\" near the top, under it a dark frosted pill with the line \"[ข้อความสั้น เช่น มียักษ์ 2 ตนเฝ้าอยู่]\", and a small signature \"[ชื่อช่อง]\" at the bottom. Same style as the other slides in this set. Keep the photo unchanged." },
+  { k: "split", t: "ปกภาพแยกสามช่อง (มองขึ้น / ท้องฟ้า / เท้า)", u: "GPT", type: "image", col: ["ปกและสไลด์", "ธรรมชาติ"], tags: ["ปก", "ป่า"], d: "ภาพ 3 ช่องเรียงแนวตั้ง โทนสีเดียวกัน", p: "A vertical photo split into three stacked frames of the same forest trail: top frame looking up through tall trees, middle frame bright blue sky through leaves, bottom frame hiking shoes on the path with a fallen leaf. Natural photo look, same color tone across all frames." },
+  { k: "game", t: "กราฟิกเกมซ้อนภาพเดินป่า", u: "GPT", type: "image", col: ["กราฟิกซ้อนภาพ"], tags: ["เกม", "เดินป่า"], d: "แถบหัวใจ แถบหิว ช่องไอเทม และป้ายความสำเร็จ แบบพิกเซล", p: "A transparent PNG overlay in pixel-game style: a hunger bar, a row of hearts, and a small item hotbar at the bottom, plus a green achievement banner at the top that says \"[ข้อความ เช่น ถึงยอดแล้ว!]\". No background, crisp pixel edges." },
+  { k: "todo", t: "บับเบิลรายการ \"สิ่งที่ต้องทำ\" ซ้อนภาพ", u: "GPT", type: "image", col: ["กราฟิกซ้อนภาพ", "ท่องเที่ยว"], tags: ["บับเบิล"], d: "ข้อความลอยรอบตัวคนในภาพ เหมือนรายการสิ่งที่ต้องทำ", p: "A transparent PNG with 6 white rounded speech bubbles with small emoji, arranged around a person: \"[ดื่มน้ำ] [ชมวิว] [ถ่ายรูปพระอาทิตย์ตก] [เดิน 10 กม.] [อ่านหนังสือ] [กินข้าว]\", clean sans-serif font, soft shadow, no background." },
+  { k: "map", t: "สตอรี่แผนที่เส้นทาง", u: "IG Story / CapCut", type: "app", col: ["ท่องเที่ยว", "กราฟิกซ้อนภาพ"], tags: ["แผนที่", "สตอรี่"], d: "แคปจอแผนที่ซ้อนบนภาพ ใส่ข้อความสั้น ๆ ไม่ต้องใช้ AI", p: "ใช้แคปจอแผนที่เส้นทางเดินป่าของเรา ซ้อนบนภาพตอนขึ้นเขา แล้วเติมข้อความสั้น ๆ เช่น \"วันนี้ไป [ที่ไหน] กี่กิโล\" (ทำในแอปได้เลย ไม่ต้องใช้ AI)" },
+  { k: "cap", t: "ฮุกและแคปชั่นไทย", u: "Claude / GPT", type: "text", col: ["ข้อความ", "เล่าเรื่อง"], tags: ["แคปชั่น", "ฮุก"], d: "ประโยคเปิด 5 แบบ แคปชั่นสั้น 3 แบบ และแฮชแท็ก", p: "ฉันทำคลิปเดินป่าสายฮีลใจ ช่อง [TikTok/IG] คลิปนี้เกี่ยวกับ [ที่ไหน] ช่วยเขียน 5 ประโยคเปิดคลิป (ไม่เกิน 8 คำ) ที่ทำให้คนหยุดดู 3 วินาทีแรก 3 แคปชั่นสั้น ๆ แบบพูดเอง ไม่ขายของ และแฮชแท็ก 5 อัน" }
+];
