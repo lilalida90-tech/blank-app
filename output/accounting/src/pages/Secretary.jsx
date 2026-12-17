@@ -4,6 +4,7 @@ import { backend } from "../core/backend.js";
 import { uid, todayISO, thaiDate, addMonth, monthOf, monthLabel } from "../core/logic.js";
 import { TASK_STATUS, VIA, EVENT_KINDS, isClosed, isWorkEvent, readTodoBackup, cleanedBackup } from "../core/secretary.js";
 import { dayName } from "../core/site.js";
+import { HOL, holidayDates } from "../core/announce.js";
 
 const T = "sec_tasks", E = "sec_events", M = "sec_manuals";
 const daysTo = (d) => Math.round((new Date(d + "T00:00") - new Date(todayISO() + "T00:00")) / 86400000);
@@ -140,6 +141,8 @@ function Events({ events, tasks, me }) {
   const [ym, setYm] = useState(monthOf(todayISO()));
   const [f, setF] = useState(blankEvent);
   const [editId, setEditId] = useState("");
+  const [hol, setHol] = useState([]);
+  useEffect(() => backend().watchCol(HOL, (l) => setHol(holidayDates(l)), () => setHol([])), []);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const save = async (e) => {
     e.preventDefault();
@@ -151,6 +154,7 @@ function Events({ events, tasks, me }) {
   const del = async (ev) => { if (confirm(`ลบนัด “${ev.text}”?`)) await backend().del(E, ev.id); };
   // รวมกำหนดส่งงานเลขาลงปฏิทินด้วย
   const onDay = (d) => [
+    ...hol.filter((h) => h.date === d).map((h) => ({ id: "h-" + h.date + h.name, text: "🎌 " + h.name, kind: "วันหยุด", holiday: true })),
     ...events.filter((e) => e.date === d || (e.end && e.date <= d && d <= e.end)),
     ...tasks.filter((t) => t.due === d && !isClosed(t)).map((t) => ({ id: "t-" + t.id, text: "ส่ง: " + t.text, kind: "กำหนดส่ง", task: true }))
   ];
@@ -183,7 +187,7 @@ function Events({ events, tasks, me }) {
           {["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"].map((d) => <div key={d} className="cal-h">{d}</div>)}
           {cells.map((d, i) => (
             <div key={i} className={`cal-d ${!d ? "empty" : ""} ${d === todayISO() ? "today" : ""}`}>
-              {d && <><span className="cal-n">{+d.slice(8)}</span>{onDay(d).map((ev) => <span key={ev.id} className={`cal-ev k-${EVENT_KINDS.indexOf(ev.kind)} ${ev.task ? "k-task" : ""}`} title={ev.text}>{ev.time && `${ev.time} `}{ev.text}</span>)}</>}
+              {d && <><span className="cal-n">{+d.slice(8)}</span>{onDay(d).map((ev) => <span key={ev.id} className={`cal-ev k-${EVENT_KINDS.indexOf(ev.kind)} ${ev.task ? "k-task" : ""} ${ev.holiday ? "k-hol" : ""}`} title={ev.text}>{ev.time && `${ev.time} `}{ev.text}</span>)}</>}
             </div>
           ))}
         </div>

@@ -115,6 +115,16 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "appr2"]);
     }
 
+    // ===== ประกาศ / วันหยุด: อานาและเจ้านายแก้ได้ พนักงานดูได้ =====
+    match /ann_holidays/{id} {
+      allow read, write: if isAdmin() || isApprover();
+      allow read: if isStaff();
+    }
+    match /ann_posts/{id} {
+      allow read, write: if isAdmin() || isApprover();
+      allow read: if isStaff();
+    }
+
     // ===== งานเลขา นัดหมาย คู่มือ: อานาและเจ้านาย =====
     match /sec_tasks/{id} {
       allow read, write: if isAdmin() || isApprover();
