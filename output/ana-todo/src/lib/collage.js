@@ -6,7 +6,9 @@ export const LAYOUTS = [
   { k: "polaroid", t: "โพลารอยด์", n: 3 },
   { k: "full", t: "ภาพเต็ม + ลายเส้นวาดมือ", n: 1 },
   { k: "circle", t: "วงกลม + ข้อความสตอรี่", n: 1 },
-  { k: "tiles", t: "ช่องหมากรุก", n: 2 }
+  { k: "tiles", t: "ช่องหมากรุก", n: 2 },
+  { k: "strip3", t: "3 ช่องตั้งต่อกัน (ไม่มีขอบ)", n: 3 },
+  { k: "clear", t: "เฉพาะข้อความ (พื้นโปร่งใส)", n: 0 }
 ];
 export const PALETTES = [
   { k: "sky", t: "ฟ้า", bg: "#cfe3f1", ac: "#2f6fd6" },
@@ -30,7 +32,17 @@ export const STICKERS = [
   { k: "flower", t: "ดอกไม้", line: false },
   { k: "coconut", t: "มะพร้าว", line: false },
   { k: "wave", t: "คลื่น", line: true },
-  { k: "tape", t: "เทปกาว", line: false }
+  { k: "tape", t: "เทปกาว", line: false },
+  { k: "alarm", t: "ป้ายนาฬิกาปลุก", line: false },
+  { k: "pin", t: "หมุดแผนที่", line: true },
+  { k: "mountain", t: "ภูเขา", line: true },
+  { k: "tent", t: "เต็นท์", line: true },
+  { k: "camera", t: "กล้อง", line: true },
+  { k: "coffee", t: "กาแฟ", line: true },
+  { k: "plane", t: "เครื่องบิน", line: true },
+  { k: "music", t: "โน้ตเพลง", line: true },
+  { k: "moon", t: "พระจันทร์", line: true },
+  { k: "gem", t: "เพชรสีเขียว", line: false }
 ];
 const starPath = (g, n, r1, r2) => { for (let i = 0; i < n * 2; i++) { const a = (Math.PI * i) / n - Math.PI / 2, r = i % 2 ? r2 : r1; g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
 export function drawSticker(g, kind, s, color) {
@@ -49,6 +61,16 @@ export function drawSticker(g, kind, s, color) {
     case "starfish": P(g, (g) => starPath(g, 5, 0.9, 0.42)); fill("#f08a5d"); for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 - 1.57; P(g, (g) => g.arc(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.04, 0, 7)); g.fillStyle = "#fbd2b8"; g.fill(); } break;
     case "flower": for (let i = 0; i < 5; i++) { g.save(); g.rotate((i / 5) * 6.283); P(g, (g) => g.ellipse(0, -0.5, 0.3, 0.45, 0, 0, 7)); fill("#fff6f0", "#f0b8c8"); g.restore(); } P(g, (g) => g.arc(0, 0, 0.22, 0, 7)); fill("#f7c948", "#fff"); break;
     case "coconut": P(g, (g) => g.arc(0, 0, 0.7, 0, 7)); fill("#8a5a3b"); P(g, (g) => g.arc(-0.2, -0.2, 0.08, 0, 7)); g.fillStyle = "#3a2417"; g.fill(); P(g, (g) => g.arc(0.15, -0.28, 0.08, 0, 7)); g.fill(); P(g, (g) => g.arc(-0.02, -0.02, 0.08, 0, 7)); g.fill(); break;
+    case "alarm": { g.fillStyle = "#0b0b0b"; g.beginPath(); g.roundRect ? g.roundRect(-1.3, -0.55, 2.6, 1.1, 0.35) : g.rect(-1.3, -0.55, 2.6, 1.1); g.fill(); g.fillStyle = "#fff"; g.font = "500 0.62px Prompt, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("05:45", -1.1, 0.02); g.fillStyle = "#32d74b"; g.beginPath(); g.roundRect ? g.roundRect(0.45, -0.24, 0.7, 0.48, 0.24) : g.rect(0.45, -0.24, 0.7, 0.48); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(0.91, 0, 0.2, 0, 7); g.fill(); break; }
+    case "pin": P(g, (g) => { g.moveTo(0, 0.95); g.bezierCurveTo(-0.9, 0.1, -0.75, -0.9, 0, -0.9); g.bezierCurveTo(0.75, -0.9, 0.9, 0.1, 0, 0.95); }); line(0.08); P(g, (g) => g.arc(0, -0.3, 0.25, 0, 7)); line(0.07); break;
+    case "mountain": P(g, (g) => { g.moveTo(-0.95, 0.6); g.lineTo(-0.3, -0.5); g.lineTo(0.05, 0.05); g.lineTo(0.35, -0.3); g.lineTo(0.95, 0.6); g.closePath(); }); line(0.08); break;
+    case "tent": P(g, (g) => { g.moveTo(-0.95, 0.65); g.lineTo(0, -0.7); g.lineTo(0.95, 0.65); g.closePath(); }); line(0.08); P(g, (g) => { g.moveTo(0, -0.7); g.lineTo(0, 0.65); }); line(0.06); break;
+    case "camera": P(g, (g) => { g.moveTo(-0.9, -0.35); g.lineTo(-0.4, -0.35); g.lineTo(-0.25, -0.6); g.lineTo(0.25, -0.6); g.lineTo(0.4, -0.35); g.lineTo(0.9, -0.35); g.lineTo(0.9, 0.55); g.lineTo(-0.9, 0.55); g.closePath(); }); line(0.07); P(g, (g) => g.arc(0, 0.1, 0.3, 0, 7)); line(0.07); break;
+    case "coffee": P(g, (g) => { g.moveTo(-0.7, -0.2); g.lineTo(0.5, -0.2); g.lineTo(0.4, 0.6); g.lineTo(-0.6, 0.6); g.closePath(); }); line(0.07); P(g, (g) => g.arc(0.55, 0.15, 0.25, -1.4, 1.4)); line(0.06); P(g, (g) => { g.moveTo(-0.3, -0.45); g.quadraticCurveTo(-0.45, -0.65, -0.3, -0.85); g.moveTo(0.1, -0.45); g.quadraticCurveTo(-0.05, -0.65, 0.1, -0.85); }); line(0.05); break;
+    case "plane": P(g, (g) => { g.moveTo(-0.9, 0.1); g.lineTo(0.9, -0.5); g.lineTo(0.3, 0.7); g.lineTo(0.05, 0.15); g.closePath(); }); line(0.07); P(g, (g) => { g.moveTo(0.9, -0.5); g.lineTo(0.05, 0.15); }); line(0.05); break;
+    case "music": P(g, (g) => { g.moveTo(-0.3, 0.55); g.lineTo(-0.3, -0.7); g.lineTo(0.6, -0.9); g.lineTo(0.6, 0.35); }); line(0.07); P(g, (g) => g.ellipse(-0.5, 0.58, 0.22, 0.17, 0, 0, 7)); line(0.07); P(g, (g) => g.ellipse(0.4, 0.38, 0.22, 0.17, 0, 0, 7)); line(0.07); break;
+    case "moon": P(g, (g) => { g.arc(0, 0, 0.8, 0.9, 5.4); g.arc(0.35, -0.1, 0.62, 5.0, 1.15, true); }); line(0.08); break;
+    case "gem": P(g, (g) => { g.moveTo(0, -0.95); g.lineTo(0.5, 0); g.lineTo(0, 0.95); g.lineTo(-0.5, 0); g.closePath(); }); fill("#43d63a", "#d9ffd0"); P(g, (g) => { g.moveTo(0, -0.95); g.lineTo(0.18, 0); g.lineTo(0, 0.95); }); g.fillStyle = "rgba(255,255,255,.3)"; g.fill(); break;
     case "tape": g.rotate(-0.12); g.fillStyle = "rgba(240,225,170,.85)"; g.fillRect(-0.9, -0.3, 1.8, 0.6); g.strokeStyle = "rgba(0,0,0,.08)"; g.lineWidth = 0.03; g.strokeRect(-0.9, -0.3, 1.8, 0.6); break;
     default: break;
   }
@@ -86,6 +108,7 @@ const noise = () => {
   g.putImageData(d, 0, 0); return (noiseTile = c);
 };
 
+export const fontOf = (f) => (typeof f === "string" && f.startsWith("my:") ? `"MyFont_${f.slice(3)}", "Prompt", sans-serif` : FONTS[f] || FONTS.prompt);
 export const FONTS = { prompt: '"Prompt", sans-serif', web: '"Mashmellow", "Itim", sans-serif', mine: '"MySlideFont", "Prompt", sans-serif' };
 
 // o: { size, layout, bg, ac, imgs:[Image], focus:[{x,y}], grain, bright, items:[{id,type:'st'|'tx',kind,text,x,y,s,rot,color,font}] }
@@ -96,8 +119,8 @@ export function drawCollage(canvas, o) {
   const im = (i) => (o.imgs.length ? o.imgs[i % o.imgs.length] : null);
   const fo = (i) => (o.focus && o.focus[i % Math.max(1, o.imgs.length)]) || { x: 50, y: 50 };
   // พื้นหลัง
-  if (o.layout === "polaroid" && o.bg === "#8fd4d8") { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, "#bfe8ea"); s.addColorStop(1, "#5fb8c4"); g.fillStyle = s; } else g.fillStyle = o.bg;
-  g.fillRect(0, 0, W, H);
+  if (o.layout === "clear") { /* โปร่งใส: ไม่ลงสีพื้น */ } else if (o.layout === "polaroid" && o.bg === "#8fd4d8") { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, "#bfe8ea"); s.addColorStop(1, "#5fb8c4"); g.fillStyle = s; } else g.fillStyle = o.bg;
+  if (o.layout !== "clear") g.fillRect(0, 0, W, H);
   const s = H / 1920, u = W / 1080;
   const L = o.layout;
   if (L === "full") {
@@ -117,6 +140,9 @@ export function drawCollage(canvas, o) {
     g.fillStyle = o.ac; g.beginPath(); g.arc(cx + 24 * u, cy + 24 * u, r + 14 * u, 0, 7); g.fill();
     g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 30; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore();
     g.save(); g.beginPath(); g.arc(cx, cy, r - 10 * u, 0, 7); g.clip(); if (im(0)) cover(g, im(0), cx - r, cy - r, r * 2, r * 2, fo(0).x, fo(0).y); g.restore();
+  } else if (L === "strip3") {
+    const ph = H / 3;
+    for (let i = 0; i < 3; i++) { const fy = o.imgs.length < 3 ? [15, 50, 85][i] : fo(i).y; if (im(i)) cover(g, im(i), 0, i * ph, W, ph + 1, fo(i).x, fy); else { g.fillStyle = i % 2 ? o.ac : "rgba(0,0,0,.1)"; g.fillRect(0, i * ph, W, ph + 1); } }
   } else if (L === "tiles") {
     const cols = 2, rows = o.size === "story" ? 4 : 3, tw = W / cols, th = H / rows;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -126,17 +152,18 @@ export function drawCollage(canvas, o) {
     }
   }
   // เกรน + ความสว่าง
-  if (o.bright) { g.fillStyle = o.bright > 0 ? `rgba(255,255,255,${o.bright / 250})` : `rgba(0,0,0,${-o.bright / 250})`; g.fillRect(0, 0, W, H); }
-  if (o.grain > 0) { g.save(); g.globalAlpha = o.grain / 100 * 0.35; g.globalCompositeOperation = "overlay"; g.fillStyle = g.createPattern(noise(), "repeat"); g.fillRect(0, 0, W, H); g.restore(); }
+  if (o.layout !== "clear" && o.bright) { g.fillStyle = o.bright > 0 ? `rgba(255,255,255,${o.bright / 250})` : `rgba(0,0,0,${-o.bright / 250})`; g.fillRect(0, 0, W, H); }
+  if (o.layout !== "clear" && o.grain > 0) { g.save(); g.globalAlpha = o.grain / 100 * 0.35; g.globalCompositeOperation = "overlay"; g.fillStyle = g.createPattern(noise(), "repeat"); g.fillRect(0, 0, W, H); g.restore(); }
   // สติกเกอร์ + ข้อความ
   (o.items || []).forEach((it) => {
     g.save(); g.translate(it.x * W, it.y * H); g.rotate((it.rot * Math.PI) / 180);
-    if (it.type === "st") { if (it.kind === "img" && it.img) { const k = (it.s * u * 2) / Math.max(it.img.naturalWidth, it.img.naturalHeight); const w = it.img.naturalWidth * k, h = it.img.naturalHeight * k; g.drawImage(it.img, -w / 2, -h / 2, w, h); it.r = Math.max(w, h) / 2; } else { drawSticker(g, it.kind, it.s * u, it.color); it.r = it.s * u * 0.9; } }
+    if (it.type === "st") { if (it.kind === "img") { const im2 = it.img || (o.stk && o.stk[it.sid]); if (im2) { const k = (it.s * u * 2) / Math.max(im2.naturalWidth, im2.naturalHeight); const w = im2.naturalWidth * k, h = im2.naturalHeight * k; g.drawImage(im2, -w / 2, -h / 2, w, h); it.r = Math.max(w, h) / 2; } else it.r = 40; } else { drawSticker(g, it.kind, it.s * u, it.color); it.r = it.s * u * 0.9; } }
     else {
-      const fs = it.s * u * 0.5; g.font = `700 ${fs}px ${FONTS[it.font] || FONTS.prompt}`; g.textAlign = "center"; g.textBaseline = "middle";
+      const fs = it.s * u * 0.5; g.font = `700 ${fs}px ${fontOf(it.font)}`; g.textAlign = "center"; g.textBaseline = "middle";
       const lines = (it.text || "").split("\n"); const lh = fs * 1.15; let mw = 0;
+      if (it.pill) { let pw = 0; lines.forEach((t) => { pw = Math.max(pw, g.measureText(t).width); }); const ph = lines.length * lh + fs * 0.5, w2 = pw + fs * 1.1; g.save(); g.shadowColor = "rgba(0,0,0,.18)"; g.shadowBlur = fs * 0.3; g.fillStyle = "#fff"; g.beginPath(); if (g.roundRect) g.roundRect(-w2 / 2, -ph / 2, w2, ph, ph / 2 > fs ? fs : ph / 2); else g.rect(-w2 / 2, -ph / 2, w2, ph); g.fill(); g.restore(); }
       lines.forEach((t, i) => { const y = (i - (lines.length - 1) / 2) * lh; mw = Math.max(mw, g.measureText(t).width);
-        if (it.stroke) { g.lineWidth = fs * 0.14; g.strokeStyle = it.stroke; g.lineJoin = "round"; g.strokeText(t, 0, y); }
+        if (it.stroke && !it.pill) { g.lineWidth = fs * 0.14; g.strokeStyle = it.stroke; g.lineJoin = "round"; g.strokeText(t, 0, y); }
         g.fillStyle = it.color; g.fillText(t, 0, y); });
       it.r = Math.max(mw / 2, fs * 0.6); it.rh = (lines.length * lh) / 2;
     }

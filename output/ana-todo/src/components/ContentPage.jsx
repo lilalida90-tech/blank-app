@@ -8,6 +8,7 @@ import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, p
 import PageHead from "./PageHead.jsx";
 import SlideMaker from "./SlideMaker.jsx";
 import Collage from "./Collage.jsx";
+import Cutout from "./Cutout.jsx";
 
 // หมวดคอนเทนต์: คลังคลิป/รูปของเราเอง (แนบไฟล์เก็บในเครื่องนี้) · แม่แบบ prompt · สถิติของช่องตัวเอง
 const FRAMES = [["none", "ไม่มีกรอบ"], ["glass", "แก้วใส"], ["polaroid", "โพลารอยด์"], ["film", "ฟิล์ม"]];
@@ -34,7 +35,7 @@ export default function ContentPage() {
       </PageHead>
       <div className="lg-panel cp">
         <div className="cp-tabs" role="tablist">
-          {[["gallery", "คลังของฉัน"], ["slide", "ทำสไลด์"], ["collage", "ตกแต่งรูป"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
+          {[["gallery", "คลังของฉัน"], ["slide", "ทำสไลด์"], ["collage", "ตกแต่งรูป"], ["cutout", "ตัดพื้นหลัง"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{T(l)}</button>
           ))}
         </div>
@@ -57,6 +58,7 @@ export default function ContentPage() {
         )}
         {tab === "slide" && <SlideMaker />}
         {tab === "collage" && <Collage />}
+        {tab === "cutout" && <Cutout onGo={setTab} />}
         {tab === "tpl" && <Templates />}
         {tab === "stats" && <Stats st={st} />}
       </div>
