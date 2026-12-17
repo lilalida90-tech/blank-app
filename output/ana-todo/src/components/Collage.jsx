@@ -6,6 +6,13 @@ import { uid } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { drawCollage, LAYOUTS, PALETTES, STICKERS, SIZES } from "../lib/collage.js";
 import { loadVideo } from "../lib/clips.js";
+import { fontList, loadMyFonts, addFont, delFont, stkList, stkImage, addStk, delStk, tplList, saveTpls } from "../lib/myassets.js";
+
+const PRESETS = [
+  { id: "p1", name: "เช้านี้ 3 ช่อง + คำใหญ่", state: { size: "story", layout: "strip3", pal: "sage", grain: 20, bright: 0, items: [{ type: "tx", text: "trail", x: 0.3, y: 0.1, s: 330, rot: 0, color: "#ffffff", stroke: "", font: "prompt" }, { type: "tx", text: "hike", x: 0.27, y: 0.69, s: 330, rot: 0, color: "#ffffff", stroke: "", font: "prompt" }, { type: "st", kind: "alarm", x: 0.2, y: 0.96, s: 90, rot: 0, color: "#fff" }] } },
+  { id: "p2", name: "ลิสต์สิ่งที่ต้องทำ (บับเบิล)", state: { size: "p34", layout: "full", pal: "sage", grain: 10, bright: 0, items: [{ type: "st", kind: "gem", x: 0.5, y: 0.3, s: 90, rot: 0, color: "#fff" }, { type: "tx", text: "drink water", x: 0.25, y: 0.34, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }, { type: "tx", text: "take in the view", x: 0.22, y: 0.46, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }, { type: "tx", text: "go on a hike", x: 0.75, y: 0.4, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }, { type: "tx", text: "read a book", x: 0.76, y: 0.55, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }] } },
+  { id: "p3", name: "โพลารอยด์ริมทะเล", state: { size: "story", layout: "polaroid", pal: "sea", grain: 15, bright: 0, items: [{ type: "st", kind: "shell", x: 0.82, y: 0.12, s: 120, rot: 15, color: "#fff" }, { type: "st", kind: "starfish", x: 0.9, y: 0.2, s: 100, rot: 20, color: "#fff" }, { type: "st", kind: "coconut", x: 0.15, y: 0.88, s: 100, rot: 0, color: "#fff" }, { type: "st", kind: "flower", x: 0.25, y: 0.95, s: 80, rot: 0, color: "#fff" }] } }
+];
 
 // ตกแต่งรูปแนวคอลลาจ: เลือกรูป → เลือกเลย์เอาต์/สี → วางสติกเกอร์ ข้อความ (ลากย้ายได้) → บันทึก
 const loadImg = (file) => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res({ img: i, url: u }); i.onerror = () => { URL.revokeObjectURL(u); rej(new Error("img")); }; i.src = u; });
@@ -19,6 +26,12 @@ export default function Collage() {
   const [sel, setSel] = useState(null);
   const [focus, setFocus] = useState([]);
   const [hasFont, setHasFont] = useState(false);
+  const [fonts, setFonts] = useState(fontList);
+  const [mine, setMine] = useState(stkList);
+  const [stk, setStk] = useState({});
+  const [tpls, setTpls] = useState(tplList);
+  const [tname, setTname] = useState("");
+  const [mg, setMg] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const cv = useRef(null), fileIn = useRef(null), stIn = useRef(null), drag = useRef(null);
@@ -27,14 +40,15 @@ export default function Collage() {
   const cur = items.find((i) => i.id === sel);
 
   useEffect(() => { loadVideo("font:slide").then((b) => b && b.arrayBuffer().then((buf) => { const f = new FontFace("MySlideFont", buf); return f.load().then(() => { document.fonts.add(f); setHasFont(true); }); })).catch(() => {}); }, []);
+  useEffect(() => { loadMyFonts().then((l) => { setFonts(l); setO((p) => ({ ...p })); }); stkList().forEach((m) => stkImage(m.id).then((im) => im && setStk((a) => ({ ...a, [m.id]: im })))); }, []);
   useEffect(() => () => photos.forEach((x) => URL.revokeObjectURL(x.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const paint = (canvas, exp) => {
     const c = canvas || cv.current; if (!c) return null;
     return document.fonts.load("700 80px Prompt", "กขคabc").catch(() => {}).then(() =>
-      drawCollage(c, { size: o.size, layout: o.layout, bg: pal.bg, ac: pal.ac, imgs: photos.map((p) => p.img), focus, grain: o.grain, bright: o.bright, items, sel, export: exp }));
+      drawCollage(c, { size: o.size, layout: o.layout, bg: pal.bg, ac: pal.ac, imgs: photos.map((p) => p.img), focus, grain: o.grain, bright: o.bright, items, sel, export: exp, stk }));
   };
-  useEffect(() => { paint(); }, [photos, o, items, sel, focus, pal]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { paint(); }, [photos, o, items, sel, focus, pal, stk, fonts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async (e) => {
     const fl = [...(e.target.files || [])]; e.target.value = ""; if (!fl.length) return;
@@ -48,10 +62,20 @@ export default function Collage() {
   const addTx = () => { const it = { id: uid(), type: "tx", text: T("พิมพ์ข้อความ"), x: 0.5, y: 0.82, s: 160, rot: 0, color: "#ffffff", stroke: "#1c2a22", font: "prompt" }; setItems((a) => [...a, it]); setSel(it.id); };
   const upd = (k, v) => setItems((a) => a.map((i) => (i.id === sel ? { ...i, [k]: v } : i)));
   const delSel = () => { setItems((a) => a.filter((i) => i.id !== sel)); setSel(null); };
+  const loadStk = async (id) => { const im = await stkImage(id); if (im) setStk((a) => ({ ...a, [id]: im })); return im; };
   const myStickers = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { const { img } = await loadImg(f); const it = { id: uid(), type: "st", kind: "img", img, x: 0.5, y: 0.5, s: 150, rot: 0, color: "#fff" }; setItems((a) => [...a, it]); setSel(it.id); } catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
+    try { const id = await addStk(f, f.name.replace(/\.[^.]+$/, "")); setMine(stkList()); await loadStk(id); useStk(id); } catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
   };
+  const useStk = (sid) => { const it = { id: uid(), type: "st", kind: "img", sid, x: 0.5, y: 0.5, s: 150, rot: 0, color: "#fff" }; setItems((a) => [...a, it]); setSel(it.id); };
+  const rmStk = async (id) => { await delStk(id); setMine(stkList()); setItems((a) => a.filter((i) => i.sid !== id)); };
+  const fontFile = useRef(null);
+  const addMyFont = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { await addFont(f); setFonts(fontList()); toast(T("เพิ่มฟอนต์แล้ว")); } catch (x) { setErr(T("ใช้ไฟล์ฟอนต์นี้ไม่ได้ (รองรับ .ttf .otf .woff .woff2)")); } };
+  const rmMyFont = async (id) => { await delFont(id); setFonts(fontList()); setItems((a) => a.map((i) => (i.font === "my:" + id ? { ...i, font: "prompt" } : i))); };
+  const snap = () => ({ size: o.size, layout: o.layout, pal: o.pal, grain: o.grain, bright: o.bright, items: items.map(({ id, r, rh, img, ...r2 }) => r2) });
+  const applyTpl = async (st) => { for (const i of st.items) if (i.sid) await loadStk(i.sid); setO((p) => ({ ...p, size: st.size, layout: st.layout, pal: st.pal, grain: st.grain, bright: st.bright })); setItems(st.items.map((i) => ({ ...i, id: uid() }))); setSel(null); };
+  const saveTpl = () => { const n = tname.trim() || T("แม่แบบของฉัน"); const l = [...tpls, { id: uid(), name: n, state: snap() }]; saveTpls(l); setTpls(l); setTname(""); toast(T("บันทึกแม่แบบแล้ว")); };
+  const delTpl = (id) => { const l = tpls.filter((t) => t.id !== id); saveTpls(l); setTpls(l); };
 
   // ลากย้ายบนภาพตัวอย่าง
   const pt = (e) => { const r = cv.current.getBoundingClientRect(), [W, H] = SIZES[o.size]; return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, W, H }; };
@@ -85,6 +109,7 @@ export default function Collage() {
     <div className="sm cl">
       <input ref={fileIn} type="file" accept="image/*" multiple hidden onChange={add} />
       <input ref={stIn} type="file" accept="image/*" hidden onChange={myStickers} />
+      <input ref={fontFile} type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={addMyFont} />
       <div className="sm-strip" data-lenis-prevent>
         {photos.map((x, i) => <button key={x.id} type="button" aria-label={T("เอารูปที่ {a} ออก", { a: i + 1 })} onClick={() => rmPhoto(i)}><img src={x.url} alt="" /><b>✕</b></button>)}
         <button type="button" className="add" onClick={() => fileIn.current.click()} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
@@ -112,15 +137,31 @@ export default function Collage() {
       <div className="cl-stk" data-lenis-prevent>
         {STICKERS.map((s) => <button key={s.k} type="button" onClick={() => addSt(s.k)} aria-label={T(s.t)}><Pv kind={s.k} /></button>)}
         <button type="button" className="txt" onClick={addTx}>Aa<small>{T("ข้อความ")}</small></button>
-        <button type="button" className="txt" onClick={() => stIn.current.click()}>＋<small>{T("รูปของฉัน")}</small></button>
+        <button type="button" className="txt" onClick={() => stIn.current.click()}>＋<small>{T("เพิ่มสติกเกอร์")}</small></button>
       </div>
+      {mine.length > 0 && (
+        <>
+          <div className="cl-chips"><span className="cp-note" style={{ margin: 0 }}>{T("สติกเกอร์ของฉัน")}</span><button type="button" onClick={() => setMg(!mg)}>{mg ? T("เสร็จ") : T("จัดการ")}</button></div>
+          <div className="cl-stk" data-lenis-prevent>
+            {mine.map((m) => <div key={m.id} className="cl-my"><button type="button" onClick={() => useStk(m.id)} aria-label={m.name}>{stk[m.id] ? <img src={stk[m.id].__url} alt="" /> : "…"}</button>{mg && <b role="button" tabIndex={0} aria-label={T("ลบ")} onClick={() => rmStk(m.id)}>✕</b>}</div>)}
+          </div>
+        </>
+      )}
+      <h4>{T("แม่แบบตกแต่ง")}</h4>
+      <div className="cl-chips">
+        {PRESETS.map((t) => <button key={t.id} type="button" onClick={() => applyTpl(t.state)}>{T(t.name)}</button>)}
+        {tpls.map((t) => <span key={t.id} className="cl-tp"><button type="button" onClick={() => applyTpl(t.state)} translate="no">{t.name}</button><b role="button" tabIndex={0} aria-label={T("ลบ")} onClick={() => delTpl(t.id)}>✕</b></span>)}
+      </div>
+      <div className="cl-save"><input value={tname} onChange={(e) => setTname(e.target.value)} placeholder={T("ชื่อแม่แบบของฉัน")} aria-label={T("ชื่อแม่แบบของฉัน")} translate="no" /><button type="button" className="btn-pill sm" onClick={saveTpl}>{T("+ บันทึกแบบที่ตกแต่งอยู่")}</button></div>
       {cur && (
         <fieldset className="cl-sel"><legend>{cur.type === "tx" ? T("ข้อความที่เลือก") : T("สติกเกอร์ที่เลือก")}</legend>
           {cur.type === "tx" && <label>{T("ข้อความ")}<textarea rows="2" value={cur.text} onChange={(e) => upd("text", e.target.value)} translate="no" /></label>}
           <label>{T("ขนาด")}<input type="range" min="40" max="420" value={cur.s} onChange={(e) => upd("s", +e.target.value)} /></label>
           <label>{T("หมุน")}<input type="range" min="-180" max="180" value={cur.rot} onChange={(e) => upd("rot", +e.target.value)} /></label>
           {(cur.type === "tx" || WHITE_LINE.includes(cur.kind)) && <label>{T("สี")}<input type="color" value={cur.color} onChange={(e) => upd("color", e.target.value)} /></label>}
-          {cur.type === "tx" && <label>{T("ฟอนต์")}<select value={cur.font} onChange={(e) => upd("font", e.target.value)}><option value="prompt">{T("ฟอนต์หนาเรียบ (Prompt)")}</option><option value="web">{T("ฟอนต์ลายมือของเว็บ")}</option>{hasFont && <option value="mine">{T("ฟอนต์ของฉัน")}</option>}</select></label>}
+          {cur.type === "tx" && <label>{T("ฟอนต์")}<select value={cur.font} onChange={(e) => upd("font", e.target.value)}><option value="prompt">{T("ฟอนต์หนาเรียบ (Prompt)")}</option><option value="web">{T("ฟอนต์ลายมือของเว็บ")}</option>{hasFont && <option value="mine">{T("ฟอนต์ของฉัน")}</option>}{fonts.map((f) => <option key={f.id} value={"my:" + f.id}>{f.name}</option>)}</select></label>}
+          {cur.type === "tx" && <div className="cl-chips"><button type="button" onClick={() => fontFile.current.click()}>{T("+ เพิ่มฟอนต์")}</button>{fonts.map((f) => <span key={f.id} className="cl-tp"><span translate="no">{f.name}</span><b role="button" tabIndex={0} aria-label={T("ลบ")} onClick={() => rmMyFont(f.id)}>✕</b></span>)}</div>}
+          {cur.type === "tx" && <label className="ck"><input type="checkbox" checked={!!cur.pill} onChange={(e) => setItems((a) => a.map((i) => (i.id === sel ? { ...i, pill: e.target.checked, color: e.target.checked && /^#f{3,6}$/i.test(i.color) ? "#222222" : i.color } : i)))} /> {T("กล่องพื้นขาวมน (บับเบิล)")}</label>}
           {cur.type === "tx" && <label className="ck"><input type="checkbox" checked={!!cur.stroke} onChange={(e) => upd("stroke", e.target.checked ? "#1c2a22" : "")} /> {T("ขอบตัวอักษรเข้ม")}</label>}
           <button type="button" className="btn-pill sm" onClick={delSel}>{T("ลบชิ้นนี้")}</button>
         </fieldset>

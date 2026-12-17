@@ -1274,3 +1274,11 @@ html.modal-open { overflow: hidden; }
 .cp-link { display: flex; gap: 8px; margin-bottom: 10px; } .cp-link input { flex: 1; min-width: 0; padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(60,80,60,.3); background: rgba(255,255,255,.6); font: inherit; font-size: 14px; }
 
 .cl-cv.clr { background: repeating-conic-gradient(#d9d9d9 0 25%, #f4f4f4 0 50%) 0 0 / 24px 24px; }
+
+.cl-my { position: relative; flex: 0 0 auto; } .cl-my img { max-width: 48px; max-height: 48px; }
+.cl-my b, .cl-tp b { cursor: pointer; font-size: 12px; } .cl-my b { position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #b23b3b; color: #fff; }
+.cl-tp { display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(60,80,60,.3); border-radius: 999px; padding: 0 8px 0 0; background: rgba(255,255,255,.55); } .cl-tp > button, .cl-tp > span { border: 0 !important; background: none !important; padding: 7px 4px 7px 12px; font: inherit; font-size: 14px; }
+.cl-save { display: flex; gap: 8px; } .cl-save input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(60,80,60,.3); font: inherit; }
+
+.co-wrap { display: grid; justify-items: center; } .co-cv { max-width: 100%; max-height: 62vh; width: auto; height: auto; border-radius: 12px; cursor: crosshair; background: #222; }
+.co-pv { display: grid; place-items: center; min-height: 80px; border-radius: 12px; background: repeating-conic-gradient(#d9d9d9 0 25%, #f4f4f4 0 50%) 0 0 / 20px 20px; padding: 8px; } .co-pv canvas { max-width: 100%; max-height: 40vh; }
