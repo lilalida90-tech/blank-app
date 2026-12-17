@@ -6,7 +6,8 @@ export const LAYOUTS = [
   { k: "polaroid", t: "โพลารอยด์", n: 3 },
   { k: "full", t: "ภาพเต็ม + ลายเส้นวาดมือ", n: 1 },
   { k: "circle", t: "วงกลม + ข้อความสตอรี่", n: 1 },
-  { k: "tiles", t: "ช่องหมากรุก", n: 2 }
+  { k: "tiles", t: "ช่องหมากรุก", n: 2 },
+  { k: "clear", t: "เฉพาะข้อความ (พื้นโปร่งใส)", n: 0 }
 ];
 export const PALETTES = [
   { k: "sky", t: "ฟ้า", bg: "#cfe3f1", ac: "#2f6fd6" },
@@ -30,7 +31,8 @@ export const STICKERS = [
   { k: "flower", t: "ดอกไม้", line: false },
   { k: "coconut", t: "มะพร้าว", line: false },
   { k: "wave", t: "คลื่น", line: true },
-  { k: "tape", t: "เทปกาว", line: false }
+  { k: "tape", t: "เทปกาว", line: false },
+  { k: "alarm", t: "ป้ายนาฬิกาปลุก", line: false }
 ];
 const starPath = (g, n, r1, r2) => { for (let i = 0; i < n * 2; i++) { const a = (Math.PI * i) / n - Math.PI / 2, r = i % 2 ? r2 : r1; g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
 export function drawSticker(g, kind, s, color) {
@@ -49,6 +51,7 @@ export function drawSticker(g, kind, s, color) {
     case "starfish": P(g, (g) => starPath(g, 5, 0.9, 0.42)); fill("#f08a5d"); for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 - 1.57; P(g, (g) => g.arc(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.04, 0, 7)); g.fillStyle = "#fbd2b8"; g.fill(); } break;
     case "flower": for (let i = 0; i < 5; i++) { g.save(); g.rotate((i / 5) * 6.283); P(g, (g) => g.ellipse(0, -0.5, 0.3, 0.45, 0, 0, 7)); fill("#fff6f0", "#f0b8c8"); g.restore(); } P(g, (g) => g.arc(0, 0, 0.22, 0, 7)); fill("#f7c948", "#fff"); break;
     case "coconut": P(g, (g) => g.arc(0, 0, 0.7, 0, 7)); fill("#8a5a3b"); P(g, (g) => g.arc(-0.2, -0.2, 0.08, 0, 7)); g.fillStyle = "#3a2417"; g.fill(); P(g, (g) => g.arc(0.15, -0.28, 0.08, 0, 7)); g.fill(); P(g, (g) => g.arc(-0.02, -0.02, 0.08, 0, 7)); g.fill(); break;
+    case "alarm": { g.fillStyle = "#0b0b0b"; g.beginPath(); g.roundRect ? g.roundRect(-1.3, -0.55, 2.6, 1.1, 0.35) : g.rect(-1.3, -0.55, 2.6, 1.1); g.fill(); g.fillStyle = "#fff"; g.font = "500 0.62px Prompt, sans-serif"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText("05:45", -1.1, 0.02); g.fillStyle = "#32d74b"; g.beginPath(); g.roundRect ? g.roundRect(0.45, -0.24, 0.7, 0.48, 0.24) : g.rect(0.45, -0.24, 0.7, 0.48); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(0.91, 0, 0.2, 0, 7); g.fill(); break; }
     case "tape": g.rotate(-0.12); g.fillStyle = "rgba(240,225,170,.85)"; g.fillRect(-0.9, -0.3, 1.8, 0.6); g.strokeStyle = "rgba(0,0,0,.08)"; g.lineWidth = 0.03; g.strokeRect(-0.9, -0.3, 1.8, 0.6); break;
     default: break;
   }
@@ -96,8 +99,8 @@ export function drawCollage(canvas, o) {
   const im = (i) => (o.imgs.length ? o.imgs[i % o.imgs.length] : null);
   const fo = (i) => (o.focus && o.focus[i % Math.max(1, o.imgs.length)]) || { x: 50, y: 50 };
   // พื้นหลัง
-  if (o.layout === "polaroid" && o.bg === "#8fd4d8") { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, "#bfe8ea"); s.addColorStop(1, "#5fb8c4"); g.fillStyle = s; } else g.fillStyle = o.bg;
-  g.fillRect(0, 0, W, H);
+  if (o.layout === "clear") { /* โปร่งใส: ไม่ลงสีพื้น */ } else if (o.layout === "polaroid" && o.bg === "#8fd4d8") { const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, "#bfe8ea"); s.addColorStop(1, "#5fb8c4"); g.fillStyle = s; } else g.fillStyle = o.bg;
+  if (o.layout !== "clear") g.fillRect(0, 0, W, H);
   const s = H / 1920, u = W / 1080;
   const L = o.layout;
   if (L === "full") {
@@ -126,8 +129,8 @@ export function drawCollage(canvas, o) {
     }
   }
   // เกรน + ความสว่าง
-  if (o.bright) { g.fillStyle = o.bright > 0 ? `rgba(255,255,255,${o.bright / 250})` : `rgba(0,0,0,${-o.bright / 250})`; g.fillRect(0, 0, W, H); }
-  if (o.grain > 0) { g.save(); g.globalAlpha = o.grain / 100 * 0.35; g.globalCompositeOperation = "overlay"; g.fillStyle = g.createPattern(noise(), "repeat"); g.fillRect(0, 0, W, H); g.restore(); }
+  if (o.layout !== "clear" && o.bright) { g.fillStyle = o.bright > 0 ? `rgba(255,255,255,${o.bright / 250})` : `rgba(0,0,0,${-o.bright / 250})`; g.fillRect(0, 0, W, H); }
+  if (o.layout !== "clear" && o.grain > 0) { g.save(); g.globalAlpha = o.grain / 100 * 0.35; g.globalCompositeOperation = "overlay"; g.fillStyle = g.createPattern(noise(), "repeat"); g.fillRect(0, 0, W, H); g.restore(); }
   // สติกเกอร์ + ข้อความ
   (o.items || []).forEach((it) => {
     g.save(); g.translate(it.x * W, it.y * H); g.rotate((it.rot * Math.PI) / 180);

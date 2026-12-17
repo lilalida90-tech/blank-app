@@ -9,7 +9,7 @@ import { loadVideo } from "../lib/clips.js";
 
 // ตกแต่งรูปแนวคอลลาจ: เลือกรูป → เลือกเลย์เอาต์/สี → วางสติกเกอร์ ข้อความ (ลากย้ายได้) → บันทึก
 const loadImg = (file) => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res({ img: i, url: u }); i.onerror = () => { URL.revokeObjectURL(u); rej(new Error("img")); }; i.src = u; });
-const blobOf = (c) => new Promise((res) => c.toBlob((b) => res(b), "image/jpeg", 0.92));
+const blobOf = (c, png) => new Promise((res) => c.toBlob((b) => res(b), png ? "image/png" : "image/jpeg", 0.92));
 const WHITE_LINE = ["sun", "star", "heart", "leaf", "spark", "cloud", "wave"];
 
 export default function Collage() {
@@ -63,8 +63,8 @@ export default function Collage() {
   const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
   const up = () => { drag.current = null; };
 
-  const render = async () => { const c = document.createElement("canvas"); await paint(c, true); return blobOf(c); };
-  const fname = () => "collage-" + o.layout + "-" + Date.now().toString(36) + ".jpg";
+  const render = async () => { const c = document.createElement("canvas"); await paint(c, true); return blobOf(c, o.layout === "clear"); };
+  const fname = () => "collage-" + o.layout + "-" + Date.now().toString(36) + (o.layout === "clear" ? ".png" : ".jpg");
   const save = async () => {
     setBusy(true); setErr("");
     try { const b = await render(), name = fname(); const dl = await getCap("downloads");
@@ -75,7 +75,7 @@ export default function Collage() {
   };
   const share = async () => {
     setBusy(true); setErr("");
-    try { const f = new File([await render()], fname(), { type: "image/jpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else setErr(T("เครื่องนี้แชร์ไฟล์ตรง ๆ ไม่ได้ ใช้ปุ่ม “บันทึกรูป” แทน")); }
+    try { const f = new File([await render()], fname(), { type: o.layout === "clear" ? "image/png" : "image/jpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else setErr(T("เครื่องนี้แชร์ไฟล์ตรง ๆ ไม่ได้ ใช้ปุ่ม “บันทึกรูป” แทน")); }
     catch (x) { if (x && x.name !== "AbortError") setErr(T("แชร์ไม่ได้ในหน้านี้ ใช้ปุ่ม “บันทึกรูป” แทน")); }
     setBusy(false);
   };
@@ -89,9 +89,9 @@ export default function Collage() {
         {photos.map((x, i) => <button key={x.id} type="button" aria-label={T("เอารูปที่ {a} ออก", { a: i + 1 })} onClick={() => rmPhoto(i)}><img src={x.url} alt="" /><b>✕</b></button>)}
         <button type="button" className="add" onClick={() => fileIn.current.click()} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
-      <p className="cp-note">{photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
+      <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
       <div className="sm-main">
-        <canvas ref={cv} className="sm-cv cl-cv" role="img" aria-label={T("ตัวอย่างคอลลาจ")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ touchAction: "none" }} />
+        <canvas ref={cv} className={"sm-cv cl-cv" + (o.layout === "clear" ? " clr" : "")} role="img" aria-label={T("ตัวอย่างคอลลาจ")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ touchAction: "none" }} />
         <div className="sm-f">
           <div className="cl-chips" role="group" aria-label={T("เลย์เอาต์")}>
             {LAYOUTS.map((l) => <button key={l.k} type="button" className={o.layout === l.k ? "on" : ""} onClick={() => set("layout", l.k)}>{T(l.t)}</button>)}
