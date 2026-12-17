@@ -60,7 +60,7 @@ export default function Collage() {
   };
   const rmPhoto = (i) => { URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
   const addSt = (kind) => { const it = { id: uid(), type: "st", kind, x: 0.5, y: 0.5, s: 150, rot: 0, color: pal.ac }; setItems((a) => [...a, it]); setSel(it.id); };
-  const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
+  const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45, cols: 3, rows: 3, asp: 1, gap: 2.5, rad: 18, frame: true, seed: 0 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
   const addTx = () => { const it = { id: uid(), type: "tx", text: T("พิมพ์ข้อความ"), x: 0.5, y: 0.82, s: 160, rot: 0, color: "#ffffff", stroke: "#1c2a22", font: "prompt" }; setItems((a) => [...a, it]); setSel(it.id); };
   const upd = (k, v) => setItems((a) => a.map((i) => (i.id === sel ? { ...i, [k]: v } : i)));
   const delSel = () => { setItems((a) => a.filter((i) => i.id !== sel)); setSel(null); };
@@ -162,7 +162,16 @@ export default function Collage() {
         <fieldset className="cl-sel"><legend>{cur.type === "tx" ? T("ข้อความที่เลือก") : cur.type === "st" ? T("สติกเกอร์ที่เลือก") : T("ชิ้นส่วนที่เลือก")}</legend>
           {cur.type === "sb" && <label>{T("ข้อความในช่องค้นหา")}<input value={cur.text} onChange={(e) => upd("text", e.target.value)} translate="no" /></label>}
           {cur.type === "card" && <><label>{T("ชื่อสถานที่")}<input value={cur.title} onChange={(e) => upd("title", e.target.value)} translate="no" /></label><label>{T("บรรทัดรอง (คะแนน · ประเภท)")}<input value={cur.sub} onChange={(e) => upd("sub", e.target.value)} translate="no" /></label><label>{T("ปุ่มเล็ก 4 ปุ่ม (คั่นด้วย ,)")}<input value={cur.chips} onChange={(e) => upd("chips", e.target.value)} translate="no" /></label></>}
-          {cur.type === "grid" && <p className="cp-note">{T("ช่องกริดใช้รูปที่เลือกไว้ ถ้ามีรูปเดียวจะครอปเป็นหลายมุมให้")}</p>}
+          {cur.type === "grid" && (<>
+            <label>{T("จำนวนคอลัมน์")}: {cur.cols || 3}<input type="range" min="1" max="6" value={cur.cols || 3} onChange={(e) => upd("cols", +e.target.value)} /></label>
+            <label>{T("จำนวนแถว")}: {cur.rows || 3}<input type="range" min="1" max="6" value={cur.rows || 3} onChange={(e) => upd("rows", +e.target.value)} /></label>
+            <label>{T("ระยะห่างช่อง")}<input type="range" min="0" max="8" step="0.5" value={cur.gap ?? 2} onChange={(e) => upd("gap", +e.target.value)} /></label>
+            <label>{T("มุมมน")}<input type="range" min="0" max="100" value={cur.rad || 0} onChange={(e) => upd("rad", +e.target.value)} /></label>
+            <label>{T("รูปทรงช่อง")}<select value={cur.asp || 1} onChange={(e) => upd("asp", +e.target.value)}><option value="1">{T("จัตุรัส")}</option><option value="0.75">{T("แนวตั้ง 3:4")}</option><option value="1.333">{T("แนวนอน 4:3")}</option><option value="0.5625">{T("แนวตั้ง 9:16")}</option></select></label>
+            <label>{T("ซูมรูปในช่อง")}<input type="range" min="1" max="4" step="0.1" value={cur.zoom || 1} onChange={(e) => upd("zoom", +e.target.value)} /></label>
+            <label className="ck"><input type="checkbox" checked={!!cur.frame} onChange={(e) => upd("frame", e.target.checked)} /> {T("กรอบขาวรอบกริด")}</label>
+            <button type="button" className="btn-pill sm" onClick={() => upd("seed", (cur.seed || 0) + 1)}>{T("สลับลำดับรูป")}</button>
+            <p className="cp-note">{T("ช่องกริดใช้รูปที่เลือกไว้ ถ้ามีรูปเดียวจะครอปเป็นหลายมุมให้ ปรับซูมเพื่อให้เห็นรูปมากขึ้นหรือน้อยลง")}</p></>)}
           {cur.type === "tx" && <label>{T("ข้อความ")}<textarea rows="2" value={cur.text} onChange={(e) => upd("text", e.target.value)} translate="no" /></label>}
           <label>{T("ขนาด")}<input type="range" min="40" max="420" value={cur.s} onChange={(e) => upd("s", +e.target.value)} /></label>
           <label>{T("หมุน")}<input type="range" min="-180" max="180" value={cur.rot} onChange={(e) => upd("rot", +e.target.value)} /></label>

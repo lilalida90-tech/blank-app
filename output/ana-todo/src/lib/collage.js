@@ -170,13 +170,18 @@ export function drawCollage(canvas, o) {
       g.fillStyle = "#222"; g.font = `500 ${h * 0.36}px ${fontOf(it.font)}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(it.text || "", -w / 2 + h * 1.15, 0);
       g.beginPath(); g.moveTo(w / 2 - h * 0.85, -h * 0.15); g.lineTo(w / 2 - h * 0.55, h * 0.15); g.moveTo(w / 2 - h * 0.55, -h * 0.15); g.lineTo(w / 2 - h * 0.85, h * 0.15); g.stroke();
     } else if (it.type === "grid") {
-      const w = it.s * u * 4.1, gap = w * 0.02, t = (w - gap * 2) / 3; it.r = w / 2; it.rh = w / 2;
-      const n = o.imgs.length;
-      g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = t * 0.2;
-      for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) {
-        const x = -w / 2 + c2 * (t + gap), y = -w / 2 + r2 * (t + gap), k = r2 * 3 + c2, ph = n ? o.imgs[k % n] : null;
-        g.fillStyle = "#ccd5cc"; g.fillRect(x, y, t, t);
-        if (ph) { const iw = ph.naturalWidth || ph.width, ih = ph.naturalHeight || ph.height, z = n >= 9 ? 1 : n >= 3 ? 1.4 : 2.2, side = Math.min(iw, ih) / z, fx = ((k * 37) % 100) / 100, fy = ((k * 53 + 20) % 100) / 100, sx = (iw - side) * (n >= 3 ? 0.5 : fx), sy = (ih - side) * (n >= 3 ? 0.5 : fy); g.save(); g.beginPath(); g.rect(x, y, t, t); g.clip(); g.drawImage(ph, sx, sy, side, side, x, y, t, t); g.restore(); }
+      const cols = it.cols || 3, rows = it.rows || 3, asp = it.asp || 1, w = it.s * u * 4.1, gap = (w * (it.gap ?? 2)) / 100, pad = it.frame ? w * 0.025 : 0;
+      const tw = (w - pad * 2 - gap * (cols - 1)) / cols, th = tw / asp, tot = rows * th + gap * (rows - 1) + pad * 2;
+      it.r = w / 2; it.rh = tot / 2;
+      const n = o.imgs.length, rad = Math.min(tw, th) / 2 * ((it.rad || 0) / 100), z = it.zoom || (n >= cols * rows ? 1 : n >= 3 ? 1.4 : 2.2);
+      g.save();
+      if (it.frame) { g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = tw * 0.2; g.fillStyle = "#fff"; rr(g, -w / 2, -tot / 2, w, tot, Math.min(rad + pad, 60)); g.fill(); g.shadowColor = "transparent"; }
+      else { g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = tw * 0.15; }
+      for (let r2 = 0; r2 < rows; r2++) for (let c2 = 0; c2 < cols; c2++) {
+        const x = -w / 2 + pad + c2 * (tw + gap), y = -tot / 2 + pad + r2 * (th + gap), k = r2 * cols + c2, ph = n ? o.imgs[(k + (it.seed || 0)) % n] : null;
+        g.save(); rr(g, x, y, tw, th, rad); g.fillStyle = "#ccd5cc"; g.fill(); g.clip(); g.shadowColor = "transparent";
+        if (ph) { const iw = ph.naturalWidth || ph.width, ih = ph.naturalHeight || ph.height, sw = Math.min(iw, ih * asp) / z, sh = sw / asp, many = n >= cols * rows || n >= 3, fx = many ? 0.5 : (((k + (it.seed || 0)) * 37) % 100) / 100, fy = many ? 0.5 : (((k + (it.seed || 0)) * 53 + 20) % 100) / 100; g.drawImage(ph, (iw - sw) * fx, (ih - sh) * fy, sw, sh, x, y, tw, th); }
+        g.restore();
       }
       g.restore();
     } else if (it.type === "card") {
