@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { S, save, useStore, toast, getCap, blobUrl, status } from "../lib/store.js";
+import { S, save, useStore, toast, getCap, blobUrl, status, cloudDoc, adoptRemote } from "../lib/store.js";
 import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink, fromLink } from "../lib/clips.js";
@@ -26,6 +26,12 @@ export default function ContentPage() {
   const list = plat ? items.filter((x) => (x.platform || "อื่นๆ") === plat) : items;
   const st = stats(S.content.items);
   const [lk, setLk] = useState("");
+  const [cl, setCl] = useState(null);
+  const check = async () => {
+    setCl({ busy: true });
+    try { const d = cloudDoc("content"); if (!d || !d.get) { setCl({ msg: T("ตรวจที่เก็บออนไลน์ไม่ได้ในโหมดนี้") }); return; } const sn = await d.get(); const v = sn.exists ? sn.data() : null; setCl(v ? { n: (v.items || []).length, t: v.updatedAt, v } : { n: 0 }); }
+    catch (e) { setCl({ msg: T("ตรวจไม่สำเร็จ") + " (" + ((e && e.code) || "error") + ")" }); }
+  };
   useEffect(() => { const t = setTimeout(syncCloud, 1500); return () => clearTimeout(t); }, []);
   const addLink = (e) => { e.preventDefault(); const r = fromLink(lk); if (!r) { toast(T("วางลิงก์ที่ขึ้นต้นด้วย https:// ")); return; } setLk(""); setEdit({ ...r, text: r.platform + " " + thD(today()) }); };
 
@@ -58,6 +64,9 @@ export default function ContentPage() {
             <div className="cp-sync" role="status">
               <span translate="no">{status.sync} · {S.content.items.length} {T("รายการในเครื่องนี้")}</span>
               <button type="button" className="btn-pill sm" onClick={async () => { await syncCloud(); save("content"); toast(T("ส่งข้อมูลของเครื่องนี้ขึ้นออนไลน์แล้ว")); }}>{T("ส่งข้อมูลเครื่องนี้ขึ้นออนไลน์ตอนนี้")}</button>
+              <button type="button" className="btn-pill sm" onClick={check}>{T("ตรวจว่าออนไลน์มีกี่รายการ")}</button>
+              {cl && (cl.msg ? <b translate="no">{cl.msg}</b> : cl.busy ? <b>…</b> : <b translate="no">{T("ออนไลน์มี {a} รายการ", { a: cl.n })}{cl.t ? " · " + cl.t.slice(0, 16).replace("T", " ") : ""}</b>)}
+              {cl && cl.v && <button type="button" className="btn-pill sm" onClick={() => { adoptRemote("content", cl.v); toast(T("ดึงข้อมูลจากออนไลน์มาแทนที่แล้ว")); }}>{T("ดึงข้อมูลจากออนไลน์มาแทนที่เครื่องนี้")}</button>}
               <small>{T("กดบนเครื่องที่มีรายการครบที่สุด (เช่นโทรศัพท์) แล้วรีเฟรชอีกเครื่องเพื่อดึงลงมา")}</small>
             </div>
           </>

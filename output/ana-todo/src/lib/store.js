@@ -60,6 +60,9 @@ let db = null;
 const timers = {}, dirty = {};
 const hm = () => { const d = new Date(); return z(d.getHours()) + ":" + z(d.getMinutes()); };
 
+export const cloudDoc = (k) => (db ? db.doc("app/" + k) : null);
+export function adoptRemote(k, d) { S[k] = clone(d); norm(k); cacheLocal(); emit(); }
+
 export function save(k) {
   if (k === "news") { emit(); return; }
   S[k].updatedAt = new Date().toISOString();
