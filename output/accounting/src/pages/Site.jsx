@@ -71,6 +71,11 @@ export default function Site() {
   };
 
   return (
+    <>
+    <section className="page-hero noprint">
+      <img className="hero-img" src="./img/site.jpg" alt="" aria-hidden="true" />
+      <div className="page-hero-title"><h1 className="hl"><span className="accent">งานรับเหมา</span><br />บันทึกเข้าหน้างาน</h1></div>
+    </section>
     <div className="site">
       <aside className="card site-side noprint">
         <div className="row-between"><h2>🏗️ หน้างาน</h2><button className="btn primary sm" onClick={() => setEditP(blankProject())}>＋ เพิ่ม</button></div>
@@ -99,6 +104,7 @@ export default function Site() {
             : <div className="card muted">เลือกหรือเพิ่มหน้างานทางซ้าย</div>}
       </section>
     </div>
+    </>
   );
 }
 

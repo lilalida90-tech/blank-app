@@ -6,7 +6,6 @@ import {
   monthOf, monthLabel, addMonth, todayISO, MONTHS_S, thaiDate, partyOf, STATUS, UNCAT
 } from "../core/logic.js";
 import { withOverdue, shortDate } from "../core/site.js";
-import { Blueprint } from "./Art.jsx";
 
 const short = (v) => {
   const a = Math.abs(v);
@@ -86,7 +85,7 @@ export default function Dashboard() {
       </div>
 
       <section className="dash-hero">
-        <Blueprint />
+        <img className="hero-img" src="./img/dashboard.jpg" alt="" aria-hidden="true" />
         <div className="dash-hero-in">
           <div className="dash-hero-title">
             <h1 className="hl"><span className="accent">ภาพรวม</span><br />{monthLabel(ym)}</h1>
