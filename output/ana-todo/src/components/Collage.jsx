@@ -78,6 +78,7 @@ export default function Collage() {
   const rmStk = async (id) => { await delStk(id); setMine(stkList()); setItems((a) => a.filter((i) => i.sid !== id)); };
   const fontFile = useRef(null);
   const exportingRef = useRef(false);
+  const zoomSel = (f) => { if (cur) setItems((a) => a.map((i) => (i.id === sel ? { ...i, s: Math.round(Math.min(900, Math.max(30, i.s * f))) } : i))); };
   const dupSel = () => { if (!cur) return; const c = { ...cur, id: uid(), x: Math.min(0.95, cur.x + 0.06), y: Math.min(0.95, cur.y + 0.04) }; delete c.r; delete c.rh; setItems((a) => [...a, c]); setSel(c.id); };
   const undoAdd = () => { setItems((a) => a.slice(0, -1)); setSel(null); };
   const [clr, setClr] = useState(false);
@@ -94,11 +95,13 @@ export default function Collage() {
   const pt = (e) => { const r = cv.current.getBoundingClientRect(), [W, H] = SIZES[o.size]; return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, W, H }; };
   const down = (e) => {
     const p = pt(e);
-    if (cur && !exportingRef.current) { const rw = cur.r || 80, rh = cur.type === "st" ? cur.r || 80 : (cur.rh || 80) + 8, a = (cur.rot * Math.PI) / 180, hx = cur.x * p.W + rw * Math.cos(a) + rh * Math.sin(a), hy = cur.y * p.H + rw * Math.sin(a) - rh * Math.cos(a); if (Math.hypot(p.x - hx, p.y - hy) < 60 * (p.W / 1080)) { delSel(); return; } }
+    if (cur && !exportingRef.current) { const rw = cur.r || 80, rh = cur.type === "st" ? cur.r || 80 : (cur.rh || 80) + 8, a = (cur.rot * Math.PI) / 180, hx = cur.x * p.W + rw * Math.cos(a) + rh * Math.sin(a), hy = cur.y * p.H + rw * Math.sin(a) - rh * Math.cos(a); if (Math.hypot(p.x - hx, p.y - hy) < 60 * (p.W / 1080)) { delSel(); return; }
+      const sx = cur.x * p.W - rw * Math.sin(-a) * 0 + (rw * Math.cos(a) - rh * Math.sin(a)), sy = cur.y * p.H + (rw * Math.sin(a) + rh * Math.cos(a));
+      if (Math.hypot(p.x - sx, p.y - sy) < 60 * (p.W / 1080)) { drag.current = { id: cur.id, mode: "scale", d0: Math.max(20, Math.hypot(p.x - cur.x * p.W, p.y - cur.y * p.H)), s0: cur.s }; cv.current.setPointerCapture(e.pointerId); return; } }
     const hit = [...items].reverse().find((i) => { const dx = p.x - i.x * p.W, dy = p.y - i.y * p.H; return Math.abs(dx) <= (i.r || 80) && Math.abs(dy) <= (i.type !== "st" ? (i.rh || 80) + 20 : i.r || 80); });
     if (hit) { setSel(hit.id); drag.current = { id: hit.id, dx: hit.x - p.x / p.W, dy: hit.y - p.y / p.H }; cv.current.setPointerCapture(e.pointerId); } else setSel(null);
   };
-  const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
+  const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; if (d.mode === "scale") { const k = Math.hypot(p.x - items.find((i) => i.id === d.id).x * p.W, p.y - items.find((i) => i.id === d.id).y * p.H) / d.d0; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, s: Math.round(Math.min(900, Math.max(30, d.s0 * k))) } : i))); return; } setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
   const up = () => { drag.current = null; };
 
   const render = async () => { const c = document.createElement("canvas"); await paint(c, true); return blobOf(c, o.layout === "clear"); };
@@ -131,6 +134,8 @@ export default function Collage() {
       <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
       <div className="cl-tools" role="toolbar" aria-label={T("เครื่องมือจัดการชิ้นส่วน")}>
         <button type="button" className="del" onClick={delSel} disabled={!cur}>🗑 {T("ลบชิ้นที่เลือก")}</button>
+        <button type="button" onClick={() => zoomSel(1.2)} disabled={!cur} aria-label={T("ขยาย")}>＋ {T("ขยาย")}</button>
+        <button type="button" onClick={() => zoomSel(1 / 1.2)} disabled={!cur} aria-label={T("ย่อ")}>－ {T("ย่อ")}</button>
         <button type="button" onClick={dupSel} disabled={!cur}>⧉ {T("ทำซ้ำ")}</button>
         <button type="button" onClick={undoAdd} disabled={!items.length}>↶ {T("ลบชิ้นล่าสุด")}</button>
         <button type="button" onClick={clearAll} disabled={!items.length}>{clr ? T("กดอีกครั้งเพื่อยืนยัน") : T("ล้างทั้งหมด")} ({items.length})</button>
@@ -196,7 +201,7 @@ export default function Collage() {
             <button type="button" className="btn-pill sm" onClick={() => upd("seed", (cur.seed || 0) + 1)}>{T("สลับลำดับรูป")}</button>
             <p className="cp-note">{T("ช่องกริดใช้รูปที่เลือกไว้ ถ้ามีรูปเดียวจะครอปเป็นหลายมุมให้ ปรับซูมเพื่อให้เห็นรูปมากขึ้นหรือน้อยลง")}</p></>)}
           {cur.type === "tx" && <label>{T("ข้อความ")}<textarea rows="2" value={cur.text} onChange={(e) => upd("text", e.target.value)} translate="no" /></label>}
-          <label>{T("ขนาด")}<input type="range" min="40" max="420" value={cur.s} onChange={(e) => upd("s", +e.target.value)} /></label>
+          <label>{T("ขนาด")}<input type="range" min="30" max="900" value={cur.s} onChange={(e) => upd("s", +e.target.value)} /></label>
           <label>{T("หมุน")}<input type="range" min="-180" max="180" value={cur.rot} onChange={(e) => upd("rot", +e.target.value)} /></label>
           {(cur.type === "tx" || WHITE_LINE.includes(cur.kind)) && <label>{T("สี")}<input type="color" value={cur.color} onChange={(e) => upd("color", e.target.value)} /></label>}
           {cur.type === "tx" && <label>{T("ฟอนต์")}<select value={cur.font} onChange={(e) => upd("font", e.target.value)}><option value="prompt">{T("ฟอนต์หนาเรียบ (Prompt)")}</option><option value="web">{T("ฟอนต์ลายมือของเว็บ")}</option>{hasFont && <option value="mine">{T("ฟอนต์ของฉัน")}</option>}{fonts.map((f) => <option key={f.id} value={"my:" + f.id}>{f.name}</option>)}</select></label>}

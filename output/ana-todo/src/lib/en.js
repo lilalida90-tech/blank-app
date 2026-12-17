@@ -7,6 +7,7 @@ export const DICT = {
   "เมนูหมวด": "Sections",
   "เลือกภาษา": "Language",
   "ซ่อนแถบเมนู": "Hide menu",
+  "ขยาย": "Enlarge",
   "เครื่องมือจัดการชิ้นส่วน": "Piece tools",
   "ลบชิ้นที่เลือก": "Delete selected",
   "ทำซ้ำ": "Duplicate",
