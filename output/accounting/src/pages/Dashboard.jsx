@@ -84,19 +84,17 @@ export default function Dashboard() {
         <span className="muted small">{cfg.biz.name}</span>
       </div>
 
-      <section className="kpis dash-kpis">
-        <div className="card kpi hero">
-          <div className="muted small">คงเหลือสุทธิเดือนนี้ (รับ − จ่าย)</div>
-          <div className="hero-v">{money(net)}</div>
-          <div className="muted small">ยอดเงินยกไป {money(r.end)} บาท</div>
+      <section className="dash-hero">
+        <img className="hero-img" src="./img/dashboard.jpg" alt="" aria-hidden="true" />
+        <div className="dash-hero-in">
+          <div className="dash-hero-title">
+            <h1 className="hl"><span className="accent">ภาพรวม</span><br />{monthLabel(ym)}</h1>
+            <button className="btn ghost sm" onClick={() => go("approve")}>{role === "approver" ? "รอคุณอนุมัติ" : "ค้างในขั้นตอน"} <b>{pending.length}</b> ใบ →</button>
+          </div>
+          <div className="glass"><div className="lbl">คงเหลือสุทธิเดือนนี้</div><div className="val">{money(net)}</div><div className="sub">ยอดเงินยกไป {money(r.end)}</div></div>
+          <div className="glass"><div className="lbl">รับเดือนนี้</div><div className="val">{money(r.rec)}</div><div className="sub">{dRec != null && `${dRec >= 0 ? "▲" : "▼"} ${Math.abs(dRec)}% · `}เดือนก่อน {money(prev.rec)}</div></div>
+          <div className="glass"><div className="lbl">จ่ายเดือนนี้</div><div className="val">{money(r.paid)}</div><div className="sub">{dPaid != null && `${dPaid >= 0 ? "▲" : "▼"} ${Math.abs(dPaid)}% · `}เดือนก่อน {money(prev.paid)}</div></div>
         </div>
-        <Kpi label="รับเดือนนี้" v={r.rec} d={dRec} sub={`${monthLabel(addMonth(ym, -1))} ${money(prev.rec)}`} />
-        <Kpi label="จ่ายเดือนนี้" v={r.paid} d={dPaid} sub={`${monthLabel(addMonth(ym, -1))} ${money(prev.paid)}`} />
-        <button className="card kpi kpi-link" onClick={() => go("approve")}>
-          <div className="muted small">{role === "approver" ? "รอคุณอนุมัติ" : "เอกสารค้างในขั้นตอน"}</div>
-          <div className="kpi-v">{pending.length} <span className="unit">ใบ</span></div>
-          <div className="muted small">กดเพื่อไปหน้าอนุมัติ →</div>
-        </button>
       </section>
 
       <div className="dash-grid">

@@ -20,19 +20,19 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
 const TABS = [
-  ["home", "🏠 ภาพรวม", "all"],
-  ["entry", "✏️ บันทึก", "admin"],
-  ["secretary", "📋 งานเลขา", "all"],
-  ["approve", "✅ อนุมัติ", "all"],
-  ["ledger", "📒 รายการ", "all"],
-  ["voucher", "🧾 ใบสำคัญ", "all"],
-  ["report", "📊 รายงาน", "all"],
-  ["docs", "📎 เอกสาร", "all"],
-  ["wht", "🧾 50 ทวิ", "all"],
-  ["debt", "👷 หนี้พนักงาน", "all"],
-  ["site", "🏗️ งานรับเหมา", "all"],
-  ["licence", "🪪 Licence", "admin"],
-  ["settings", "⚙️ ตั้งค่า", "admin"]
+  ["home", "ภาพรวม", "all"],
+  ["entry", "บันทึก", "admin"],
+  ["secretary", "งานเลขา", "all"],
+  ["approve", "อนุมัติ", "all"],
+  ["ledger", "รายการ", "all"],
+  ["voucher", "ใบสำคัญ", "all"],
+  ["report", "รายงาน", "all"],
+  ["docs", "เอกสาร", "all"],
+  ["wht", "50 ทวิ", "all"],
+  ["debt", "หนี้พนักงาน", "all"],
+  ["site", "งานรับเหมา", "all"],
+  ["licence", "Licence", "admin"],
+  ["settings", "ตั้งค่า", "admin"]
 ];
 // ลิงก์ที่ส่งให้เจ้านาย: .../accounting/#approve/PV-2612-004
 function readHash() {
@@ -76,10 +76,16 @@ function Login() {
   };
   return (
     <main className="login">
-      <form className="card login-card" onSubmit={submit}>
-        <div className="logo">📐</div>
-        <h1>บัญชีรับ-จ่าย</h1>
-        <p className="muted">งานเขียนแบบ · ใบสำคัญ PV / PC / RV / AP</p>
+      <div className="login-shell">
+        <div className="login-top"><img className="logo-img" src="./logo.png" alt="Data Design Team" /> <b>บัญชีรับ-จ่าย</b><span className="muted"> · Data Design Team</span></div>
+        <div className="login-hero">
+          <h1 className="hl"><span className="accent">ระบบบัญชีงานเขียนแบบ</span><br />บันทึก อนุมัติ<br />และเก็บเอกสาร</h1>
+          <div className="hero-art"><img className="hero-img" src="./img/login.jpg" alt="บ้านกำลังก่อสร้าง" /><span className="hero-chip">บันทึกได้ทุกที่ อนุมัติออนไลน์</span></div>
+          <div className="hero-note"><span className="dot light" /> ใบสำคัญ PV · PC · RV · AP · CL · 50 ทวิ · งานรับเหมา</div>
+        </div>
+      <form className="card login-card glass" onSubmit={submit}>
+        <h2>เข้าสู่ระบบ</h2>
+        <p className="muted small">เฉพาะผู้ที่ได้รับสิทธิ์</p>
         {!configured ? <p className="err">ยังไม่ได้ตั้งค่า Firebase (ดู SETUP.md)</p> : <>
           <label>ชื่อผู้ใช้<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck="false" required autoFocus /></label>
           <label>รหัสผ่าน
@@ -90,9 +96,10 @@ function Login() {
           </label>
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn primary big" disabled={busy}>{busy ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}</button>
-          <p className="muted small">ชื่อผู้ใช้พิมพ์ตัวเล็กหรือใหญ่ก็ได้ · เข้าได้เฉพาะผู้ที่ได้รับสิทธิ์ ไม่มีหน้าสมัครสมาชิก</p>
+          <p className="muted small">ชื่อผู้ใช้พิมพ์ตัวเล็กหรือใหญ่ก็ได้ · ไม่มีหน้าสมัครสมาชิก</p>
         </>}
       </form>
+      </div>
     </main>
   );
 }
@@ -194,11 +201,11 @@ function Main({ user }) {
   return (
     <Ctx.Provider value={api}>
       <header className="top noprint">
-        <div className="brand">📐 <b>บัญชีรับ-จ่าย</b><span className="muted"> {cfg.biz.name}</span>{isLocal && <span className="tag">ทดสอบในเครื่อง</span>}</div>
+        <div className="brand"><img className="logo-img" src="./logo.png" alt="Data Design Team" /><b>บัญชีรับ-จ่าย</b><span className="muted"> {cfg.biz.name}</span>{isLocal && <span className="tag">ทดสอบในเครื่อง</span>}</div>
         <nav>
           {tabs.map(([k, l]) => (
             <button key={k} className={cur === k ? "on" : ""} onClick={() => { if (k === "entry") setDraft(null); if (k === "approve") setApDoc(""); setTab(k); }}>
-              {l}{k === "approve" && pending > 0 && <span className="count">{pending}</span>}
+              <img className="nav-ic" src={`./icons/${k}.png`} alt="" aria-hidden="true" />{l}{k === "approve" && pending > 0 && <span className="count">{pending}</span>}
             </button>
           ))}
         </nav>
