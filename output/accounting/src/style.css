@@ -614,3 +614,5 @@ input:focus, select:focus, textarea:focus { outline-color: var(--sky); }
 .staff-ann details { margin-top: .6em; } .staff-ann summary { cursor: pointer; padding: .3em 0; }
 @media print { .notice-badge, .notice-tbl th, .notice-tbl tfoot td, .notice-tag, .notice-tbl tbody tr:nth-child(even) td, .poster-info { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .hero-chip { background: rgba(14, 52, 84, .5); border-color: rgba(255,255,255,.55); text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.staff-brand .logo-img { width: 46px; height: 46px; margin-right: .6em; }
+.staff-brand b { font-size: 1.15rem; }
