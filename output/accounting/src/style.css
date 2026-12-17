@@ -552,3 +552,4 @@ input:focus, select:focus, textarea:focus { outline-color: var(--sky); }
 .top .brand { grid-area: brand; } .top .who { grid-area: who; width: auto; } .top nav { grid-area: nav; }
 .top .netbar { grid-column: 1 / -1; }
 @media (max-width: 760px) { .top .who { justify-content: flex-end; } .top .who span { display: none; } }
+.logo-img { width: 34px; height: 34px; object-fit: contain; margin-right: .5em; } .login-top .logo-img { width: 42px; height: 42px; }

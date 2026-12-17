@@ -78,7 +78,7 @@ function Login() {
   return (
     <main className="login">
       <div className="login-shell">
-        <div className="login-top"><span className="dot" /> <b>บัญชีรับ-จ่าย</b><span className="muted"> · สำนักงานเขียนแบบ</span></div>
+        <div className="login-top"><img className="logo-img" src="./logo.png" alt="Data Design Team" /> <b>บัญชีรับ-จ่าย</b><span className="muted"> · Data Design Team</span></div>
         <div className="login-hero">
           <h1 className="hl"><span className="accent">ระบบบัญชีงานเขียนแบบ</span><br />บันทึก อนุมัติ<br />และเก็บเอกสาร</h1>
           <div className="hero-art"><Blueprint /><span className="hero-chip">บันทึกได้ทุกที่ อนุมัติออนไลน์</span></div>
@@ -202,7 +202,7 @@ function Main({ user }) {
   return (
     <Ctx.Provider value={api}>
       <header className="top noprint">
-        <div className="brand"><span className="dot" /><b>บัญชีรับ-จ่าย</b><span className="muted"> {cfg.biz.name}</span>{isLocal && <span className="tag">ทดสอบในเครื่อง</span>}</div>
+        <div className="brand"><img className="logo-img" src="./logo.png" alt="Data Design Team" /><b>บัญชีรับ-จ่าย</b><span className="muted"> {cfg.biz.name}</span>{isLocal && <span className="tag">ทดสอบในเครื่อง</span>}</div>
         <nav>
           {tabs.map(([k, l]) => (
             <button key={k} className={cur === k ? "on" : ""} onClick={() => { if (k === "entry") setDraft(null); if (k === "approve") setApDoc(""); setTab(k); }}>
