@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { S, save, useStore, toast, getCap, blobUrl } from "../lib/store.js";
+import { S, save, useStore, toast, getCap, blobUrl, status } from "../lib/store.js";
 import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink, fromLink } from "../lib/clips.js";
@@ -55,6 +55,11 @@ export default function ContentPage() {
               <p className="empty">{T("ยังไม่มีคอนเทนต์ กด “+ เพิ่มคอนเทนต์” แล้วแนบวิดีโอหรือรูปของเราเอง")}</p>
             )}
             <p className="cp-note">{T("รูปและภาพปกวิดีโอซิงค์ข้ามเครื่องให้ ส่วนไฟล์วิดีโอเต็มและเสียงเก็บในเครื่องที่แนบเท่านั้น (ข้ามเครื่องให้ดูจากลิงก์โพสต์) ชื่อ สถิติ และแคปชั่นซิงค์ตามปกติ")}</p>
+            <div className="cp-sync" role="status">
+              <span translate="no">{status.sync} · {S.content.items.length} {T("รายการในเครื่องนี้")}</span>
+              <button type="button" className="btn-pill sm" onClick={async () => { await syncCloud(); save("content"); toast(T("ส่งข้อมูลของเครื่องนี้ขึ้นออนไลน์แล้ว")); }}>{T("ส่งข้อมูลเครื่องนี้ขึ้นออนไลน์ตอนนี้")}</button>
+              <small>{T("กดบนเครื่องที่มีรายการครบที่สุด (เช่นโทรศัพท์) แล้วรีเฟรชอีกเครื่องเพื่อดึงลงมา")}</small>
+            </div>
           </>
         )}
         {tab === "slide" && <SlideMaker />}
