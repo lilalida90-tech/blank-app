@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { S, save, useStore, toast, getCap, blobUrl, status, cloudDoc, adoptRemote } from "../lib/store.js";
+import { S, save, useStore, toast, getCap, blobUrl, status, cloudDoc, adoptRemote, fetchPhoto } from "../lib/store.js";
 import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink, fromLink } from "../lib/clips.js";
@@ -27,9 +27,10 @@ export default function ContentPage() {
   const st = stats(S.content.items);
   const [lk, setLk] = useState("");
   const [cl, setCl] = useState(null);
+  const [, tick2] = useState(0);
   const check = async () => {
     setCl({ busy: true });
-    try { const d = cloudDoc("content"); if (!d || !d.get) { setCl({ msg: T("ตรวจที่เก็บออนไลน์ไม่ได้ในโหมดนี้") }); return; } const sn = await d.get(); const v = sn.exists ? sn.data() : null; setCl(v ? { n: (v.items || []).length, t: v.updatedAt, v } : { n: 0 }); }
+    try { const d = cloudDoc("content"); if (!d || !d.get) { setCl({ msg: T("ตรวจที่เก็บออนไลน์ไม่ได้ในโหมดนี้") }); return; } const sn = await d.get(); const v = sn.exists ? sn.data() : null; if (!v) { setCl({ n: 0 }); return; } const ids = (v.items || []).flatMap((x) => [...(x.imgIds || []), ...(x.coverId ? [x.coverId] : [])]); let found = 0; for (const id of ids) { if (await fetchPhoto(id)) found++; } setCl({ n: (v.items || []).length, t: v.updatedAt, v, p: ids.length ? found + "/" + ids.length : "" }); tick2((k) => k + 1); }
     catch (e) { setCl({ msg: T("ตรวจไม่สำเร็จ") + " (" + ((e && e.code) || "error") + ")" }); }
   };
   useEffect(() => { const t = setTimeout(syncCloud, 1500); return () => clearTimeout(t); }, []);
@@ -65,7 +66,7 @@ export default function ContentPage() {
               <span translate="no">{status.sync} · {S.content.items.length} {T("รายการในเครื่องนี้")}</span>
               <button type="button" className="btn-pill sm" onClick={async () => { await syncCloud(); save("content"); toast(T("ส่งข้อมูลของเครื่องนี้ขึ้นออนไลน์แล้ว")); }}>{T("ส่งข้อมูลเครื่องนี้ขึ้นออนไลน์ตอนนี้")}</button>
               <button type="button" className="btn-pill sm" onClick={check}>{T("ตรวจว่าออนไลน์มีกี่รายการ")}</button>
-              {cl && (cl.msg ? <b translate="no">{cl.msg}</b> : cl.busy ? <b>…</b> : <b translate="no">{T("ออนไลน์มี {a} รายการ", { a: cl.n })}{cl.t ? " · " + cl.t.slice(0, 16).replace("T", " ") : ""}</b>)}
+              {cl && (cl.msg ? <b translate="no">{cl.msg}</b> : cl.busy ? <b>…</b> : <b translate="no">{T("ออนไลน์มี {a} รายการ", { a: cl.n })}{cl.t ? " · " + cl.t.slice(0, 16).replace("T", " ") : ""}{cl.p ? " · " + T("รูปออนไลน์ {a}", { a: cl.p }) : ""}</b>)}
               {cl && cl.v && <button type="button" className="btn-pill sm" onClick={() => { adoptRemote("content", cl.v); toast(T("ดึงข้อมูลจากออนไลน์มาแทนที่แล้ว")); }}>{T("ดึงข้อมูลจากออนไลน์มาแทนที่เครื่องนี้")}</button>}
               <small>{T("กดบนเครื่องที่มีรายการครบที่สุด (เช่นโทรศัพท์) แล้วรีเฟรชอีกเครื่องเพื่อดึงลงมา")}</small>
             </div>
@@ -84,7 +85,8 @@ export default function ContentPage() {
 
 // ---------- การ์ดคอนเทนต์ ----------
 // ---------- ซิงค์รูป/ภาพปกวิดีโอข้ามเครื่อง (ตัวไฟล์วิดีโอเต็มอยู่ในเครื่องที่แนบ) ----------
-async function cloudUp(blob) { try { const a = await getCap("assets"); if (!a) return null; const r = await a.upload(blob); return r && r.id; } catch (e) { return null; } }
+let lastErr = "";
+async function cloudUp(blob) { try { const a = await getCap("assets"); if (!a) { lastErr = "no-assets"; return null; } const r = await a.upload(blob); return r && r.id; } catch (e) { lastErr = (e && (e.code || e.message)) || "error"; return null; } }
 async function cloudRm(ids) { try { const a = await getCap("assets"); if (!a) return; for (const id of ids || []) { try { await a.delete(id); } catch (e) { /* ลบไปแล้ว */ } } } catch (e) { /* ไม่เป็นไร */ } }
 function posterOf(file) {
   return new Promise((res) => {
@@ -109,6 +111,7 @@ async function syncCloud() {
       } catch (e) { /* ข้ามรายการนี้ */ }
     }
     if (n) { save("content"); toast(T("ซิงค์รูปขึ้นออนไลน์แล้ว {a} รายการ เปิดบนเครื่องอื่นจะเห็นรูป", { a: n })); }
+    else if (lastErr) toast(T("อัปโหลดรูปขึ้นออนไลน์ไม่สำเร็จ") + " (" + lastErr + ")");
   } finally { syncing = false; }
 }
 
@@ -140,6 +143,9 @@ function Card({ x, avg, onEdit }) {
   const d = x.deco || {};
   const frame = d.frame || "none";
   const accent = d.accent || "#C9A24A";
+  const [, tick] = useState(0);
+  const need = [...(x.imgIds || []), ...(x.coverId ? [x.coverId] : [])].filter((id) => !blobUrl(id)).join(",");
+  useEffect(() => { if (!need) return; let dead = false; Promise.all(need.split(",").map((id) => fetchPhoto(id))).then(() => { if (!dead) tick((v) => v + 1); }); return () => { dead = true; }; }, [need]);
   const cloud = (x.imgIds || []).map(blobUrl).filter(Boolean), cover = x.coverId ? blobUrl(x.coverId) : "";
   const imgs = m.imgs.length ? m.imgs : cloud, away = !m.video && !imgs.length && x.hasVideo && cover;
   const hasMedia = m.video || imgs.length || away;

@@ -54,6 +54,13 @@ export function watchPhotos(onChange) {
     onChange();
   }, () => {});
 }
+// ดึงรูปทีละรูปจากเซิร์ฟเวอร์ตรง ๆ (ไม่รอช่องทางซิงค์สด ซึ่งบางเครือข่ายบล็อก)
+export async function fetchPhoto(id) {
+  if (photos.has(id)) return true;
+  const sn = await getDocFromServer(doc(fdb, "photos", id));
+  if (sn.exists()) { photos.set(id, sn.data().d); return true; }
+  return false;
+}
 const assetsCap = {
   upload: async (blob) => {
     let d = await toDataUrl(blob, 1200, 0.72);

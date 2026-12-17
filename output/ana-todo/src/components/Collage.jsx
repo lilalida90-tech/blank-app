@@ -33,6 +33,11 @@ export default function Collage() {
   const [tpls, setTpls] = useState(tplList);
   const [tname, setTname] = useState("");
   const [mg, setMg] = useState(false);
+  const [hide, setHide] = useState(() => { try { return { l: [], p: [], t: [], ...JSON.parse(localStorage.getItem("todo-collage-hide") || "{}") }; } catch (e) { return { l: [], p: [], t: [] }; } });
+  const [ed, setEd] = useState(false);
+  const flip = (grp, k, all) => setHide((h) => { const on = h[grp].includes(k); if (!on && all.filter((x) => !h[grp].includes(x)).length <= 1 && grp !== "t") { toast(T("ต้องเหลือไว้อย่างน้อย 1 ตัวเลือก")); return h; } const n = { ...h, [grp]: on ? h[grp].filter((x) => x !== k) : [...h[grp], k] }; try { localStorage.setItem("todo-collage-hide", JSON.stringify(n)); } catch (e) { /* ไม่เป็นไร */ } return n; });
+  const resetHide = () => { const n = { l: [], p: [], t: [] }; setHide(n); try { localStorage.removeItem("todo-collage-hide"); } catch (e) { /* ไม่เป็นไร */ } };
+  const vis = (grp, k) => ed || !hide[grp].includes(k);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const cv = useRef(null), fileIn = useRef(null), stIn = useRef(null), drag = useRef(null);
@@ -120,11 +125,16 @@ export default function Collage() {
       <div className="sm-main">
         <canvas ref={cv} className={"sm-cv cl-cv" + (o.layout === "clear" ? " clr" : "")} role="img" aria-label={T("ตัวอย่างคอลลาจ")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ touchAction: "none" }} />
         <div className="sm-f">
+          <div className="cl-chips">
+            <button type="button" className={ed ? "on" : ""} onClick={() => setEd(!ed)}>{ed ? T("เสร็จ") : T("✎ จัดการตัวเลือก (ซ่อนที่ไม่ชอบ)")}</button>
+            {ed && (hide.l.length + hide.p.length + hide.t.length > 0) && <button type="button" onClick={resetHide}>{T("นำกลับทั้งหมด")}</button>}
+          </div>
+          {ed && <p className="cp-note" style={{ margin: 0 }}>{T("แตะตัวเลือกเพื่อซ่อน (✕) หรือนำกลับ (＋)")}</p>}
           <div className="cl-chips" role="group" aria-label={T("เลย์เอาต์")}>
-            {LAYOUTS.map((l) => <button key={l.k} type="button" className={o.layout === l.k ? "on" : ""} onClick={() => set("layout", l.k)}>{T(l.t)}</button>)}
+            {LAYOUTS.filter((l) => vis("l", l.k) || o.layout === l.k).map((l) => <button key={l.k} type="button" className={(o.layout === l.k ? "on" : "") + (ed && hide.l.includes(l.k) ? " off" : "")} onClick={() => (ed ? flip("l", l.k, LAYOUTS.map((x) => x.k)) : set("layout", l.k))}>{ed ? (hide.l.includes(l.k) ? "＋ " : "✕ ") : ""}{T(l.t)}</button>)}
           </div>
           <div className="cl-chips" role="group" aria-label={T("สี")}>
-            {PALETTES.map((p) => <button key={p.k} type="button" className={"cl-sw" + (o.pal === p.k ? " on" : "")} aria-label={T(p.t)} onClick={() => set("pal", p.k)} style={{ background: `linear-gradient(135deg, ${p.bg} 50%, ${p.ac} 50%)` }} />)}
+            {PALETTES.filter((p) => vis("p", p.k) || o.pal === p.k).map((p) => <button key={p.k} type="button" className={"cl-sw" + (o.pal === p.k ? " on" : "") + (ed && hide.p.includes(p.k) ? " off" : "")} aria-label={T(p.t)} onClick={() => (ed ? flip("p", p.k, PALETTES.map((x) => x.k)) : set("pal", p.k))} style={{ background: `linear-gradient(135deg, ${p.bg} 50%, ${p.ac} 50%)` }} />)}
           </div>
           <div className="cl-chips" role="group" aria-label={T("ขนาด")}>
             <button type="button" className={o.size === "story" ? "on" : ""} onClick={() => set("size", "story")}>{T("สตอรี่ 1080×1920")}</button>
@@ -154,7 +164,7 @@ export default function Collage() {
       )}
       <h4>{T("แม่แบบตกแต่ง")}</h4>
       <div className="cl-chips">
-        {PRESETS.map((t) => <button key={t.id} type="button" onClick={() => applyTpl(t.state)}>{T(t.name)}</button>)}
+        {PRESETS.filter((t) => vis("t", t.id)).map((t) => <button key={t.id} type="button" className={ed && hide.t.includes(t.id) ? "off" : ""} onClick={() => (ed ? flip("t", t.id, []) : applyTpl(t.state))}>{ed ? (hide.t.includes(t.id) ? "＋ " : "✕ ") : ""}{T(t.name)}</button>)}
         {tpls.map((t) => <span key={t.id} className="cl-tp"><button type="button" onClick={() => applyTpl(t.state)} translate="no">{t.name}</button><b role="button" tabIndex={0} aria-label={T("ลบ")} onClick={() => delTpl(t.id)}>✕</b></span>)}
       </div>
       <div className="cl-save"><input value={tname} onChange={(e) => setTname(e.target.value)} placeholder={T("ชื่อแม่แบบของฉัน")} aria-label={T("ชื่อแม่แบบของฉัน")} translate="no" /><button type="button" className="btn-pill sm" onClick={saveTpl}>{T("+ บันทึกแบบที่ตกแต่งอยู่")}</button></div>
