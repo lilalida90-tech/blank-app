@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { backend } from "../core/backend.js";
 import { REQ_KINDS, STATUS, num, money, uid, todayISO, thaiDate, staffDebt } from "../core/logic.js";
 import { shrinkPhoto } from "../core/site.js";
+import { HOL, POST, dayCount, dateRange, dayRange } from "../core/announce.js";
 
 // หน้าของพนักงาน: ขอเบิกเงินทดรอง (เงินสด) / ขอยืมเงิน และดูยอดค้างของตัวเองเท่านั้น
 export default function StaffApp({ user, profile, ChangePassword }) {
   const [reqs, setReqs] = useState(null);
   const [mine, setMine] = useState(null);
   const [toast, setToast] = useState("");
+  const [hols, setHols] = useState([]);
+  const [posts, setPosts] = useState([]);
   const [pwOpen, setPwOpen] = useState(false);
   const [f, setF] = useState({ kind: "reimburse", amount: "", reason: "", needed: todayISO(), note: "" });
   const [bill, setBill] = useState("");
@@ -18,8 +21,13 @@ export default function StaffApp({ user, profile, ChangePassword }) {
     const be = backend();
     const a = be.watchCol("acct_requests", setReqs, () => setReqs([]), "uid", user.uid);
     const b = be.watchCol("acct_entries", setMine, () => setMine([]), "ownerUid", user.uid);
-    return () => { a(); b(); };
+    const c = be.watchCol(HOL, setHols, () => setHols([]));
+    const d = be.watchCol(POST, setPosts, () => setPosts([]));
+    return () => { a(); b(); c(); d(); };
   }, [user.uid]);
+  const thisYear = new Date().getFullYear() + 543;
+  const showYears = hols.filter((y) => y.year >= thisYear).sort((a, b) => a.year - b.year);
+  const showPosts = posts.filter((p) => p.pinned).sort((a, b) => (b.issueDate || "").localeCompare(a.issueDate || "")).slice(0, 5);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3500); return () => clearTimeout(t); }, [toast]);
 
   const name = profile.fullName || profile.nick || user.email;
@@ -69,6 +77,28 @@ export default function StaffApp({ user, profile, ChangePassword }) {
         </div>
       </header>
       <main className="page staff">
+        {(showPosts.length > 0 || showYears.length > 0) && (
+          <section className="card staff-ann">
+            <h2>📢 ประกาศ</h2>
+            {showPosts.map((p) => (
+              <div key={p.id} className="ann-item">
+                {p.image && <img src={p.image} alt="" />}
+                <div>
+                  <b>{p.title}</b>{p.subtitle && <span className="muted"> · {p.subtitle}</span>}
+                  {String(p.body || "").split("\n").filter((l) => l.trim()).map((l, i) => <div key={i} className="small">• {l}</div>)}
+                  <div className="muted small">{[p.place && `📍 ${p.place}`, p.time && `🕔 ${p.time}`, p.date && `📅 ${thaiDate(p.date)}`].filter(Boolean).join("  ")}</div>
+                </div>
+              </div>
+            ))}
+            {showYears.map((y) => (
+              <details key={y.id} open={y.year === thisYear || showYears.length === 1}>
+                <summary><b>วันหยุดประจำปี {y.year}</b> · รวม {(y.items || []).reduce((s, h) => s + dayCount(h), 0)} วัน</summary>
+                <table className="tbl"><tbody>{(y.items || []).map((h, i) => <tr key={i}><td>{h.name}</td><td className="nowrap">{dateRange(h)}</td><td className="muted small">{dayRange(h)}</td><td className="num">{dayCount(h)} วัน</td></tr>)}</tbody></table>
+                {(y.notes || []).map((n, i) => <div key={i} className="small err-t">• {n}</div>)}
+              </details>
+            ))}
+          </section>
+        )}
         <form className="card" onSubmit={submit}>
           <h2>ส่งคำขอ</h2>
           <div className="seg kind">
