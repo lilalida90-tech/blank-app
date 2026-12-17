@@ -2,7 +2,7 @@
 // ทำหน้าตาให้เหมือน window.claude.use("db" | "assets" | "downloads") ที่เว็บใช้อยู่แล้ว จึงไม่ต้องแก้ส่วนอื่น
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "firebase/firestore";
+import { initializeFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, getDocFromServer } from "firebase/firestore";
 import { firebaseConfig } from "../firebase-config.js";
 import { uid } from "./util.js";
 
@@ -11,7 +11,7 @@ const DOMAIN = "todolist.app"; // ชื่อผู้ใช้ "ana" = อี�
 let app, auth, fdb;
 function init() {
   if (!configured) throw new Error("not-configured");
-  if (!app) { app = initializeApp(firebaseConfig); auth = getAuth(app); fdb = getFirestore(app); }
+  if (!app) { app = initializeApp(firebaseConfig); auth = getAuth(app); fdb = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); }
 }
 
 export const toEmail = (name) => { const n = String(name || "").trim().toLowerCase(); return n.includes("@") ? n : n + "@" + DOMAIN; };
@@ -25,6 +25,7 @@ const dbCap = {
     const ref = doc(fdb, path);
     return {
       set: (d) => setDoc(ref, JSON.parse(JSON.stringify(d))),
+      get: async () => { const sn = await getDocFromServer(ref); return { exists: sn.exists(), data: () => sn.data() }; },
       onSnapshot: (ok, bad) => onSnapshot(ref, (s) => ok({ exists: s.exists(), data: () => s.data() }), bad)
     };
   }
