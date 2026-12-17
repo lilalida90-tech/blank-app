@@ -90,8 +90,6 @@ function Holidays({ years, canEdit }) {
           <div className="grid3">
             <label className="span3">ข้อความท้ายประกาศ (บรรทัดละข้อ)<textarea rows={3} value={edit.notesText} onChange={(e) => setEdit({ ...edit, notesText: e.target.value })} /></label>
             <label>ประกาศ ณ วันที่<input type="date" value={edit.issueDate} onChange={(e) => setEdit({ ...edit, issueDate: e.target.value })} /></label>
-            <label>ผู้ลงนาม<input value={edit.signer} onChange={(e) => setEdit({ ...edit, signer: e.target.value })} /></label>
-            <label className="radio"><input type="checkbox" checked={!!edit.useSig} onChange={(e) => setEdit({ ...edit, useSig: e.target.checked })} /> ใส่รูปลายเซ็นผู้ลงนาม</label>
           </div>
           <div className="actions"><button className="btn primary" onClick={save}>💾 บันทึก</button><button className="btn" onClick={() => setEdit(null)}>ยกเลิก</button></div>
         </div>
@@ -104,7 +102,6 @@ function Holidays({ years, canEdit }) {
 
 export function HolidayPaper({ y, total, users }) {
   const { cfg } = useApp();
-  const signer = users.find((u) => u.fullName && u.fullName === y.signer);
   return (
     <article className="paper notice">
       <header className="notice-head">
@@ -126,12 +123,7 @@ export function HolidayPaper({ y, total, users }) {
         <tfoot><tr><td colSpan={4}>รวมวันหยุดของปี {y.year} ทั้งหมด</td><td className="c">{total} วัน</td><td /></tr></tfoot>
       </table>
       {(y.notes || []).length > 0 && <ul className="notice-notes">{y.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
-      <div className="notice-sign">
-        <div>ประกาศ ณ วันที่ {thaiDateLong(y.issueDate)}</div>
-        <div className="sig-area">{y.useSig && signer && signer.sig && <img src={signer.sig} alt="ลายเซ็น" />}</div>
-        <div>( {y.signer || "................................"} )</div>
-        <div className="muted small">{signer && signer.position ? signer.position : "ผู้มีอำนาจลงนาม"}</div>
-      </div>
+      <div className="notice-sign">ประกาศ ณ วันที่ {thaiDateLong(y.issueDate)}</div>
     </article>
   );
 }
