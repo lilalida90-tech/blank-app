@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { S, save, useStore, toast } from "../lib/store.js";
+import { S, save, useStore, toast, getCap, blobUrl } from "../lib/store.js";
 import { today, uid, thD } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { PLATFORMS, STATUSES, TAGS, PROMPTS, COLLECTIONS, TYPES, MAX_VIDEO_MB, posted, eng, stats, advice, aiText, saveVideo, loadVideo, delVideo, shrink, fromLink } from "../lib/clips.js";
@@ -26,6 +26,7 @@ export default function ContentPage() {
   const list = plat ? items.filter((x) => (x.platform || "อื่นๆ") === plat) : items;
   const st = stats(S.content.items);
   const [lk, setLk] = useState("");
+  useEffect(() => { const t = setTimeout(syncCloud, 1500); return () => clearTimeout(t); }, []);
   const addLink = (e) => { e.preventDefault(); const r = fromLink(lk); if (!r) { toast(T("วางลิงก์ที่ขึ้นต้นด้วย https:// ")); return; } setLk(""); setEdit({ ...r, text: r.platform + " " + thD(today()) }); };
 
   return (
@@ -53,7 +54,7 @@ export default function ContentPage() {
             ) : (
               <p className="empty">{T("ยังไม่มีคอนเทนต์ กด “+ เพิ่มคอนเทนต์” แล้วแนบวิดีโอหรือรูปของเราเอง")}</p>
             )}
-            <p className="cp-note">{T("ไฟล์ที่แนบเก็บไว้ในเครื่องนี้เท่านั้น (ไม่ขึ้นเซิร์ฟเวอร์ ไม่ซิงค์ข้ามเครื่อง) ส่วนชื่อ สถิติ และแคปชั่นซิงค์ตามปกติ")}</p>
+            <p className="cp-note">{T("รูปและภาพปกวิดีโอซิงค์ข้ามเครื่องให้ ส่วนไฟล์วิดีโอเต็มและเสียงเก็บในเครื่องที่แนบเท่านั้น (ข้ามเครื่องให้ดูจากลิงก์โพสต์) ชื่อ สถิติ และแคปชั่นซิงค์ตามปกติ")}</p>
           </>
         )}
         {tab === "slide" && <SlideMaker />}
@@ -68,6 +69,35 @@ export default function ContentPage() {
 }
 
 // ---------- การ์ดคอนเทนต์ ----------
+// ---------- ซิงค์รูป/ภาพปกวิดีโอข้ามเครื่อง (ตัวไฟล์วิดีโอเต็มอยู่ในเครื่องที่แนบ) ----------
+async function cloudUp(blob) { try { const a = await getCap("assets"); if (!a) return null; const r = await a.upload(blob); return r && r.id; } catch (e) { return null; } }
+async function cloudRm(ids) { try { const a = await getCap("assets"); if (!a) return; for (const id of ids || []) { try { await a.delete(id); } catch (e) { /* ลบไปแล้ว */ } } } catch (e) { /* ไม่เป็นไร */ } }
+function posterOf(file) {
+  return new Promise((res) => {
+    const u = URL.createObjectURL(file), v = document.createElement("video"); let done = false;
+    const end = (b) => { if (done) return; done = true; URL.revokeObjectURL(u); res(b); };
+    v.muted = true; v.playsInline = true; v.preload = "auto";
+    v.onloadedmetadata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch (e) { end(null); } };
+    v.onseeked = () => { try { const k = Math.min(1, 720 / Math.max(v.videoWidth, 1)), c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); c.toBlob((b) => end(b), "image/jpeg", 0.7); } catch (e) { end(null); } };
+    v.onerror = () => end(null); setTimeout(() => end(null), 9000); v.src = u;
+  });
+}
+let syncing = false;
+async function syncCloud() {
+  if (syncing) return; syncing = true;
+  try {
+    const a = await getCap("assets"); if (!a) return;
+    let n = 0;
+    for (const it of S.content.items) {
+      try {
+        if (it.nimg && !(it.imgIds && it.imgIds.length)) { const ids = []; for (let i = 1; i <= it.nimg; i++) { const b = await loadVideo(fk(it.id, "i", i)); if (!b) continue; const id = await cloudUp(await shrink(b, 1200, 0.75)); if (id) ids.push(id); } if (ids.length) { it.imgIds = ids; n++; } }
+        if (it.hasVideo && !it.coverId) { const v = await loadVideo(fk(it.id, "v")); if (v) { const p = await posterOf(v); const id = p && (await cloudUp(p)); if (id) { it.coverId = id; n++; } } }
+      } catch (e) { /* ข้ามรายการนี้ */ }
+    }
+    if (n) { save("content"); toast(T("ซิงค์รูปขึ้นออนไลน์แล้ว {a} รายการ เปิดบนเครื่องอื่นจะเห็นรูป", { a: n })); }
+  } finally { syncing = false; }
+}
+
 function useMedia(x) {
   const [m, setM] = useState({ video: "", imgs: [], audio: "" });
   useEffect(() => {
@@ -96,7 +126,9 @@ function Card({ x, avg, onEdit }) {
   const d = x.deco || {};
   const frame = d.frame || "none";
   const accent = d.accent || "#C9A24A";
-  const hasMedia = m.video || m.imgs.length;
+  const cloud = (x.imgIds || []).map(blobUrl).filter(Boolean), cover = x.coverId ? blobUrl(x.coverId) : "";
+  const imgs = m.imgs.length ? m.imgs : cloud, away = !m.video && !imgs.length && x.hasVideo && cover;
+  const hasMedia = m.video || imgs.length || away;
   const onScroll = () => { const e = sc.current; if (e) setI(Math.round(e.scrollLeft / e.clientWidth)); };
   const toggleAudio = () => { const a = au.current; if (!a) return; if (a.paused) { a.play(); setPlay(true); } else { a.pause(); setPlay(false); } };
   const tags = (x.tags || []).concat();
@@ -106,13 +138,15 @@ function Card({ x, avg, onEdit }) {
         <div className="cpc-media">
           {m.video ? (
             <video src={m.video} controls playsInline preload="metadata" />
+          ) : away ? (
+            <div className="cpc-away"><img src={cover} alt={x.text} loading="lazy" draggable="false" /><span>{T("▶ วิดีโอเต็มอยู่ในเครื่องที่แนบ กด “เปิดโพสต์” เพื่อดูจากลิงก์")}</span></div>
           ) : (
             <>
               <div className="cpc-sc" ref={sc} onScroll={onScroll} data-lenis-prevent>
-                {m.imgs.map((u, k) => <img key={k} src={u} alt={x.text} loading="lazy" draggable="false" />)}
+                {imgs.map((u, k) => <img key={k} src={u} alt={x.text} loading="lazy" draggable="false" />)}
               </div>
-              {m.imgs.length > 1 && <span className="cpc-n">{i + 1}/{m.imgs.length}</span>}
-              {m.imgs.length > 1 && <div className="cpc-dots" aria-hidden="true">{m.imgs.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>}
+              {imgs.length > 1 && <span className="cpc-n">{i + 1}/{imgs.length}</span>}
+              {imgs.length > 1 && <div className="cpc-dots" aria-hidden="true">{imgs.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>}
               {(d.title || d.sub) && (
                 <div className={"cpc-ov " + (d.pos === "bottom" ? "bot" : "top")}>
                   {d.title && <b translate="no">{d.title}</b>}
@@ -130,7 +164,7 @@ function Card({ x, avg, onEdit }) {
           )}
         </div>
       ) : (
-        <div className="cpc-empty"><span>{x.hasVideo || x.nimg ? T("เปิดไฟล์ไม่ได้บนเครื่องนี้") : T("ยังไม่ได้แนบไฟล์")}</span></div>
+        <div className="cpc-empty"><span>{x.hasVideo ? T("วิดีโอนี้เก็บอยู่ในเครื่องที่แนบ ดูได้จากลิงก์โพสต์") : x.nimg ? T("รูปกำลังซิงค์ ลองเปิดหน้านี้ใหม่อีกสักครู่") : T("ยังไม่ได้แนบไฟล์")}</span></div>
       )}
       <div className="cpc-b">
         <h3 translate="no">{x.text}</h3>
@@ -187,16 +221,16 @@ function Editor({ id, init, onClose }) {
         note: f.note, link: f.link.trim(), done: f.status === "โพสต์แล้ว"
       });
       // ไฟล์: เก็บเฉพาะในเครื่องนี้
-      if (rmVid && it.hasVideo) { await delVideo(fk(it.id, "v")); it.hasVideo = false; }
-      if (vid) { await saveVideo(fk(it.id, "v"), vid); it.hasVideo = true; }
+      if (rmVid && it.hasVideo) { await delVideo(fk(it.id, "v")); it.hasVideo = false; if (it.coverId) { await cloudRm([it.coverId]); it.coverId = ""; } }
+      if (vid) { await saveVideo(fk(it.id, "v"), vid); it.hasVideo = true; if (it.coverId) await cloudRm([it.coverId]); it.coverId = ""; const pb = await posterOf(vid); const pid = pb && (await cloudUp(pb)); if (pid) it.coverId = pid; }
       if (rmImg || imgs.length) {
         for (let n = 1; n <= (it.nimg || 0); n++) await delVideo(fk(it.id, "i", n));
-        it.nimg = 0;
+        it.nimg = 0; await cloudRm(it.imgIds); it.imgIds = [];
       }
       if (imgs.length) {
-        let n = 0;
-        for (const im of imgs) { const b = await shrink(im, 1600, 0.85); await saveVideo(fk(it.id, "i", ++n), b); }
-        it.nimg = n;
+        let n = 0; const ids = [];
+        for (const im of imgs) { const b = await shrink(im, 1600, 0.85); await saveVideo(fk(it.id, "i", ++n), b); const cid = await cloudUp(await shrink(im, 1200, 0.75)); if (cid) ids.push(cid); }
+        it.nimg = n; it.imgIds = ids;
       }
       if (rmAud && it.hasAudio) { await delVideo(fk(it.id, "a")); it.hasAudio = false; }
       if (aud) { await saveVideo(fk(it.id, "a"), aud); it.hasAudio = true; }
@@ -210,7 +244,7 @@ function Editor({ id, init, onClose }) {
   const del = async () => {
     if (!old) return;
     if (!confirmed) { setConfirmed(true); setTimeout(() => setConfirmed(false), 3000); return; }
-    try { await delVideo(fk(old.id, "v")); await delVideo(fk(old.id, "a")); for (let n = 1; n <= (old.nimg || 0); n++) await delVideo(fk(old.id, "i", n)); } catch (x) { /* ไม่เป็นไร */ }
+    try { await delVideo(fk(old.id, "v")); await delVideo(fk(old.id, "a")); for (let n = 1; n <= (old.nimg || 0); n++) await delVideo(fk(old.id, "i", n)); await cloudRm([...(old.imgIds || []), ...(old.coverId ? [old.coverId] : [])]); } catch (x) { /* ไม่เป็นไร */ }
     S.content.items = S.content.items.filter((x) => x.id !== old.id);
     save("content"); toast(T("ลบแล้ว")); onClose();
   };

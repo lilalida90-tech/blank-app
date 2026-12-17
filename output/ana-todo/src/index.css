@@ -1282,3 +1282,5 @@ html.modal-open { overflow: hidden; }
 
 .co-wrap { display: grid; justify-items: center; } .co-cv { max-width: 100%; max-height: 62vh; width: auto; height: auto; border-radius: 12px; cursor: crosshair; background: #222; }
 .co-pv { display: grid; place-items: center; min-height: 80px; border-radius: 12px; background: repeating-conic-gradient(#d9d9d9 0 25%, #f4f4f4 0 50%) 0 0 / 20px 20px; padding: 8px; } .co-pv canvas { max-width: 100%; max-height: 40vh; }
+
+.cpc-away { position: relative; } .cpc-away img { width: 100%; display: block; } .cpc-away span { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(20,30,24,.72); color: #fff; font-size: 13px; line-height: 1.4; }
