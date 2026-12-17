@@ -158,6 +158,31 @@ export function drawCollage(canvas, o) {
   (o.items || []).forEach((it) => {
     g.save(); g.translate(it.x * W, it.y * H); g.rotate((it.rot * Math.PI) / 180);
     if (it.type === "st") { if (it.kind === "img") { const im2 = it.img || (o.stk && o.stk[it.sid]); if (im2) { const k = (it.s * u * 2) / Math.max(im2.naturalWidth, im2.naturalHeight); const w = im2.naturalWidth * k, h = im2.naturalHeight * k; g.drawImage(im2, -w / 2, -h / 2, w, h); it.r = Math.max(w, h) / 2; } else it.r = 40; } else { drawSticker(g, it.kind, it.s * u, it.color); it.r = it.s * u * 0.9; } }
+    else if (it.type === "sb") {
+      const w = it.s * u * 4.2, h = w * 0.15; it.r = w / 2; it.rh = h / 2;
+      g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = h * 0.3; g.shadowOffsetY = h * 0.08; g.fillStyle = "#fff"; rr(g, -w / 2, -h / 2, w, h, h / 2); g.fill(); g.restore();
+      g.strokeStyle = "#444"; g.lineWidth = h * 0.07; g.lineCap = "round"; g.beginPath(); g.arc(-w / 2 + h * 0.6, -h * 0.04, h * 0.17, 0, 7); g.moveTo(-w / 2 + h * 0.72, h * 0.08); g.lineTo(-w / 2 + h * 0.86, h * 0.22); g.stroke();
+      g.fillStyle = "#222"; g.font = `500 ${h * 0.36}px ${fontOf(it.font)}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(it.text || "", -w / 2 + h * 1.15, 0);
+      g.beginPath(); g.moveTo(w / 2 - h * 0.85, -h * 0.15); g.lineTo(w / 2 - h * 0.55, h * 0.15); g.moveTo(w / 2 - h * 0.55, -h * 0.15); g.lineTo(w / 2 - h * 0.85, h * 0.15); g.stroke();
+    } else if (it.type === "grid") {
+      const w = it.s * u * 4.1, gap = w * 0.02, t = (w - gap * 2) / 3; it.r = w / 2; it.rh = w / 2;
+      const n = o.imgs.length;
+      g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = t * 0.2;
+      for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) {
+        const x = -w / 2 + c2 * (t + gap), y = -w / 2 + r2 * (t + gap), k = r2 * 3 + c2, ph = n ? o.imgs[k % n] : null;
+        g.fillStyle = "#ccd5cc"; g.fillRect(x, y, t, t);
+        if (ph) { const iw = ph.naturalWidth || ph.width, ih = ph.naturalHeight || ph.height, z = n >= 9 ? 1 : n >= 3 ? 1.4 : 2.2, side = Math.min(iw, ih) / z, fx = ((k * 37) % 100) / 100, fy = ((k * 53 + 20) % 100) / 100, sx = (iw - side) * (n >= 3 ? 0.5 : fx), sy = (ih - side) * (n >= 3 ? 0.5 : fy); g.save(); g.beginPath(); g.rect(x, y, t, t); g.clip(); g.drawImage(ph, sx, sy, side, side, x, y, t, t); g.restore(); }
+      }
+      g.restore();
+    } else if (it.type === "card") {
+      const w = it.s * u * 4.1, h = w * 0.5; it.r = w / 2; it.rh = h / 2;
+      g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = h * 0.1; g.fillStyle = "#fff"; rr(g, -w / 2, -h / 2, w, h, h * 0.12); g.fill(); g.restore();
+      g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#1c1c1c"; g.font = `700 ${h * 0.13}px ${fontOf(it.font)}`; g.fillText(it.title || "", -w / 2 + w * 0.05, -h / 2 + h * 0.2);
+      g.fillStyle = "#555"; g.font = `400 ${h * 0.085}px ${fontOf(it.font)}`; g.fillText(it.sub || "", -w / 2 + w * 0.05, -h / 2 + h * 0.4);
+      const chips = (it.chips || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 4); let fz = h * 0.085; const wOf = (z) => { g.font = `500 ${z}px ${fontOf(it.font)}`; return chips.reduce((a, t) => a + g.measureText(t).width + z * 2.8 + z * 0.7, 0); }; while (fz > h * 0.04 && wOf(fz) > w * 0.9) fz -= 1; g.font = `500 ${fz}px ${fontOf(it.font)}`;
+      let cx = -w / 2 + w * 0.05; const cy = h / 2 - h * 0.25, ch = h * 0.2;
+      chips.forEach((t, i) => { const cw = g.measureText(t).width + fz * 2.8; g.fillStyle = i === 0 ? "#dbe8fb" : "#fff"; rr(g, cx, cy - ch / 2, cw, ch, ch / 2); g.fill(); g.strokeStyle = "#8fa6c8"; g.lineWidth = 2; g.stroke(); g.fillStyle = "#1c1c1c"; g.fillText(t, cx + fz * 1.4, cy); cx += cw + fz * 0.7; });
+    }
     else {
       const fs = it.s * u * 0.5; g.font = `700 ${fs}px ${fontOf(it.font)}`; g.textAlign = "center"; g.textBaseline = "middle";
       const lines = (it.text || "").split("\n"); const lh = fs * 1.15; let mw = 0;
