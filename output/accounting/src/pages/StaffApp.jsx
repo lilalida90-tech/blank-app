@@ -21,8 +21,8 @@ export default function StaffApp({ user, profile, ChangePassword }) {
     const be = backend();
     const a = be.watchCol("acct_requests", setReqs, () => setReqs([]), "uid", user.uid);
     const b = be.watchCol("acct_entries", setMine, () => setMine([]), "ownerUid", user.uid);
-    const c = be.watchCol(HOL, setHols, () => setHols([]));
-    const d = be.watchCol(POST, setPosts, () => setPosts([]));
+    const c = profile.ann === false ? () => {} : be.watchCol(HOL, setHols, () => setHols([]));
+    const d = profile.ann === false ? () => {} : be.watchCol(POST, setPosts, () => setPosts([]));
     return () => { a(); b(); c(); d(); };
   }, [user.uid]);
   const thisYear = new Date().getFullYear() + 543;
@@ -77,7 +77,7 @@ export default function StaffApp({ user, profile, ChangePassword }) {
         </div>
       </header>
       <main className="page staff">
-        {(showPosts.length > 0 || showYears.length > 0) && (
+        {profile.ann !== false && (showPosts.length > 0 || showYears.length > 0) && (
           <section className="card staff-ann">
             <h2>📢 ประกาศ</h2>
             {showPosts.map((p) => (

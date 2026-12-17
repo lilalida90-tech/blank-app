@@ -3,6 +3,7 @@ import { useApp } from "../App.jsx";
 import { toEmail, backend } from "../core/backend.js";
 import { ROLES, uid } from "../core/logic.js";
 
+export const seesAnn = (u) => (u.ann !== undefined ? !!u.ann : !/ฟรีแลนซ์|freelance/i.test(u.position || ""));
 const blank = (role) => ({ id: uid(), username: "", uid: "", fullName: "", nick: "", position: "", role, phone: "", sig: "" });
 
 // รูปลายเซ็น: ย่อให้กว้างไม่เกิน 600px และทำพื้นขาวให้โปร่งใส จะได้วางทับเส้นเซ็นได้สวย
@@ -71,7 +72,7 @@ export default function Licence() {
       await saveUsers(out, extraList);
       // พนักงาน: เก็บโปรไฟล์แยก (ไม่มีลายเซ็นของใคร) ให้พนักงานอ่านได้เฉพาะของตัวเอง
       const staffNow = out.filter((u) => u.role === "staff" && u.uid);
-      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt || 0, openingDate: u.openingDate || "", openingNote: u.openingNote || "" });
+      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt || 0, openingDate: u.openingDate || "", openingNote: u.openingNote || "", ann: seesAnn(u) });
       for (const u of users) if (u.role === "staff" && u.uid && !staffNow.some((x) => x.uid === u.uid)) await backend().del("acct_staff", u.uid);
       setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว");
     }
@@ -81,6 +82,7 @@ export default function Licence() {
 
   const uidsOf = (r) => [...new Set(list.filter((u) => u.role === r && u.uid.trim()).map((u) => u.uid.trim()))].map((x) => `"${x}"`);
   const admins = uidsOf("admin"), approvers = uidsOf("approver"), staffs = uidsOf("staff");
+  const annStaff = list.filter((u) => u.role === "staff" && u.uid.trim() && seesAnn(u)).map((u) => `"${u.uid.trim()}"`);
   const todo = extraList.map((x) => `"${x}"`);
   // แยกสิทธิ์ 2 เว็บ: To Do List (app, photos) ใช้ได้เฉพาะบัญชี To Do List · บัญชี/งานรับเหมา ใช้ได้เฉพาะผู้ใช้ใน Licence
   const rules = `rules_version = '2';
@@ -90,6 +92,7 @@ service cloud.firestore {
     function isAdmin() { return request.auth != null && request.auth.uid in [${admins.join(", ") || '"ใส่_UID_ผู้ดูแล"'}]; }
     function isApprover() { return request.auth != null && request.auth.uid in [${approvers.join(", ") || '"ใส่_UID_ผู้อนุมัติ"'}]; }
     function isStaff() { return request.auth != null && request.auth.uid in [${staffs.join(", ") || '"ไม่มีพนักงาน"'}]; }
+    function isAnnStaff() { return request.auth != null && request.auth.uid in [${annStaff.join(", ") || '"ไม่มีพนักงาน"'}]; }
 
     // ===== เว็บ To Do List: เฉพาะบัญชี To Do List =====
     match /app/{doc=**} {
@@ -118,11 +121,11 @@ service cloud.firestore {
     // ===== ประกาศ / วันหยุด: อานาและเจ้านายแก้ได้ พนักงานดูได้ =====
     match /ann_holidays/{id} {
       allow read, write: if isAdmin() || isApprover();
-      allow read: if isStaff();
+      allow read: if isAnnStaff();
     }
     match /ann_posts/{id} {
       allow read, write: if isAdmin() || isApprover();
-      allow read: if isStaff();
+      allow read: if isAnnStaff();
     }
 
     // ===== งานเลขา นัดหมาย คู่มือ: อานาและเจ้านาย =====
@@ -204,6 +207,7 @@ service cloud.firestore {
                   <select value={u.role} onChange={(e) => set(i, { role: e.target.value })}>
                     {Object.entries(ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
+                  {u.role === "staff" && <span className="radio small"><input type="checkbox" checked={seesAnn(u)} onChange={(e) => set(i, { ann: e.target.checked })} /> เห็นหน้าประกาศและวันหยุด</span>}
                 </label>
                 {!list.some((x) => toEmail(x.username) === me.email || (x.uid && x.uid === me.uid)) && u.role === "admin" && (
                   <div className="hint link-me">
