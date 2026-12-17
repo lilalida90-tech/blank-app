@@ -71,8 +71,8 @@ export default function Collage() {
   const delSel = () => { setItems((a) => a.filter((i) => i.id !== sel)); setSel(null); };
   const loadStk = async (id) => { const im = await stkImage(id); if (im) setStk((a) => ({ ...a, [id]: im })); return im; };
   const myStickers = async (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { const id = await addStk(f, f.name.replace(/\.[^.]+$/, "")); setMine(stkList()); await loadStk(id); useStk(id); } catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
+    const fl = [...(e.target.files || [])]; e.target.value = ""; if (!fl.length) return;
+    try { let last = ""; for (const f of fl.slice(0, 40)) { const id = await addStk(f, f.name.replace(/\.[^.]+$/, "").replace(/^\d+-/, "")); await loadStk(id); last = id; } setMine(stkList()); if (fl.length === 1 && last) useStk(last); else toast(T("เพิ่มสติกเกอร์แล้ว {a} ชิ้น", { a: fl.length })); } catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
   };
   const useStk = (sid) => { const it = { id: uid(), type: "st", kind: "img", sid, x: 0.5, y: 0.5, s: 150, rot: 0, color: "#fff" }; setItems((a) => [...a, it]); setSel(it.id); };
   const rmStk = async (id) => { await delStk(id); setMine(stkList()); setItems((a) => a.filter((i) => i.sid !== id)); };
@@ -115,7 +115,7 @@ export default function Collage() {
   return (
     <div className="sm cl">
       <input ref={fileIn} type="file" accept="image/*" multiple hidden onChange={add} />
-      <input ref={stIn} type="file" accept="image/*" hidden onChange={myStickers} />
+      <input ref={stIn} type="file" accept="image/*" multiple hidden onChange={myStickers} />
       <input ref={fontFile} type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={addMyFont} />
       <div className="sm-strip" data-lenis-prevent>
         {photos.map((x, i) => <button key={x.id} type="button" aria-label={T("เอารูปที่ {a} ออก", { a: i + 1 })} onClick={() => rmPhoto(i)}><img src={x.url} alt="" /><b>✕</b></button>)}
