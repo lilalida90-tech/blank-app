@@ -77,6 +77,12 @@ export default function Collage() {
   const useStk = (sid) => { const it = { id: uid(), type: "st", kind: "img", sid, x: 0.5, y: 0.5, s: 150, rot: 0, color: "#fff" }; setItems((a) => [...a, it]); setSel(it.id); };
   const rmStk = async (id) => { await delStk(id); setMine(stkList()); setItems((a) => a.filter((i) => i.sid !== id)); };
   const fontFile = useRef(null);
+  const exportingRef = useRef(false);
+  const dupSel = () => { if (!cur) return; const c = { ...cur, id: uid(), x: Math.min(0.95, cur.x + 0.06), y: Math.min(0.95, cur.y + 0.04) }; delete c.r; delete c.rh; setItems((a) => [...a, c]); setSel(c.id); };
+  const undoAdd = () => { setItems((a) => a.slice(0, -1)); setSel(null); };
+  const [clr, setClr] = useState(false);
+  const clearAll = () => { if (!clr) { setClr(true); setTimeout(() => setClr(false), 3000); return; } setItems([]); setSel(null); setClr(false); };
+  useEffect(() => { const k = (e) => { if ((e.key === "Delete" || e.key === "Backspace") && sel && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) { e.preventDefault(); delSel(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }); // eslint-disable-line
   const addMyFont = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { await addFont(f); setFonts(fontList()); toast(T("เพิ่มฟอนต์แล้ว")); } catch (x) { setErr(T("ใช้ไฟล์ฟอนต์นี้ไม่ได้ (รองรับ .ttf .otf .woff .woff2)")); } };
   const rmMyFont = async (id) => { await delFont(id); setFonts(fontList()); setItems((a) => a.map((i) => (i.font === "my:" + id ? { ...i, font: "prompt" } : i))); };
   const snap = () => ({ size: o.size, layout: o.layout, pal: o.pal, grain: o.grain, bright: o.bright, items: items.map(({ id, r, rh, img, ...r2 }) => r2) });
@@ -88,6 +94,7 @@ export default function Collage() {
   const pt = (e) => { const r = cv.current.getBoundingClientRect(), [W, H] = SIZES[o.size]; return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, W, H }; };
   const down = (e) => {
     const p = pt(e);
+    if (cur && !exportingRef.current) { const rw = cur.r || 80, rh = cur.type === "st" ? cur.r || 80 : (cur.rh || 80) + 8, a = (cur.rot * Math.PI) / 180, hx = cur.x * p.W + rw * Math.cos(a) + rh * Math.sin(a), hy = cur.y * p.H + rw * Math.sin(a) - rh * Math.cos(a); if (Math.hypot(p.x - hx, p.y - hy) < 60 * (p.W / 1080)) { delSel(); return; } }
     const hit = [...items].reverse().find((i) => { const dx = p.x - i.x * p.W, dy = p.y - i.y * p.H; return Math.abs(dx) <= (i.r || 80) && Math.abs(dy) <= (i.type !== "st" ? (i.rh || 80) + 20 : i.r || 80); });
     if (hit) { setSel(hit.id); drag.current = { id: hit.id, dx: hit.x - p.x / p.W, dy: hit.y - p.y / p.H }; cv.current.setPointerCapture(e.pointerId); } else setSel(null);
   };
@@ -122,6 +129,12 @@ export default function Collage() {
         <button type="button" className="add" onClick={() => fileIn.current.click()} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
       <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
+      <div className="cl-tools" role="toolbar" aria-label={T("เครื่องมือจัดการชิ้นส่วน")}>
+        <button type="button" className="del" onClick={delSel} disabled={!cur}>🗑 {T("ลบชิ้นที่เลือก")}</button>
+        <button type="button" onClick={dupSel} disabled={!cur}>⧉ {T("ทำซ้ำ")}</button>
+        <button type="button" onClick={undoAdd} disabled={!items.length}>↶ {T("ลบชิ้นล่าสุด")}</button>
+        <button type="button" onClick={clearAll} disabled={!items.length}>{clr ? T("กดอีกครั้งเพื่อยืนยัน") : T("ล้างทั้งหมด")} ({items.length})</button>
+      </div>
       <div className="sm-main">
         <canvas ref={cv} className={"sm-cv cl-cv" + (o.layout === "clear" ? " clr" : "")} role="img" aria-label={T("ตัวอย่างคอลลาจ")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ touchAction: "none" }} />
         <div className="sm-f">

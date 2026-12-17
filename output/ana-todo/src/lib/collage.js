@@ -220,7 +220,7 @@ export function drawCollage(canvas, o) {
         g.fillStyle = it.color; g.fillText(t, 0, y); });
       it.r = Math.max(mw / 2, fs * 0.6); it.rh = (lines.length * lh) / 2;
     }
-    if (o.sel === it.id && !o.export) { g.strokeStyle = "#1f8a6a"; g.setLineDash([12, 10]); g.lineWidth = 4; const rw = (it.type === "st" ? it.r : it.r), rh = it.type === "st" ? it.r : it.rh + 8; g.strokeRect(-rw, -rh, rw * 2, rh * 2); }
+    if (o.sel === it.id && !o.export) { g.strokeStyle = "#1f8a6a"; g.setLineDash([12, 10]); g.lineWidth = 4; const rw = (it.type === "st" ? it.r : it.r), rh = it.type === "st" ? it.r : it.rh + 8; g.strokeRect(-rw, -rh, rw * 2, rh * 2); g.setLineDash([]); g.fillStyle = "#d63b3b"; g.beginPath(); g.arc(rw, -rh, 30 * u, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 6 * u; g.beginPath(); g.moveTo(rw - 12 * u, -rh - 12 * u); g.lineTo(rw + 12 * u, -rh + 12 * u); g.moveTo(rw + 12 * u, -rh - 12 * u); g.lineTo(rw - 12 * u, -rh + 12 * u); g.stroke(); }
     g.restore();
   });
   return [W, H];

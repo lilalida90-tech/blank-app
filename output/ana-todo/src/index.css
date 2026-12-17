@@ -1288,3 +1288,8 @@ html.modal-open { overflow: hidden; }
 .cp-sync { display: grid; gap: 6px; justify-items: start; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.45); font-size: 13px; } .cp-sync small { opacity: .75; }
 
 .cl-chips button.off { opacity: .45; text-decoration: line-through; }
+
+.cl-tools { position: sticky; top: 6px; z-index: 6; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(245,242,234,.92); backdrop-filter: blur(8px); box-shadow: 0 6px 18px -10px rgba(0,0,0,.4); }
+.cl-tools button { padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(60,80,60,.3); background: #fff; font: inherit; font-size: 14px; }
+.cl-tools button.del:not(:disabled) { background: #d63b3b; color: #fff; border-color: #d63b3b; }
+.cl-tools button:disabled { opacity: .4; }
