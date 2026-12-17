@@ -69,7 +69,7 @@ export default function StaffApp({ user, profile, ChangePassword }) {
   return (
     <>
       <header className="top">
-        <div className="brand">📐 <b>ขอเบิก / ยืมเงิน</b></div>
+        <div className="brand staff-brand"><img className="logo-img" src="./logo.png" alt="Data Design Team" /><b>Data Design Team</b></div>
         <div className="who">
           <b>{profile.nick || name}</b><span>{profile.position || "พนักงาน"}</span>
           <button className="btn ghost sm light" onClick={() => setPwOpen(true)} title="เปลี่ยนรหัสผ่าน">🔑</button>
