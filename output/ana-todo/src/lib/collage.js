@@ -42,7 +42,16 @@ export const STICKERS = [
   { k: "plane", t: "เครื่องบิน", line: true },
   { k: "music", t: "โน้ตเพลง", line: true },
   { k: "moon", t: "พระจันทร์", line: true },
-  { k: "gem", t: "เพชรสีเขียว", line: false }
+  { k: "gem", t: "เพชรสีเขียว", line: false },
+  { k: "dice", t: "ลูกเต๋า", line: false },
+  { k: "sequin", t: "เลื่อมสีน้ำเงิน", line: false },
+  { k: "chrome", t: "ดาวโครเมียม", line: false },
+  { k: "toast", t: "ขนมปังปิ้ง", line: false },
+  { k: "iced", t: "เครื่องดื่มเย็น", line: false },
+  { k: "bow", t: "โบว์", line: false },
+  { k: "clip", t: "คลิปหนีบกระดาษ", line: false },
+  { k: "ticket", t: "ตั๋ว", line: false },
+  { k: "bubble", t: "บับเบิลคำพูด", line: false }
 ];
 const starPath = (g, n, r1, r2) => { for (let i = 0; i < n * 2; i++) { const a = (Math.PI * i) / n - Math.PI / 2, r = i % 2 ? r2 : r1; g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
 export function drawSticker(g, kind, s, color) {
@@ -71,6 +80,15 @@ export function drawSticker(g, kind, s, color) {
     case "music": P(g, (g) => { g.moveTo(-0.3, 0.55); g.lineTo(-0.3, -0.7); g.lineTo(0.6, -0.9); g.lineTo(0.6, 0.35); }); line(0.07); P(g, (g) => g.ellipse(-0.5, 0.58, 0.22, 0.17, 0, 0, 7)); line(0.07); P(g, (g) => g.ellipse(0.4, 0.38, 0.22, 0.17, 0, 0, 7)); line(0.07); break;
     case "moon": P(g, (g) => { g.arc(0, 0, 0.8, 0.9, 5.4); g.arc(0.35, -0.1, 0.62, 5.0, 1.15, true); }); line(0.08); break;
     case "gem": P(g, (g) => { g.moveTo(0, -0.95); g.lineTo(0.5, 0); g.lineTo(0, 0.95); g.lineTo(-0.5, 0); g.closePath(); }); fill("#43d63a", "#d9ffd0"); P(g, (g) => { g.moveTo(0, -0.95); g.lineTo(0.18, 0); g.lineTo(0, 0.95); }); g.fillStyle = "rgba(255,255,255,.3)"; g.fill(); break;
+    case "dice": g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 0.12; g.shadowOffsetY = 0.05; P(g, (g) => { g.moveTo(-0.55, -0.7); g.arcTo(0.7, -0.7, 0.7, 0.7, 0.25); g.arcTo(0.7, 0.7, -0.7, 0.7, 0.25); g.arcTo(-0.7, 0.7, -0.7, -0.7, 0.25); g.arcTo(-0.7, -0.7, 0.7, -0.7, 0.25); g.closePath(); }); g.fillStyle = "#fbfbfb"; g.fill(); g.restore(); g.strokeStyle = "#d8d8d8"; g.lineWidth = 0.04; g.stroke(); g.fillStyle = "#222"; [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 0.12, 0, 7); g.fill(); }); break;
+    case "sequin": P(g, (g) => g.arc(0, 0, 0.75, 0, 7)); { const q = g.createRadialGradient(-0.2, -0.2, 0.05, 0, 0, 0.8); q.addColorStop(0, "#6fa3ff"); q.addColorStop(1, "#1e4fb8"); g.fillStyle = q; g.fill(); } g.strokeStyle = "#173f94"; g.lineWidth = 0.06; g.stroke(); P(g, (g) => g.arc(0, 0, 0.45, 0, 7)); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 0.04; g.stroke(); P(g, (g) => g.arc(0, 0, 0.14, 0, 7)); g.fillStyle = "#e9f0ff"; g.fill(); break;
+    case "chrome": P(g, (g) => starPath(g, 5, 0.95, 0.5)); { const q = g.createLinearGradient(-0.8, -0.8, 0.8, 0.9); q.addColorStop(0, "#f4f4f6"); q.addColorStop(0.45, "#8e919a"); q.addColorStop(0.6, "#d9dbe0"); q.addColorStop(1, "#5f626b"); g.fillStyle = q; g.fill(); } g.strokeStyle = "#4b4e57"; g.lineWidth = 0.05; g.lineJoin = "round"; g.stroke(); break;
+    case "toast": P(g, (g) => { g.moveTo(-0.7, 0.75); g.lineTo(-0.7, -0.05); g.bezierCurveTo(-1, -0.3, -0.9, -0.85, -0.4, -0.85); g.lineTo(0.4, -0.85); g.bezierCurveTo(0.9, -0.85, 1, -0.3, 0.7, -0.05); g.lineTo(0.7, 0.75); g.closePath(); }); fill("#e0a050", "#b5712f"); P(g, (g) => { g.moveTo(-0.52, 0.6); g.lineTo(-0.52, 0); g.bezierCurveTo(-0.8, -0.25, -0.72, -0.68, -0.34, -0.68); g.lineTo(0.34, -0.68); g.bezierCurveTo(0.72, -0.68, 0.8, -0.25, 0.52, 0); g.lineTo(0.52, 0.6); g.closePath(); }); g.fillStyle = "#f6d28f"; g.fill(); g.fillStyle = "#ffe477"; g.fillRect(-0.2, -0.3, 0.4, 0.34); g.strokeStyle = "#e8bf3b"; g.lineWidth = 0.03; g.strokeRect(-0.2, -0.3, 0.4, 0.34); break;
+    case "iced": P(g, (g) => g.arc(0, 0, 0.85, 0, 7)); fill("#b9e24e", "#f3ffd6"); P(g, (g) => g.arc(0, 0, 0.68, 0, 7)); g.strokeStyle = "rgba(255,255,255,.4)"; g.lineWidth = 0.04; g.stroke(); [[-0.3, -0.25, 20], [0.25, -0.3, -15], [0.05, 0.25, 35], [-0.32, 0.3, -30]].forEach(([x, y, r]) => { g.save(); g.translate(x, y); g.rotate((r * Math.PI) / 180); g.fillStyle = "rgba(255,255,255,.55)"; g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 0.025; g.beginPath(); if (g.roundRect) g.roundRect(-0.2, -0.2, 0.4, 0.4, 0.07); else g.rect(-0.2, -0.2, 0.4, 0.4); g.fill(); g.stroke(); g.restore(); }); break;
+    case "bow": P(g, (g) => { g.moveTo(0, 0); g.bezierCurveTo(-0.5, -0.8, -1, -0.6, -0.95, -0.05); g.bezierCurveTo(-1, 0.55, -0.5, 0.7, 0, 0); g.moveTo(0, 0); g.bezierCurveTo(0.5, -0.8, 1, -0.6, 0.95, -0.05); g.bezierCurveTo(1, 0.55, 0.5, 0.7, 0, 0); }); fill("#f3eef6", "#c9bfd2"); P(g, (g) => { g.moveTo(-0.1, 0.1); g.lineTo(-0.45, 0.85); g.lineTo(-0.2, 0.75); g.lineTo(-0.05, 0.95); g.lineTo(0.05, 0.1); g.moveTo(0.1, 0.1); g.lineTo(0.45, 0.85); g.lineTo(0.2, 0.75); g.lineTo(0.05, 0.95); }); fill("#ebe4f0", "#c9bfd2"); P(g, (g) => g.ellipse(0, 0, 0.17, 0.2, 0, 0, 7)); fill("#f8f4fa", "#c9bfd2"); break;
+    case "clip": P(g, (g) => { g.moveTo(0.3, -0.7); g.lineTo(0.3, 0.45); g.arc(0, 0.45, 0.3, 0, Math.PI); g.lineTo(-0.3, -0.45); g.arc(-0.15, -0.45, 0.15, Math.PI, 0); g.lineTo(0.0, 0.35); }); g.strokeStyle = "#9aa0aa"; g.lineWidth = 0.09; g.stroke(); g.strokeStyle = "#e3e6ea"; g.lineWidth = 0.03; g.stroke(); break;
+    case "ticket": P(g, (g) => { g.moveTo(-0.95, -0.5); g.lineTo(0.95, -0.5); g.lineTo(0.95, -0.15); g.arc(0.95, 0, 0.15, -1.5708, 1.5708, true); g.lineTo(0.95, 0.5); g.lineTo(-0.95, 0.5); g.lineTo(-0.95, 0.15); g.arc(-0.95, 0, 0.15, 1.5708, -1.5708, true); g.closePath(); }); fill("#fff1bf", "#e0c36a"); g.setLineDash([0.08, 0.07]); g.strokeStyle = "#caa63e"; g.lineWidth = 0.035; g.beginPath(); g.moveTo(0.45, -0.4); g.lineTo(0.45, 0.4); g.stroke(); g.setLineDash([]); break;
+    case "bubble": g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = 0.1; g.shadowOffsetY = 0.04; P(g, (g) => { g.moveTo(-0.55, -0.55); g.arcTo(0.95, -0.55, 0.95, 0.35, 0.4); g.arcTo(0.95, 0.35, -0.95, 0.35, 0.4); g.lineTo(-0.55, 0.35); g.lineTo(-0.75, 0.8); g.lineTo(-0.3, 0.35); g.arcTo(-0.95, 0.35, -0.95, -0.55, 0.4); g.arcTo(-0.95, -0.55, 0.95, -0.55, 0.4); g.closePath(); }); g.fillStyle = "#fff"; g.fill(); g.restore(); break;
     case "tape": g.rotate(-0.12); g.fillStyle = "rgba(240,225,170,.85)"; g.fillRect(-0.9, -0.3, 1.8, 0.6); g.strokeStyle = "rgba(0,0,0,.08)"; g.lineWidth = 0.03; g.strokeRect(-0.9, -0.3, 1.8, 0.6); break;
     default: break;
   }
