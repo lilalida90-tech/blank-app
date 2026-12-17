@@ -11,6 +11,7 @@ import { fontList, loadMyFonts, addFont, delFont, stkList, stkImage, addStk, del
 const PRESETS = [
   { id: "p1", name: "เช้านี้ 3 ช่อง + คำใหญ่", state: { size: "story", layout: "strip3", pal: "sage", grain: 20, bright: 0, items: [{ type: "tx", text: "trail", x: 0.3, y: 0.1, s: 330, rot: 0, color: "#ffffff", stroke: "", font: "prompt" }, { type: "tx", text: "hike", x: 0.27, y: 0.69, s: 330, rot: 0, color: "#ffffff", stroke: "", font: "prompt" }, { type: "st", kind: "alarm", x: 0.2, y: 0.96, s: 90, rot: 0, color: "#fff" }] } },
   { id: "p2", name: "ลิสต์สิ่งที่ต้องทำ (บับเบิล)", state: { size: "p34", layout: "full", pal: "sage", grain: 10, bright: 0, items: [{ type: "st", kind: "gem", x: 0.5, y: 0.3, s: 90, rot: 0, color: "#fff" }, { type: "tx", text: "drink water", x: 0.25, y: 0.34, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }, { type: "tx", text: "take in the view", x: 0.22, y: 0.46, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }, { type: "tx", text: "go on a hike", x: 0.75, y: 0.4, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }, { type: "tx", text: "read a book", x: 0.76, y: 0.55, s: 90, rot: 0, color: "#222222", stroke: "", font: "prompt", pill: true }] } },
+  { id: "p4", name: "การ์ดค้นหาสถานที่ + กริดรูป", state: { size: "story", layout: "full", pal: "sky", grain: 0, bright: 0, items: [{ type: "sb", text: "ชื่อสถานที่", x: 0.5, y: 0.255, s: 150, rot: 0, color: "#fff", font: "prompt" }, { type: "grid", x: 0.5, y: 0.45, s: 150, rot: 0, color: "#fff", font: "prompt" }, { type: "card", title: "ชื่อสถานที่", sub: "4.5 ★ (12) · ประเภทสถานที่", chips: "ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ", x: 0.5, y: 0.695, s: 150, rot: 0, color: "#fff", font: "prompt" }] } },
   { id: "p3", name: "โพลารอยด์ริมทะเล", state: { size: "story", layout: "polaroid", pal: "sea", grain: 15, bright: 0, items: [{ type: "st", kind: "shell", x: 0.82, y: 0.12, s: 120, rot: 15, color: "#fff" }, { type: "st", kind: "starfish", x: 0.9, y: 0.2, s: 100, rot: 20, color: "#fff" }, { type: "st", kind: "coconut", x: 0.15, y: 0.88, s: 100, rot: 0, color: "#fff" }, { type: "st", kind: "flower", x: 0.25, y: 0.95, s: 80, rot: 0, color: "#fff" }] } }
 ];
 
@@ -59,6 +60,7 @@ export default function Collage() {
   };
   const rmPhoto = (i) => { URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
   const addSt = (kind) => { const it = { id: uid(), type: "st", kind, x: 0.5, y: 0.5, s: 150, rot: 0, color: pal.ac }; setItems((a) => [...a, it]); setSel(it.id); };
+  const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45, cols: 3, rows: 3, asp: 1, gap: 2.5, rad: 18, frame: true, seed: 0 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
   const addTx = () => { const it = { id: uid(), type: "tx", text: T("พิมพ์ข้อความ"), x: 0.5, y: 0.82, s: 160, rot: 0, color: "#ffffff", stroke: "#1c2a22", font: "prompt" }; setItems((a) => [...a, it]); setSel(it.id); };
   const upd = (k, v) => setItems((a) => a.map((i) => (i.id === sel ? { ...i, [k]: v } : i)));
   const delSel = () => { setItems((a) => a.filter((i) => i.id !== sel)); setSel(null); };
@@ -81,7 +83,7 @@ export default function Collage() {
   const pt = (e) => { const r = cv.current.getBoundingClientRect(), [W, H] = SIZES[o.size]; return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, W, H }; };
   const down = (e) => {
     const p = pt(e);
-    const hit = [...items].reverse().find((i) => { const dx = p.x - i.x * p.W, dy = p.y - i.y * p.H; return Math.abs(dx) <= (i.r || 80) && Math.abs(dy) <= (i.type === "tx" ? (i.rh || 80) + 20 : i.r || 80); });
+    const hit = [...items].reverse().find((i) => { const dx = p.x - i.x * p.W, dy = p.y - i.y * p.H; return Math.abs(dx) <= (i.r || 80) && Math.abs(dy) <= (i.type !== "st" ? (i.rh || 80) + 20 : i.r || 80); });
     if (hit) { setSel(hit.id); drag.current = { id: hit.id, dx: hit.x - p.x / p.W, dy: hit.y - p.y / p.H }; cv.current.setPointerCapture(e.pointerId); } else setSel(null);
   };
   const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
@@ -137,6 +139,9 @@ export default function Collage() {
       <div className="cl-stk" data-lenis-prevent>
         {STICKERS.map((s) => <button key={s.k} type="button" onClick={() => addSt(s.k)} aria-label={T(s.t)}><Pv kind={s.k} /></button>)}
         <button type="button" className="txt" onClick={addTx}>Aa<small>{T("ข้อความ")}</small></button>
+        <button type="button" className="txt" onClick={() => addBlk("sb")}>🔍<small>{T("ช่องค้นหา")}</small></button>
+        <button type="button" className="txt" onClick={() => addBlk("grid")}>▦<small>{T("กริดรูป 3×3")}</small></button>
+        <button type="button" className="txt" onClick={() => addBlk("card")}>▭<small>{T("การ์ดสถานที่")}</small></button>
         <button type="button" className="txt" onClick={() => stIn.current.click()}>＋<small>{T("เพิ่มสติกเกอร์")}</small></button>
       </div>
       {mine.length > 0 && (
@@ -154,7 +159,19 @@ export default function Collage() {
       </div>
       <div className="cl-save"><input value={tname} onChange={(e) => setTname(e.target.value)} placeholder={T("ชื่อแม่แบบของฉัน")} aria-label={T("ชื่อแม่แบบของฉัน")} translate="no" /><button type="button" className="btn-pill sm" onClick={saveTpl}>{T("+ บันทึกแบบที่ตกแต่งอยู่")}</button></div>
       {cur && (
-        <fieldset className="cl-sel"><legend>{cur.type === "tx" ? T("ข้อความที่เลือก") : T("สติกเกอร์ที่เลือก")}</legend>
+        <fieldset className="cl-sel"><legend>{cur.type === "tx" ? T("ข้อความที่เลือก") : cur.type === "st" ? T("สติกเกอร์ที่เลือก") : T("ชิ้นส่วนที่เลือก")}</legend>
+          {cur.type === "sb" && <label>{T("ข้อความในช่องค้นหา")}<input value={cur.text} onChange={(e) => upd("text", e.target.value)} translate="no" /></label>}
+          {cur.type === "card" && <><label>{T("ชื่อสถานที่")}<input value={cur.title} onChange={(e) => upd("title", e.target.value)} translate="no" /></label><label>{T("บรรทัดรอง (คะแนน · ประเภท)")}<input value={cur.sub} onChange={(e) => upd("sub", e.target.value)} translate="no" /></label><label>{T("ปุ่มเล็ก 4 ปุ่ม (คั่นด้วย ,)")}<input value={cur.chips} onChange={(e) => upd("chips", e.target.value)} translate="no" /></label></>}
+          {cur.type === "grid" && (<>
+            <label>{T("จำนวนคอลัมน์")}: {cur.cols || 3}<input type="range" min="1" max="6" value={cur.cols || 3} onChange={(e) => upd("cols", +e.target.value)} /></label>
+            <label>{T("จำนวนแถว")}: {cur.rows || 3}<input type="range" min="1" max="6" value={cur.rows || 3} onChange={(e) => upd("rows", +e.target.value)} /></label>
+            <label>{T("ระยะห่างช่อง")}<input type="range" min="0" max="8" step="0.5" value={cur.gap ?? 2} onChange={(e) => upd("gap", +e.target.value)} /></label>
+            <label>{T("มุมมน")}<input type="range" min="0" max="100" value={cur.rad || 0} onChange={(e) => upd("rad", +e.target.value)} /></label>
+            <label>{T("รูปทรงช่อง")}<select value={cur.asp || 1} onChange={(e) => upd("asp", +e.target.value)}><option value="1">{T("จัตุรัส")}</option><option value="0.75">{T("แนวตั้ง 3:4")}</option><option value="1.333">{T("แนวนอน 4:3")}</option><option value="0.5625">{T("แนวตั้ง 9:16")}</option></select></label>
+            <label>{T("ซูมรูปในช่อง")}<input type="range" min="1" max="4" step="0.1" value={cur.zoom || 1} onChange={(e) => upd("zoom", +e.target.value)} /></label>
+            <label className="ck"><input type="checkbox" checked={!!cur.frame} onChange={(e) => upd("frame", e.target.checked)} /> {T("กรอบขาวรอบกริด")}</label>
+            <button type="button" className="btn-pill sm" onClick={() => upd("seed", (cur.seed || 0) + 1)}>{T("สลับลำดับรูป")}</button>
+            <p className="cp-note">{T("ช่องกริดใช้รูปที่เลือกไว้ ถ้ามีรูปเดียวจะครอปเป็นหลายมุมให้ ปรับซูมเพื่อให้เห็นรูปมากขึ้นหรือน้อยลง")}</p></>)}
           {cur.type === "tx" && <label>{T("ข้อความ")}<textarea rows="2" value={cur.text} onChange={(e) => upd("text", e.target.value)} translate="no" /></label>}
           <label>{T("ขนาด")}<input type="range" min="40" max="420" value={cur.s} onChange={(e) => upd("s", +e.target.value)} /></label>
           <label>{T("หมุน")}<input type="range" min="-180" max="180" value={cur.rot} onChange={(e) => upd("rot", +e.target.value)} /></label>

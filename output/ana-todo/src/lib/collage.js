@@ -6,7 +6,7 @@ export const LAYOUTS = [
   { k: "polaroid", t: "โพลารอยด์", n: 3 },
   { k: "full", t: "ภาพเต็ม + ลายเส้นวาดมือ", n: 1 },
   { k: "circle", t: "วงกลม + ข้อความสตอรี่", n: 1 },
-  { k: "tiles", t: "ช่องหมากรุก", n: 2 },
+  { k: "tiles", t: "สลับช่องหมากรุก (ฟ้า/พื้นน้ำ)", n: 2 },
   { k: "strip3", t: "3 ช่องตั้งต่อกัน (ไม่มีขอบ)", n: 3 },
   { k: "clear", t: "เฉพาะข้อความ (พื้นโปร่งใส)", n: 0 }
 ];
@@ -126,29 +126,34 @@ export function drawCollage(canvas, o) {
   if (L === "full") {
     if (im(0)) cover(g, im(0), 0, 0, W, H, fo(0).x, fo(0).y);
   } else if (L === "stack2") {
-    const w = W * 0.74, h = H * 0.32;
-    frame(g, im(0), W * 0.42, H * 0.3, w, h, -3, { fx: fo(0).x, fy: fo(0).y, back: { c: o.ac, dx: 38 * u, dy: 38 * s, rot: 0 } });
-    frame(g, im(1), W * 0.58, H * 0.68, w, h, 2.5, { fx: fo(1).x, fy: fo(1).y, back: { c: o.ac, dx: -38 * u, dy: 38 * s, rot: 0 } });
+    const m = H * 0.07, h = (H - m * 3) / 2, w = W * 0.78;
+    frame(g, im(0), W * 0.46, m + h / 2, w, h, -2, { fx: fo(0).x, fy: fo(0).y, back: { c: o.ac, dx: 34 * u, dy: 34 * s, rot: 0 } });
+    frame(g, im(1), W * 0.54, m * 2 + h * 1.5, w, h, 2, { fx: fo(1).x, fy: fo(1).y, back: { c: o.ac, dx: -34 * u, dy: 34 * s, rot: 0 } });
   } else if (L === "stack3") {
-    const w = W * 0.62, h = H * (o.size === "story" ? 0.25 : 0.2);
-    [[0.34, 0.2, -4], [0.66, 0.5, 3.5], [0.38, 0.8, -2]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { fx: fo(i).x, fy: fo(i).y, border: 8, back: i === 1 ? { c: o.ac, dx: 30 * u, dy: 30 * s, rot: 0 } : null }));
+    const h = H * 0.3, w = W * 0.76;
+    [[0.4, -2, 0.17], [0.6, 2, 0.5], [0.42, -1.5, 0.83]].forEach(([x, r, y], i) => frame(g, im(i), W * x, H * y, w, h, r, { fx: fo(i).x, fy: fo(i).y, border: 10, back: i === 1 ? { c: o.ac, dx: 28 * u, dy: 28 * s, rot: 0 } : null }));
   } else if (L === "polaroid") {
-    const w = W * 0.58, h = w * 1.2;
-    [[0.36, 0.22, -7], [0.66, 0.5, 6], [0.4, 0.78, -3]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { polaroid: true, fx: fo(i).x, fy: fo(i).y }));
+    const w = Math.min(W * 0.54, (H * 0.34) / 1.18), h = w * 1.18;
+    [[0.37, 0.21, -6], [0.63, 0.5, 5], [0.39, 0.79, -3]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { polaroid: true, fx: fo(i).x, fy: fo(i).y }));
   } else if (L === "circle") {
-    const r = W * 0.36, cx = W / 2, cy = H * 0.4;
-    g.fillStyle = o.ac; g.beginPath(); g.arc(cx + 24 * u, cy + 24 * u, r + 14 * u, 0, 7); g.fill();
-    g.save(); g.shadowColor = "rgba(0,0,0,.25)"; g.shadowBlur = 30; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore();
-    g.save(); g.beginPath(); g.arc(cx, cy, r - 10 * u, 0, 7); g.clip(); if (im(0)) cover(g, im(0), cx - r, cy - r, r * 2, r * 2, fo(0).x, fo(0).y); g.restore();
+    const r = W * 0.4, cx = W / 2, cy = H * 0.4;
+    g.strokeStyle = o.ac; g.lineWidth = 6 * u; g.beginPath(); g.arc(cx, cy, r + 40 * u, 0, 7); g.stroke();
+    g.fillStyle = o.ac; g.beginPath(); g.arc(cx + 26 * u, cy + 26 * u, r + 8 * u, 0, 7); g.fill();
+    g.save(); g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 36; g.shadowOffsetY = 12; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore();
+    g.save(); g.beginPath(); g.arc(cx, cy, r - 12 * u, 0, 7); g.clip(); if (im(0)) cover(g, im(0), cx - r, cy - r, r * 2, r * 2, fo(0).x, fo(0).y); g.restore();
+    if (o.imgs.length > 1) { const r2 = W * 0.17, x2 = cx + W * 0.27, y2 = cy + r * 0.92; g.save(); g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 24; g.beginPath(); g.arc(x2, y2, r2 + 9 * u, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore(); g.save(); g.beginPath(); g.arc(x2, y2, r2, 0, 7); g.clip(); cover(g, im(1), x2 - r2, y2 - r2, r2 * 2, r2 * 2, fo(1).x, fo(1).y); g.restore(); }
   } else if (L === "strip3") {
     const ph = H / 3;
     for (let i = 0; i < 3; i++) { const fy = o.imgs.length < 3 ? [15, 50, 85][i] : fo(i).y; if (im(i)) cover(g, im(i), 0, i * ph, W, ph + 1, fo(i).x, fy); else { g.fillStyle = i % 2 ? o.ac : "rgba(0,0,0,.1)"; g.fillRect(0, i * ph, W, ph + 1); } }
   } else if (L === "tiles") {
-    const cols = 2, rows = o.size === "story" ? 4 : 3, tw = W / cols, th = H / rows;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const photo = (r + c) % 2 === 0, x = c * tw, y = r * th;
-      if (photo) { const idx = Math.floor((r * cols + c) / 2); if (im(idx)) cover(g, im(idx), x, y, tw, th, fo(idx).x, fo(idx).y); else { g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(x, y, tw, th); } }
-      else { g.fillStyle = (r + c) % 4 === 1 ? o.ac : o.bg; g.fillRect(x, y, tw, th); }
+    const hh = H / 2, sd = W * 0.62, t = sd / 2, x0 = (W - sd) / 2, y0 = (H - sd) / 2, two = o.imgs.length < 2;
+    const A = (x, y, w2, h2) => { if (im(0)) cover(g, im(0), x, y, w2, h2, fo(0).x, two ? 20 : fo(0).y); else { g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x, y, w2, h2); } };
+    const B = (x, y, w2, h2) => { const k = two ? 0 : 1; if (im(k)) cover(g, im(k), x, y, w2, h2, fo(k).x, two ? 80 : fo(k).y); else { g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(x, y, w2, h2); } };
+    A(0, 0, W, hh); B(0, hh, W, hh + 1);
+    for (let r2 = 0; r2 < 2; r2++) for (let c2 = 0; c2 < 2; c2++) {
+      if ((r2 + c2) % 2) continue;
+      const x = x0 + c2 * t, y = y0 + r2 * t, top = y + t / 2 < hh;
+      (top ? B : A)(x, y, t, t);
     }
   }
   // เกรน + ความสว่าง
@@ -158,6 +163,36 @@ export function drawCollage(canvas, o) {
   (o.items || []).forEach((it) => {
     g.save(); g.translate(it.x * W, it.y * H); g.rotate((it.rot * Math.PI) / 180);
     if (it.type === "st") { if (it.kind === "img") { const im2 = it.img || (o.stk && o.stk[it.sid]); if (im2) { const k = (it.s * u * 2) / Math.max(im2.naturalWidth, im2.naturalHeight); const w = im2.naturalWidth * k, h = im2.naturalHeight * k; g.drawImage(im2, -w / 2, -h / 2, w, h); it.r = Math.max(w, h) / 2; } else it.r = 40; } else { drawSticker(g, it.kind, it.s * u, it.color); it.r = it.s * u * 0.9; } }
+    else if (it.type === "sb") {
+      const w = it.s * u * 4.2, h = w * 0.15; it.r = w / 2; it.rh = h / 2;
+      g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = h * 0.3; g.shadowOffsetY = h * 0.08; g.fillStyle = "#fff"; rr(g, -w / 2, -h / 2, w, h, h / 2); g.fill(); g.restore();
+      g.strokeStyle = "#444"; g.lineWidth = h * 0.07; g.lineCap = "round"; g.beginPath(); g.arc(-w / 2 + h * 0.6, -h * 0.04, h * 0.17, 0, 7); g.moveTo(-w / 2 + h * 0.72, h * 0.08); g.lineTo(-w / 2 + h * 0.86, h * 0.22); g.stroke();
+      g.fillStyle = "#222"; g.font = `500 ${h * 0.36}px ${fontOf(it.font)}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(it.text || "", -w / 2 + h * 1.15, 0);
+      g.beginPath(); g.moveTo(w / 2 - h * 0.85, -h * 0.15); g.lineTo(w / 2 - h * 0.55, h * 0.15); g.moveTo(w / 2 - h * 0.55, -h * 0.15); g.lineTo(w / 2 - h * 0.85, h * 0.15); g.stroke();
+    } else if (it.type === "grid") {
+      const cols = it.cols || 3, rows = it.rows || 3, asp = it.asp || 1, w = it.s * u * 4.1, gap = (w * (it.gap ?? 2)) / 100, pad = it.frame ? w * 0.025 : 0;
+      const tw = (w - pad * 2 - gap * (cols - 1)) / cols, th = tw / asp, tot = rows * th + gap * (rows - 1) + pad * 2;
+      it.r = w / 2; it.rh = tot / 2;
+      const n = o.imgs.length, rad = Math.min(tw, th) / 2 * ((it.rad || 0) / 100), z = it.zoom || (n >= cols * rows ? 1 : n >= 3 ? 1.4 : 2.2);
+      g.save();
+      if (it.frame) { g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = tw * 0.2; g.fillStyle = "#fff"; rr(g, -w / 2, -tot / 2, w, tot, Math.min(rad + pad, 60)); g.fill(); g.shadowColor = "transparent"; }
+      else { g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = tw * 0.15; }
+      for (let r2 = 0; r2 < rows; r2++) for (let c2 = 0; c2 < cols; c2++) {
+        const x = -w / 2 + pad + c2 * (tw + gap), y = -tot / 2 + pad + r2 * (th + gap), k = r2 * cols + c2, ph = n ? o.imgs[(k + (it.seed || 0)) % n] : null;
+        g.save(); rr(g, x, y, tw, th, rad); g.fillStyle = "#ccd5cc"; g.fill(); g.clip(); g.shadowColor = "transparent";
+        if (ph) { const iw = ph.naturalWidth || ph.width, ih = ph.naturalHeight || ph.height, sw = Math.min(iw, ih * asp) / z, sh = sw / asp, many = n >= cols * rows || n >= 3, fx = many ? 0.5 : (((k + (it.seed || 0)) * 37) % 100) / 100, fy = many ? 0.5 : (((k + (it.seed || 0)) * 53 + 20) % 100) / 100; g.drawImage(ph, (iw - sw) * fx, (ih - sh) * fy, sw, sh, x, y, tw, th); }
+        g.restore();
+      }
+      g.restore();
+    } else if (it.type === "card") {
+      const w = it.s * u * 4.1, h = w * 0.5; it.r = w / 2; it.rh = h / 2;
+      g.save(); g.shadowColor = "rgba(0,0,0,.2)"; g.shadowBlur = h * 0.1; g.fillStyle = "#fff"; rr(g, -w / 2, -h / 2, w, h, h * 0.12); g.fill(); g.restore();
+      g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#1c1c1c"; g.font = `700 ${h * 0.13}px ${fontOf(it.font)}`; g.fillText(it.title || "", -w / 2 + w * 0.05, -h / 2 + h * 0.2);
+      g.fillStyle = "#555"; g.font = `400 ${h * 0.085}px ${fontOf(it.font)}`; g.fillText(it.sub || "", -w / 2 + w * 0.05, -h / 2 + h * 0.4);
+      const chips = (it.chips || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 4); let fz = h * 0.085; const wOf = (z) => { g.font = `500 ${z}px ${fontOf(it.font)}`; return chips.reduce((a, t) => a + g.measureText(t).width + z * 2.8 + z * 0.7, 0); }; while (fz > h * 0.04 && wOf(fz) > w * 0.9) fz -= 1; g.font = `500 ${fz}px ${fontOf(it.font)}`;
+      let cx = -w / 2 + w * 0.05; const cy = h / 2 - h * 0.25, ch = h * 0.2;
+      chips.forEach((t, i) => { const cw = g.measureText(t).width + fz * 2.8; g.fillStyle = i === 0 ? "#dbe8fb" : "#fff"; rr(g, cx, cy - ch / 2, cw, ch, ch / 2); g.fill(); g.strokeStyle = "#8fa6c8"; g.lineWidth = 2; g.stroke(); g.fillStyle = "#1c1c1c"; g.fillText(t, cx + fz * 1.4, cy); cx += cw + fz * 0.7; });
+    }
     else {
       const fs = it.s * u * 0.5; g.font = `700 ${fs}px ${fontOf(it.font)}`; g.textAlign = "center"; g.textBaseline = "middle";
       const lines = (it.text || "").split("\n"); const lh = fs * 1.15; let mw = 0;
