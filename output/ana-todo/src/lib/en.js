@@ -7,6 +7,8 @@ export const DICT = {
   "เมนูหมวด": "Sections",
   "เลือกภาษา": "Language",
   "ซ่อนแถบเมนู": "Hide menu",
+  "อัปโหลดรูปขึ้นออนไลน์ไม่สำเร็จ": "Photo upload failed",
+  "รูปออนไลน์ {a}": "online photos {a}",
   "ตรวจว่าออนไลน์มีกี่รายการ": "Check how many items are online",
   "ออนไลน์มี {a} รายการ": "{a} items online",
   "ดึงข้อมูลจากออนไลน์มาแทนที่เครื่องนี้": "Pull online data to replace this device",

@@ -60,6 +60,7 @@ let db = null;
 const timers = {}, dirty = {};
 const hm = () => { const d = new Date(); return z(d.getHours()) + ":" + z(d.getMinutes()); };
 
+export async function fetchPhoto(id) { if (!__STANDALONE__) return true; try { return await (await import("./backend-firebase.js")).fetchPhoto(id); } catch (e) { return false; } }
 export const cloudDoc = (k) => (db ? db.doc("app/" + k) : null);
 export function adoptRemote(k, d) { S[k] = clone(d); norm(k); cacheLocal(); emit(); }
 
