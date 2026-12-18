@@ -3,7 +3,7 @@ import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { todayISO, uid, monthLabel, monthOf } from "../core/logic.js";
 import PlaceMap from "./PlaceMap.jsx";
-import { PROVINCES, WORK_KINDS, STAGES, daysSince, lastVisitOf, visitState, visitText, openUrl, navUrl, landUrlOf, parseMapUrl } from "../core/places.js";
+import { PROVINCES, WORK_KINDS, STAGES, daysSince, lastVisitOf, visitState, visitText, openUrl, navUrl, embedUrl, landUrlOf, parseMapUrl } from "../core/places.js";
 import { SITE_STATUS, dayName, shortDate, longToday, withOverdue, logsFromCSV, nameFromFile, toCSV, shrinkPhoto, cyclesOf, cutoffsOf } from "../core/site.js";
 
 const P = "site_projects", L = "site_logs", PH = "site_photos";
@@ -256,6 +256,7 @@ function ProjectView({ p, logs, owners, defOwner, month, setMonth, onEdit }) {
         </div>
       </div>
 
+      {(p.mapUrl || p.district) && <details className="card noprint att-box"><summary><b>🗺️ ดูแผนที่ตำแหน่งบ้าน</b></summary><iframe className="mm-frame" title="แผนที่หน้างาน" src={embedUrl(p)} loading="lazy" /></details>}
       <Attach p={p} />
       <div className="card noprint site-form">
         <h3>{editId ? "แก้ไขบันทึก" : "บันทึกการเข้าหน้างาน"}</h3>

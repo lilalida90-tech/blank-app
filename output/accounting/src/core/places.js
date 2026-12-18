@@ -35,3 +35,10 @@ export function lateReport(rows, limit) {
   late.forEach((r, i) => L.push(`${i + 1}. ${r.p.name} (${[r.p.district, r.p.province].filter(Boolean).join(" ") || "-"}) — ${visitText(r.days)}${r.p.stage ? ` · ${r.p.stage}` : ""}${r.p.nextAppt ? ` · นัด ${r.p.nextAppt}` : ""}`));
   return L.join("\n");
 }
+
+// ฝังแผนที่ Google: หมุดเดียว (ไม่ต้องใช้คีย์) และ My Maps (แปลงลิงก์แชร์เป็นลิงก์ฝัง)
+export const embedUrl = (p) => `https://www.google.com/maps?q=${encodeURIComponent(q(p))}&z=16&output=embed`;
+export function myMapsEmbed(u) {
+  const m = String(u || "").match(/[?&]mid=([\w-]+)/);
+  return m ? `https://www.google.com/maps/d/embed?mid=${m[1]}` : "";
+}
