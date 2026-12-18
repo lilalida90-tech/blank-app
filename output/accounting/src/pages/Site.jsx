@@ -6,7 +6,7 @@ import { PROVINCES, WORK_KINDS, STAGES, daysSince, lastVisitOf, visitState, visi
 import { SITE_STATUS, dayName, shortDate, longToday, withOverdue, logsFromCSV, nameFromFile, toCSV, shrinkPhoto, cyclesOf, cutoffsOf } from "../core/site.js";
 
 const P = "site_projects", L = "site_logs", PH = "site_photos";
-const blankProject = () => ({ id: "s" + uid(), name: "", jobType: "", address: "", note: "", maxPerWeek: "", active: true, kinds: [], province: "", district: "", mapUrl: "", landUrl: "", stage: "", progress: "", nextAppt: "", nextApptNote: "", lastVisit: "" });
+export const blankProject = () => ({ id: "s" + uid(), name: "", jobType: "", address: "", note: "", maxPerWeek: "", active: true, kinds: [], province: "", district: "", mapUrl: "", landUrl: "", stage: "", progress: "", nextAppt: "", nextApptNote: "", lastVisit: "" });
 
 export default function Site() {
   const { users, me, toast } = useApp();
@@ -110,7 +110,7 @@ export default function Site() {
   );
 }
 
-function ProjectForm({ p, onSave, onCancel, onDelete }) {
+export function ProjectForm({ p, onSave, onCancel, onDelete }) {
   const [f, setF] = useState(p);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   return (
