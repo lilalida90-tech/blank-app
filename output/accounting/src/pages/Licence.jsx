@@ -177,6 +177,9 @@ service cloud.firestore {
     match /site_photos/{id} {
       allow read, write: if isAdmin() || isApprover();
     }
+    match /store_items/{id} {
+      allow read, write: if isAdmin() || isApprover();
+    }
   }
 }`;
 

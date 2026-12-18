@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { uid, todayISO, thaiDate, addMonth, monthOf, monthLabel } from "../core/logic.js";
-import { TASK_STATUS, VIA, EVENT_KINDS, isClosed, isWorkEvent, readTodoBackup, cleanedBackup } from "../core/secretary.js";
+import { TASK_STATUS, VIA, EVENT_KINDS, isClosed, isWorkEvent, readTodoBackup, cleanedBackup, statusOf, groupOf, taskCounts, taskMonths, buildTaskReport } from "../core/secretary.js";
 import { dayName } from "../core/site.js";
 import { HOL, holidayDates } from "../core/announce.js";
 
@@ -51,6 +51,8 @@ function Tasks({ tasks, role, me, bossName, myName }) {
   const [f, setF] = useState(() => blankTask(role === "approver" ? myName : bossName, role === "approver" ? "ในระบบ" : "บอกปากเปล่า"));
   const [edit, setEdit] = useState(null);
   const [show, setShow] = useState("open");
+  const [rep, setRep] = useState(false);
+  const cnt = taskCounts(tasks);
   const [q, setQ] = useState("");
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const add = async (e) => {
@@ -61,7 +63,7 @@ function Tasks({ tasks, role, me, bossName, myName }) {
   };
   const setStatus = (t, status) => backend().put(T, t.id, { ...t, status, done: status === "เสร็จแล้ว", doneAt: status === "เสร็จแล้ว" ? todayISO() : t.doneAt || "" });
   const del = async (t) => { if (confirm(`ลบงาน “${t.text}”?`)) await backend().del(T, t.id); };
-  const list = tasks.filter((t) => (show === "all" || (show === "open" ? !isClosed(t) : isClosed(t))) && (!q || [t.text, t.note, t.problem, t.from].some((v) => String(v || "").includes(q))))
+  const list = tasks.filter((t) => (show === "all" || groupOf(t) === show) && (!q || [t.text, t.note, t.problem, t.from].some((v) => String(v || "").includes(q))))
     .sort((a, b) => (show === "open" ? (a.due || "9999").localeCompare(b.due || "9999") || (b.priority === "ด่วน") - (a.priority === "ด่วน") : (b.date || "").localeCompare(a.date || "")));
 
   return (
@@ -80,8 +82,22 @@ function Tasks({ tasks, role, me, bossName, myName }) {
         <button className="btn primary">＋ เพิ่มงาน</button>
       </form>
 
+      <div className="stat3">
+        {[["open", "ค้างอยู่", "⏳", "ยังไม่เริ่ม + กำลังทำ + เลื่อน"], ["done", "เสร็จสิ้น", "✅", "เสร็จแล้ว"], ["cancel", "ยกเลิก", "🚫", "งานที่ยกเลิก"]].map(([k, l, ic, sub]) => (
+          <button key={k} className={`stat3-box s-${k} ${show === k ? "on" : ""}`} onClick={() => setShow(show === k ? "all" : k)}>
+            <span className="s3-ic">{ic}</span><b>{cnt[k]}</b><span>{l}</span><small>{sub}</small>
+          </button>
+        ))}
+      </div>
+      <TaskChart tasks={tasks} cnt={cnt} />
+      <div className="card">
+        <div className="row-between"><h3 style={{ margin: 0 }}>📝 รายงานงานค้าง (คัดลอกส่งไลน์)</h3>
+          <div className="inline"><button className="btn sm" onClick={() => setRep(!rep)}>{rep ? "ซ่อน" : "แสดงข้อความ"}</button>
+            <button className="btn primary sm" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(buildTaskReport(tasks, todayISO(), thaiDate, daysTo)); toast("คัดลอกรายงานแล้ว"); }}>📋 คัดลอก</button></div></div>
+        {rep && <textarea className="rep-text" readOnly rows={Math.min(18, cnt.open + 6)} value={buildTaskReport(tasks, todayISO(), thaiDate, daysTo)} onFocus={(e) => e.target.select()} />}
+      </div>
       <div className="card filters">
-        <div className="seg">{[["open", "ค้างอยู่"], ["done", "เสร็จ/ยกเลิก"], ["all", "ทั้งหมด"]].map(([k, l]) => <button key={k} className={show === k ? "on" : ""} onClick={() => setShow(k)}>{l}</button>)}</div>
+        <div className="seg">{[["open", "ค้างอยู่"], ["done", "เสร็จสิ้น"], ["cancel", "ยกเลิก"], ["all", "ทั้งหมด"]].map(([k, l]) => <button key={k} className={show === k ? "on" : ""} onClick={() => setShow(k)}>{l}</button>)}</div>
         <input type="search" placeholder="🔍 ค้นหางาน" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="muted small">{list.length} งาน</span>
       </div>
@@ -113,6 +129,28 @@ function Tasks({ tasks, role, me, bossName, myName }) {
         })}
       </div>
     </>
+  );
+}
+function TaskChart({ tasks, cnt }) {
+  const total = tasks.length || 1;
+  const segs = [["open", "ค้างอยู่", "var(--brand2)"], ["done", "เสร็จสิ้น", "#2e9e6b"], ["cancel", "ยกเลิก", "#9aa7b4"]];
+  const months = taskMonths(tasks, todayISO().slice(0, 7));
+  const mx = Math.max(1, ...months.flatMap((m) => [m.added, m.done]));
+  const stat = TASK_STATUS.map((s) => [s, cnt.byStatus[s] || 0]);
+  return (
+    <div className="card">
+      <h3>📊 สรุปงานที่สั่ง</h3>
+      <div className="stackbar" role="img" aria-label="สัดส่วนสถานะงาน">{segs.map(([k, , c]) => cnt[k] > 0 && <span key={k} style={{ width: (cnt[k] / total * 100) + "%", background: c }}>{cnt[k]}</span>)}</div>
+      <div className="legend">{segs.map(([k, l, c]) => <span key={k}><i style={{ background: c }} />{l} {cnt[k]} ({Math.round(cnt[k] / total * 100)}%)</span>)}</div>
+      <div className="grid2" style={{ marginTop: ".8em" }}>
+        <div><div className="muted small">แยกตามสถานะ</div>
+          <ul className="hbars">{stat.map(([s, n]) => <li key={s}><span className="hb-l">{s}</span><div className="hb-track"><span className="hb-bar" style={{ width: (n / total * 100) + "%" }} /></div><b>{n}</b></li>)}</ul></div>
+        <div><div className="muted small">รายเดือน: สั่ง ▮ / เสร็จ ▮</div>
+          <div className="mbars">{months.map((m) => (
+            <div key={m.k} className="mb"><div className="mb-cols"><i className="a" style={{ height: (m.added / mx * 100) + "%" }} title={`สั่ง ${m.added}`} /><i className="d" style={{ height: (m.done / mx * 100) + "%" }} title={`เสร็จ ${m.done}`} /></div>
+              <small>{m.added}/{m.done}</small><small>{monthLabel(m.k).split(" ")[0]}</small></div>))}</div></div>
+      </div>
+    </div>
   );
 }
 function TaskEdit({ t, setT, onDone }) {
