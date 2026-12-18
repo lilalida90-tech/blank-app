@@ -3,6 +3,7 @@ import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { todayISO } from "../core/logic.js";
 import { shrinkPhoto } from "../core/site.js";
+import { KindTag } from "./Site.jsx";
 import { myMapsEmbed, PROVINCES, LATE_DAYS, daysSince, lastVisitOf, visitState, visitText, openUrl, navUrl, routeUrl, lateReport } from "../core/places.js";
 
 // มุมมอง "แผนที่งาน": แยกจังหวัด/อำเภอ เรียงตามที่ไม่ได้ไปนานสุด
@@ -38,8 +39,8 @@ export default function PlaceMap({ projects, byProject, onPick, onAdd, onEdit, o
       <li className={`pm-row v-${st}`}>
         <input type="checkbox" checked={!!chk[r.p.id]} onChange={(e) => setChk((c) => ({ ...c, [r.p.id]: e.target.checked }))} aria-label="เลือกเข้าเส้นทาง" />
         <div className="grow">
-          <button className="link-btn" onClick={() => onPick(r.p.id)}><b>{r.p.name}</b></button>
-          <div className="small muted">{[r.p.district, (r.p.kinds || []).join("+"), r.p.stage].filter(Boolean).join(" · ")}</div>
+          <button className="link-btn" onClick={() => onPick(r.p.id)}><b>{r.p.name}</b></button> <KindTag p={r.p} />
+          <div className="small muted">{[r.p.district, r.p.stage].filter(Boolean).join(" · ")}</div>
           {r.p.nextAppt && <div className="small">📅 นัด {r.p.nextAppt}{r.p.nextApptNote ? ` · ${r.p.nextApptNote}` : ""}</div>}
         </div>
         <span className={`pm-days d-${st}`}>{st === "bad" ? "⚠️ " : st === "warn" ? "⏰ " : ""}{visitText(r.days)}</span>
