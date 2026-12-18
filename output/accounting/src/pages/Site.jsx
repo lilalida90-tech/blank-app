@@ -88,7 +88,7 @@ export default function Site() {
             return (
               <li key={p.id}>
                 <button className={cur && cur.id === p.id ? "on" : ""} onClick={() => { setSel(p.id); setEditP(null); setMonth((p.cutoffs || []).length ? "c" + p.cutoffs.length : "ALL"); }}>
-                  <b>{p.name}</b>{p.active === false && <span className="pill">ปิดงาน</span>}
+                  <b>{p.name}</b><KindTag p={p} />{p.active === false && <span className="pill">ปิดงาน</span>}
                   <span className="muted small">{p.jobType || "-"} · {ls.length} ครั้ง{last && ` · ล่าสุด ${shortDate(last)}`}</span>
                   {p.active !== false && <span className={`small pm-days d-${visitState(dd)}`}>{visitText(dd)}{p.province ? ` · ${p.district || p.province}` : ""}</span>}
                 </button>
@@ -127,7 +127,12 @@ export function ProjectForm({ p, onSave, onCancel, onDelete }) {
         <label className="span2">ข้อความเงื่อนไข (แสดงสีแดงใต้หัวกระดาษ)<input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="เช่น หากเรียกให้เข้าหน้างานเกิน 2 วัน (วันที่ 3 เป็นต้นไป) คิดค่าใช้จ่ายเพิ่มตามจำนวนวัน" /></label>
         <div className="span2 place-box">
           <b>📍 สถานที่ลูกค้า / บ้านที่จะสร้าง</b>
-          <div className="inline wrap">{WORK_KINDS.map((k) => <label key={k} className="radio"><input type="checkbox" checked={(f.kinds || []).includes(k)} onChange={(e) => set("kinds", e.target.checked ? [...(f.kinds || []), k] : (f.kinds || []).filter((x) => x !== k))} /> {k}</label>)}</div>
+          <label>ประเภทงาน
+            <select value={(f.kinds || []).join("+")} onChange={(e) => set("kinds", e.target.value ? e.target.value.split("+") : [])}>
+              <option value="">— เลือกประเภทงาน —</option>
+              {WORK_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+              <option value={WORK_KINDS.join("+")}>{WORK_KINDS.join(" + ")} (ทั้งสองอย่าง)</option>
+            </select></label>
           <div className="grid2">
             <label>จังหวัด<select value={f.province || ""} onChange={(e) => { set("province", e.target.value); set("district", ""); }}><option value="">—</option>{Object.keys(PROVINCES).map((k) => <option key={k}>{k}</option>)}</select></label>
             <label>อำเภอ<select value={f.district || ""} onChange={(e) => set("district", e.target.value)}><option value="">—</option>{(PROVINCES[f.province] || []).map((k) => <option key={k}>{k}</option>)}</select></label>
@@ -388,4 +393,8 @@ function Attach({ p }) {
       {big && <div className="lightbox" onClick={() => setBig("")} role="dialog"><img src={big} alt="" /></div>}
     </details>
   );
+}
+
+export function KindTag({ p }) {
+  return <>{(p.kinds || []).map((k) => <span key={k} className={`kind-tag ${k === "รับเหมา" ? "k-build" : "k-draw"}`}>{k}</span>)}</>;
 }
