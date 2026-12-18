@@ -3,8 +3,7 @@ import { useApp } from "../App.jsx";
 import Attachments, { StagedFiles, uploadFiles } from "./Attachments.jsx";
 import {
   TYPES, TYPE_KEYS, PAY_BY, todayISO, nextDocNo, docPrefix, guessCat, num, money, uid,
-  apStatus, advStatus, recvCat, ownerFor, PC_KINDS, isDebtKind, catProblem, thaiDate, sortEntries, partyOf, UNCAT, STATUS
-} from "../core/logic.js";
+  apStatus, advStatus, recvCat, ownerFor, PC_KINDS, isDebtKind, catProblem, thaiDate, sortEntries, partyOf, UNCAT, STATUS, BANKS } from "../core/logic.js";
 
 const blankLine = () => ({ k: uid(), desc: "", qty: "", amount: "", cat: "", auto: true });
 let lastDate = todayISO();
@@ -15,7 +14,7 @@ export default function Entry({ draft }) {
   const [staged, setStaged] = useState([]);
   const [learn, setLearn] = useState(true);
   const editing = draft && draft.mode === "edit";
-  const [h, setH] = useState(() => draft ? { ...draft.header } : { type: lastType, date: lastDate, company: "", payee: "", ref: "", payBy: "", remark: "" });
+  const [h, setH] = useState(() => draft ? { ...draft.header } : { type: lastType, date: lastDate, company: "", payee: "", ref: "", payBy: "", payBank: "", payDate: "", chqNo: "", remark: "" });
   const [lines, setLines] = useState(() => draft && draft.lines.length ? draft.lines.map((l) => ({ k: uid(), auto: !l.cat, ...l })) : [blankLine()]);
   const [manualNo, setManualNo] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -159,7 +158,7 @@ export default function Entry({ draft }) {
       id: ids[i] || "e" + uid(),
       date: h.date, type: h.type, docNo: docNo.trim(), line: i + 1,
       company: h.company.trim(), payee: h.payee.trim(), desc: l.desc.trim(), qty: num(l.qty) || "",
-      cat: l.cat || "", ref: h.ref.trim(), payBy: h.payBy,
+      cat: l.cat || "", ref: h.ref.trim(), payBy: h.payBy, payBank: h.payBy === "เงินสด" ? "" : (h.payBank || "").trim(), payDate: h.payBy === "โอน" ? h.payDate || "" : "", chqNo: h.payBy === "เช็ค" ? (h.chqNo || "").trim() : "",
       rec: T.side === "rec" ? num(l.amount) : 0, paid: T.side === "rec" ? 0 : num(l.amount),
       remark: i === 0 ? h.remark.trim() : (l.remark || ""), ts: ts0 + i, ...stamp,
       // พนักงานเห็นรายการของตัวเอง (เบิก/ยืม เคลียร์ คืนเงิน)
@@ -237,9 +236,16 @@ export default function Entry({ draft }) {
           </label>
           <label>ชำระโดย
             <div className="seg">
-              {PAY_BY.map((p) => <button type="button" key={p} className={h.payBy === p ? "on" : ""} onClick={() => setHead("payBy", h.payBy === p ? "" : p)}>{p}</button>)}
+              {PAY_BY.map((p) => <button type="button" key={p} className={h.payBy === p ? "on" : ""} onClick={() => { const v = h.payBy === p ? "" : p; setH((x) => ({ ...x, payBy: v, payBank: v && v !== "เงินสด" ? x.payBank || localStorage.getItem("last-bank") || "" : "", payDate: v === "โอน" ? x.payDate || x.date : x.payDate })); }}>{p}</button>)}
             </div>
           </label>
+          {(h.payBy === "โอน" || h.payBy === "เช็ค") && <>
+            <label>ธนาคาร (เลือกจากรายการหรือพิมพ์เอง)
+              <input list="dl-bank" value={h.payBank || ""} onChange={(e) => { setHead("payBank", e.target.value); localStorage.setItem("last-bank", e.target.value); }} placeholder="เช่น กสิกรไทย" />
+              <datalist id="dl-bank">{BANKS.map((b) => <option key={b} value={b} />)}</datalist></label>
+            {h.payBy === "โอน" ? <label>วันที่โอน<input type="date" value={h.payDate || ""} onChange={(e) => setHead("payDate", e.target.value)} /></label>
+              : <label>เลขที่เช็ค<input value={h.chqNo || ""} onChange={(e) => setHead("chqNo", e.target.value)} /></label>}
+          </>}
         </div>
 
         {!editing && hist.top.length > 0 && (
