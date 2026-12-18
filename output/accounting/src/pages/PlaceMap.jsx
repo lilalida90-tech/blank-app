@@ -21,7 +21,7 @@ export default function PlaceMap({ projects, byProject, onPick }) {
   const mymap = mm.find((x) => x.id === "mymaps");
   const [mmIn, setMmIn] = useState("");
   const putMap = async (f) => { try { await backend().put("site_photos", "provmap-" + prov, { kind: "provmap", prov, d: await shrinkPhoto(f, 1400, 0.8), t: Date.now() }); toast("แนบรูปแผนที่แล้ว"); } catch (e) { toast("แนบไม่ได้: " + ((e && e.code) || e.message || e)); } };
-  const saveMm = async () => { if (!myMapsEmbed(mmIn)) return toast("ลิงก์ต้องเป็นลิงก์ My Maps ที่มี mid="); await backend().put("site_photos", "mymaps", { kind: "mymaps", url: mmIn.trim(), t: Date.now() }); setMmIn(""); toast("บันทึกลิงก์แล้ว"); };
+  const saveMm = async () => { if (!/^https?:\/\//.test(mmIn.trim())) return toast("วางลิงก์ที่ขึ้นต้นด้วย https://"); await backend().put("site_photos", "mymaps", { kind: "mymaps", url: mmIn.trim(), t: Date.now() }); setMmIn(""); toast("บันทึกลิงก์แล้ว"); };
   const rows = useMemo(() => projects.filter((p) => p.active !== false).map((p) => {
     const last = lastVisitOf(p, byProject.get(p.id));
     return { p, last, days: daysSince(last) };
@@ -76,9 +76,10 @@ export default function PlaceMap({ projects, byProject, onPick }) {
       </div>
       <div className="card">
         <h3>🌐 แผนที่รวมทุกหมุด (Google My Maps)</h3>
-        {mymap && myMapsEmbed(mymap.url) ? <><iframe className="mm-frame" title="My Maps" src={myMapsEmbed(mymap.url)} loading="lazy" /><button className="btn ghost sm" onClick={() => backend().del("site_photos", "mymaps")}>เอาแผนที่ออก</button></>
-          : <><p className="muted small">สร้างแผนที่ที่ mymaps.google.com ปักหมุดบ้านลูกค้า แล้วกด แชร์ → เปิดให้ผู้ที่มีลิงก์ดูได้ → คัดลอกลิงก์มาวางที่นี่</p>
-            <div className="inline wrap"><input style={{ flex: 1, minWidth: "14em" }} value={mmIn} onChange={(e) => setMmIn(e.target.value)} placeholder="https://www.google.com/maps/d/viewer?mid=…" /><button className="btn primary sm" onClick={saveMm}>บันทึก</button></div></>}
+        {mymap ? <>{myMapsEmbed(mymap.url) ? <iframe className="mm-frame" title="My Maps" src={myMapsEmbed(mymap.url)} loading="lazy" /> : <p className="small muted">ลิงก์แบบสั้น/รายการที่บันทึกไว้ ฝังในหน้านี้ไม่ได้ แต่กดเปิดใน Google Maps ได้เลย (อยากให้ฝังได้ ใช้ลิงก์ My Maps ที่มี mid=)</p>}
+            <div className="inline"><a className="btn primary sm" href={mymap.url} target="_blank" rel="noreferrer">🌐 เปิดแผนที่ของฉัน</a><button className="btn ghost sm" onClick={() => backend().del("site_photos", "mymaps")}>เอาลิงก์ออก</button></div></>
+          : <><p className="muted small">วางลิงก์แผนที่ของคุณได้ทุกแบบ (ลิงก์สั้น maps.app.goo.gl ก็ได้) ถ้าเป็น My Maps ที่แชร์แล้ว (มี mid=) จะฝังแผนที่ในหน้านี้ ถ้าเป็นลิงก์อื่นจะมีปุ่มเปิด Google Maps ให้</p>
+            <div className="inline wrap"><input style={{ flex: 1, minWidth: "14em" }} value={mmIn} onChange={(e) => setMmIn(e.target.value)} placeholder="วางลิงก์ Google Maps ของคุณ (My Maps หรือรายการที่บันทึกไว้)" /><button className="btn primary sm" onClick={saveMm}>บันทึก</button></div></>}
       </div>
       <div className="card">
         <div className="row-between wrap"><h3 style={{ margin: 0 }}>{dist || prov} · {shown.length} หน้างาน (เรียงที่ไม่ได้ไปนานสุดก่อน)</h3>
