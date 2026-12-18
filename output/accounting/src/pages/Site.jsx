@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { todayISO, uid, monthLabel, monthOf } from "../core/logic.js";
-import PlaceMap from "./PlaceMap.jsx";
 import { PROVINCES, WORK_KINDS, STAGES, daysSince, lastVisitOf, visitState, visitText, openUrl, navUrl, embedUrl, landUrlOf, parseMapUrl } from "../core/places.js";
 import { SITE_STATUS, dayName, shortDate, longToday, withOverdue, logsFromCSV, nameFromFile, toCSV, shrinkPhoto, cyclesOf, cutoffsOf } from "../core/site.js";
 
@@ -18,7 +17,6 @@ export default function Site() {
   const [editP, setEditP] = useState(null);
   const [month, setMonth] = useState("ALL");
   const [showDone, setShowDone] = useState(false);
-  const [view, setView] = useState("sites");
 
   useEffect(() => {
     const be = backend();
@@ -77,10 +75,8 @@ export default function Site() {
     <>
     <section className="page-hero noprint">
       <img className="hero-img" src="./img/site.jpg" alt="" aria-hidden="true" />
-      <div className="page-hero-title"><h1 className="hl"><span className="accent">งานรับเหมา</span><br />บันทึกเข้าหน้างาน</h1></div>
+      <div className="page-hero-title"><h1 className="hl"><span className="accent">งานลูกค้า</span><br />เขียนแบบ · รับเหมา</h1></div>
     </section>
-    <div className="seg view-seg noprint"><button className={view === "sites" ? "on" : ""} onClick={() => setView("sites")}>🏗️ รายหน้างาน</button><button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>📍 แผนที่งาน / ไม่ได้ไปนาน</button></div>
-    {view === "map" ? <PlaceMap projects={list} byProject={byProject} onPick={(id) => { setSel(id); setEditP(null); setView("sites"); }} /> :
     <div className="site">
       <aside className="card site-side noprint">
         <div className="row-between"><h2>🏗️ หน้างาน</h2><button className="btn primary sm" onClick={() => setEditP(blankProject())}>＋ เพิ่ม</button></div>
@@ -109,7 +105,7 @@ export default function Site() {
           : cur ? <ProjectView key={cur.id} p={cur} logs={byProject.get(cur.id) || []} owners={owners} defOwner={defOwner} month={month} setMonth={setMonth} onEdit={() => setEditP({ ...blankProject(), ...cur })} />
             : <div className="card muted">เลือกหรือเพิ่มหน้างานทางซ้าย</div>}
       </section>
-    </div>}
+    </div>
     </>
   );
 }
