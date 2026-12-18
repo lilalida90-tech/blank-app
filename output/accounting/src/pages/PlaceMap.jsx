@@ -6,7 +6,7 @@ import { shrinkPhoto } from "../core/site.js";
 import { myMapsEmbed, PROVINCES, LATE_DAYS, daysSince, lastVisitOf, visitState, visitText, openUrl, navUrl, routeUrl, lateReport } from "../core/places.js";
 
 // มุมมอง "แผนที่งาน": แยกจังหวัด/อำเภอ เรียงตามที่ไม่ได้ไปนานสุด
-export default function PlaceMap({ projects, byProject, onPick }) {
+export default function PlaceMap({ projects, byProject, onPick, onAdd, onEdit, onDelete }) {
   const { toast } = useApp();
   const [prov, setProv] = useState("ระยอง");
   const [dist, setDist] = useState("");
@@ -47,6 +47,8 @@ export default function PlaceMap({ projects, byProject, onPick }) {
           <a className="btn sm" href={openUrl(r.p)} target="_blank" rel="noreferrer">📍 แผนที่</a>
           <a className="btn sm" href={navUrl(r.p)} target="_blank" rel="noreferrer">🧭 นำทาง</a>
           <button className="btn sm" onClick={() => visitToday(r.p)} title="บันทึกว่าไปวันนี้">✔️ ไปแล้ว</button>
+          <button className="btn ghost sm" onClick={() => onEdit(r.p)} title="แก้ไข / ใส่ลิงก์แผนที่">✏️ แก้ไข</button>
+          <button className="btn ghost sm" onClick={() => onDelete(r.p)} title="ลบ">🗑️ ลบ</button>
         </div>
       </li>
     );
@@ -84,10 +86,11 @@ export default function PlaceMap({ projects, byProject, onPick }) {
       <div className="card">
         <div className="row-between wrap"><h3 style={{ margin: 0 }}>{dist || prov} · {shown.length} หน้างาน (เรียงที่ไม่ได้ไปนานสุดก่อน)</h3>
           <div className="inline">
+            <button className="btn primary sm" onClick={onAdd}>＋ เพิ่มลูกค้า</button>
             <button className="btn sm" disabled={!picked.length} onClick={() => window.open(routeUrl(picked), "_blank")}>🗺️ เส้นทาง {picked.length || ""} จุด</button>
             <button className="btn primary sm" onClick={copy}>📋 คัดลอก “ไม่ได้ไปนาน”</button>
           </div></div>
-        {shown.length === 0 ? <p className="muted">ยังไม่มีหน้างานที่ระบุ{dist ? "อำเภอนี้" : "จังหวัดนี้"} — ใส่จังหวัด/อำเภอได้ที่ ✏️ แก้ไขหน้างาน</p> : <ul className="pm-list">{shown.map((r) => <Row key={r.p.id} r={r} />)}</ul>}
+        {shown.length === 0 ? <p className="muted">ยังไม่มีลูกค้าใน{dist ? "อำเภอนี้" : "จังหวัดนี้"} — กด “＋ เพิ่มลูกค้า” หรือกด ✏️ แก้ไข ที่ลูกค้าเดิมเพื่อใส่จังหวัด/อำเภอ/ลิงก์แผนที่</p> : <ul className="pm-list">{shown.map((r) => <Row key={r.p.id} r={r} />)}</ul>}
       </div>
       {big && <div className="lightbox" onClick={() => setBig("")} role="dialog"><img src={big} alt="" /></div>}
       {noPlace.length > 0 && <div className="card"><h3>ยังไม่ระบุจังหวัด ({noPlace.length})</h3><ul className="pm-list">{noPlace.sort((a, b) => (b.days ?? 9999) - (a.days ?? 9999)).map((r) => <Row key={r.p.id} r={r} />)}</ul></div>}
