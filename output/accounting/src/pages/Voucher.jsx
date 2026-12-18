@@ -119,8 +119,8 @@ export function Paper({ lines, cfg, ap, entries }) {
         <div className="v-pay">
           <b>ชำระโดย (Paid by)</b>
           <div>{box(f.payBy === "เงินสด")} เงินสด (Cash)</div>
-          <div>{box(f.payBy === "โอน")} โอน (Transfer) ธนาคาร (Bank) ........................................ วันที่ (date) ...................................</div>
-          <div>{box(f.payBy === "เช็ค")} เช็ค (Cheque) ธนาคาร (Bank) ........................................ เลขที่ (No.) ......................................</div>
+          <div>{box(f.payBy === "โอน")} โอน (Transfer) ธนาคาร (Bank) {f.payBy === "โอน" && f.payBank ? <u className="v-fill">{f.payBank}</u> : "........................................"} วันที่ (date) {f.payBy === "โอน" && f.payDate ? <u className="v-fill">{thaiDate(f.payDate)}</u> : "..................................."}</div>
+          <div>{box(f.payBy === "เช็ค")} เช็ค (Cheque) ธนาคาร (Bank) {f.payBy === "เช็ค" && f.payBank ? <u className="v-fill">{f.payBank}</u> : "........................................"} เลขที่ (No.) {f.payBy === "เช็ค" && f.chqNo ? <u className="v-fill">{f.chqNo}</u> : "......................................"}</div>
         </div>
       )}
       <div className={`v-sign ${f.type === "PC" ? "three" : ""}`}>

@@ -11,7 +11,7 @@ export function draftFrom(entries, docNo, mode) {
     header: {
       type: f.type, date: mode === "edit" ? f.date : todayISO(),
       company: keep(f.company), payee: keep(f.payee), ref: mode === "edit" ? f.ref || "" : "",
-      payBy: f.payBy || "", remark: mode === "edit" ? f.remark || "" : ""
+      payBy: f.payBy || "", payBank: f.payBank || "", payDate: f.payDate || "", chqNo: f.chqNo || "", remark: mode === "edit" ? f.remark || "" : ""
     },
     lines: ls.map((e) => ({ desc: e.desc, qty: e.qty || "", amount: String(num(e.rec) || num(e.paid) || ""), cat: e.cat || "", remark: mode === "edit" ? e.remark || "" : "" }))
   };
