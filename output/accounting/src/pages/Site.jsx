@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { todayISO, uid, monthLabel, monthOf } from "../core/logic.js";
+import PlaceMap from "./PlaceMap.jsx";
+import { PROVINCES, WORK_KINDS, STAGES, daysSince, lastVisitOf, visitState, visitText, openUrl, navUrl, embedUrl, landUrlOf, parseMapUrl } from "../core/places.js";
 import { SITE_STATUS, dayName, shortDate, longToday, withOverdue, logsFromCSV, nameFromFile, toCSV, shrinkPhoto, cyclesOf, cutoffsOf } from "../core/site.js";
 
 const P = "site_projects", L = "site_logs", PH = "site_photos";
-const blankProject = () => ({ id: "s" + uid(), name: "", jobType: "", address: "", note: "", maxPerWeek: "", active: true });
+const blankProject = () => ({ id: "s" + uid(), name: "", jobType: "", address: "", note: "", maxPerWeek: "", active: true, kinds: [], province: "", district: "", mapUrl: "", landUrl: "", stage: "", progress: "", nextAppt: "", nextApptNote: "", lastVisit: "" });
 
 export default function Site() {
   const { users, me, toast } = useApp();
@@ -16,6 +18,7 @@ export default function Site() {
   const [editP, setEditP] = useState(null);
   const [month, setMonth] = useState("ALL");
   const [showDone, setShowDone] = useState(false);
+  const [view, setView] = useState("sites");
 
   useEffect(() => {
     const be = backend();
@@ -76,6 +79,8 @@ export default function Site() {
       <img className="hero-img" src="./img/site.jpg" alt="" aria-hidden="true" />
       <div className="page-hero-title"><h1 className="hl"><span className="accent">งานรับเหมา</span><br />บันทึกเข้าหน้างาน</h1></div>
     </section>
+    <div className="seg view-seg noprint"><button className={view === "sites" ? "on" : ""} onClick={() => setView("sites")}>🏗️ รายหน้างาน</button><button className={view === "map" ? "on" : ""} onClick={() => setView("map")}>📍 แผนที่งาน / ไม่ได้ไปนาน</button></div>
+    {view === "map" ? <PlaceMap projects={list} byProject={byProject} onPick={(id) => { setSel(id); setEditP(null); setView("sites"); }} /> :
     <div className="site">
       <aside className="card site-side noprint">
         <div className="row-between"><h2>🏗️ หน้างาน</h2><button className="btn primary sm" onClick={() => setEditP(blankProject())}>＋ เพิ่ม</button></div>
@@ -83,12 +88,13 @@ export default function Site() {
         <ul className="plist">
           {list.filter((p) => showDone || p.active !== false).map((p) => {
             const ls = byProject.get(p.id) || [];
-            const last = ls.reduce((m, l) => (l.date > m ? l.date : m), "");
+            const last = lastVisitOf(p, ls), dd = daysSince(last);
             return (
               <li key={p.id}>
                 <button className={cur && cur.id === p.id ? "on" : ""} onClick={() => { setSel(p.id); setEditP(null); setMonth((p.cutoffs || []).length ? "c" + p.cutoffs.length : "ALL"); }}>
                   <b>{p.name}</b>{p.active === false && <span className="pill">ปิดงาน</span>}
                   <span className="muted small">{p.jobType || "-"} · {ls.length} ครั้ง{last && ` · ล่าสุด ${shortDate(last)}`}</span>
+                  {p.active !== false && <span className={`small pm-days d-${visitState(dd)}`}>{visitText(dd)}{p.province ? ` · ${p.district || p.province}` : ""}</span>}
                 </button>
               </li>
             );
@@ -103,7 +109,7 @@ export default function Site() {
           : cur ? <ProjectView key={cur.id} p={cur} logs={byProject.get(cur.id) || []} owners={owners} defOwner={defOwner} month={month} setMonth={setMonth} onEdit={() => setEditP({ ...blankProject(), ...cur })} />
             : <div className="card muted">เลือกหรือเพิ่มหน้างานทางซ้าย</div>}
       </section>
-    </div>
+    </div>}
     </>
   );
 }
@@ -123,6 +129,27 @@ function ProjectForm({ p, onSave, onCancel, onDelete }) {
           <span className="muted small">วันที่เกินในสัปดาห์เดียวกัน (จันทร์–อาทิตย์) จะขึ้น “เกินกำหนด” สีแดงให้เอง</span>
         </label>
         <label className="span2">ข้อความเงื่อนไข (แสดงสีแดงใต้หัวกระดาษ)<input value={f.note} onChange={(e) => set("note", e.target.value)} placeholder="เช่น หากเรียกให้เข้าหน้างานเกิน 2 วัน (วันที่ 3 เป็นต้นไป) คิดค่าใช้จ่ายเพิ่มตามจำนวนวัน" /></label>
+        <div className="span2 place-box">
+          <b>📍 สถานที่ลูกค้า / บ้านที่จะสร้าง</b>
+          <div className="inline wrap">{WORK_KINDS.map((k) => <label key={k} className="radio"><input type="checkbox" checked={(f.kinds || []).includes(k)} onChange={(e) => set("kinds", e.target.checked ? [...(f.kinds || []), k] : (f.kinds || []).filter((x) => x !== k))} /> {k}</label>)}</div>
+          <div className="grid2">
+            <label>จังหวัด<select value={f.province || ""} onChange={(e) => { set("province", e.target.value); set("district", ""); }}><option value="">—</option>{Object.keys(PROVINCES).map((k) => <option key={k}>{k}</option>)}</select></label>
+            <label>อำเภอ<select value={f.district || ""} onChange={(e) => set("district", e.target.value)}><option value="">—</option>{(PROVINCES[f.province] || []).map((k) => <option key={k}>{k}</option>)}</select></label>
+            <label className="span2">ลิงก์ Google Maps ของบ้าน/หน้างาน<input value={f.mapUrl || ""} onChange={(e) => set("mapUrl", e.target.value)} placeholder="วางลิงก์จากปุ่ม แชร์ ใน Google Maps" />
+              {f.mapUrl && <span className="muted small">{parseMapUrl(f.mapUrl) ? "✅ อ่านพิกัดได้" : "ลิงก์สั้น/ไม่มีพิกัด ก็เปิดแผนที่ได้ตามปกติ"}</span>}</label>
+            <label className="span2">ลิงก์แผนที่ที่ดิน/แปลงที่จะสร้าง (ถ้ามี)<input value={f.landUrl || ""} onChange={(e) => set("landUrl", e.target.value)} placeholder="ลิงก์ Google Maps / แผนที่โฉนด" /></label>
+          </div>
+        </div>
+        <div className="span2 place-box">
+          <b>📝 ความคืบหน้า / นัด (บันทึกช่วยจำ ไม่มีตัวเลขเงิน)</b>
+          <div className="grid2">
+            <label>ขั้นตอนตอนนี้<select value={f.stage || ""} onChange={(e) => set("stage", e.target.value)}><option value="">—</option>{STAGES.map((k) => <option key={k}>{k}</option>)}</select></label>
+            <label>ไปล่าสุด (กรอกเองได้)<input type="date" value={f.lastVisit || ""} onChange={(e) => set("lastVisit", e.target.value)} /></label>
+            <label className="span2">บันทึกความคืบหน้า<input value={f.progress || ""} onChange={(e) => set("progress", e.target.value)} placeholder="เช่น รอลูกค้าตัดสินใจแบบห้องน้ำ" /></label>
+            <label>นัดครั้งหน้า<input type="date" value={f.nextAppt || ""} onChange={(e) => set("nextAppt", e.target.value)} /></label>
+            <label>เรื่องที่นัด<input value={f.nextApptNote || ""} onChange={(e) => set("nextApptNote", e.target.value)} /></label>
+          </div>
+        </div>
         <label className="radio"><input type="checkbox" checked={f.active === false} onChange={(e) => set("active", !e.target.checked)} /> ปิดงานแล้ว (ซ่อนจากรายการ)</label>
       </div>
       <div className="actions">
@@ -212,8 +239,16 @@ function ProjectView({ p, logs, owners, defOwner, month, setMonth, onEdit }) {
             <h2 className="site-h">{p.name}</h2>
             <div className="muted">{[p.jobType, p.address].filter(Boolean).join(" · ") || "ยังไม่ได้ใส่ประเภทงานและที่อยู่"}</div>
             {p.note && <div className="site-note">{p.note}</div>}
+            <div className="small" style={{ marginTop: ".4em" }}>{[(p.kinds || []).join(" + "), p.province && `${p.district ? p.district + " " : ""}จ.${p.province}`, p.stage].filter(Boolean).join(" · ")}</div>
+            {p.progress && <div className="small">📝 {p.progress}</div>}
+            {p.nextAppt && <div className="small">📅 นัดครั้งหน้า {shortDate(p.nextAppt)}{p.nextApptNote ? ` · ${p.nextApptNote}` : ""}</div>}
+            <div className={`small pm-days d-${visitState(daysSince(lastVisitOf(p, logs)))}`}>{visitText(daysSince(lastVisitOf(p, logs)))}</div>
           </div>
           <div className="inline wrap">
+            <a className="btn" href={openUrl(p)} target="_blank" rel="noreferrer">📍 แผนที่บ้าน</a>
+            <a className="btn" href={navUrl(p)} target="_blank" rel="noreferrer">🧭 นำทาง</a>
+            {landUrlOf(p) && <a className="btn" href={landUrlOf(p)} target="_blank" rel="noreferrer">🌱 แผนที่ที่ดิน</a>}
+            <button className="btn" onClick={async () => { await backend().put(P, p.id, { ...p, lastVisit: todayISO() }); toast("บันทึกว่าไปวันนี้แล้ว"); }}>✔️ ไปวันนี้</button>
             <button className="btn ghost" onClick={onEdit}>✏️ แก้ไขหน้างาน</button>
             <button className="btn ghost" onClick={exportCSV}>⬇️ CSV</button>
             <button className="btn primary" onClick={() => window.print()}>🖨️ พิมพ์</button>
@@ -221,6 +256,8 @@ function ProjectView({ p, logs, owners, defOwner, month, setMonth, onEdit }) {
         </div>
       </div>
 
+      {(p.mapUrl || p.district) && <details className="card noprint att-box"><summary><b>🗺️ ดูแผนที่ตำแหน่งบ้าน</b></summary><iframe className="mm-frame" title="แผนที่หน้างาน" src={embedUrl(p)} loading="lazy" /></details>}
+      <Attach p={p} />
       <div className="card noprint site-form">
         <h3>{editId ? "แก้ไขบันทึก" : "บันทึกการเข้าหน้างาน"}</h3>
         <div className="site-grid">
@@ -326,5 +363,33 @@ function Photos({ logId, log, onClose }) {
       )}
       {big && <div className="lightbox" onClick={() => setBig("")} role="dialog" aria-label="รูปขนาดใหญ่"><img src={big} alt="รูปหน้างาน" /></div>}
     </div>
+  );
+}
+
+// แนบแบบบ้าน / ที่ดิน (เก็บใน site_photos ที่มี projectId + kind)
+const ATT = [["plan", "🏠 แบบบ้าน"], ["land", "🌱 ที่ดิน/โฉนด"], ["other", "📎 อื่น ๆ"]];
+function Attach({ p }) {
+  const { toast } = useApp();
+  const [list, setList] = useState(null);
+  const [kind, setKind] = useState("plan");
+  const [big, setBig] = useState("");
+  useEffect(() => backend().watchCol(PH, setList, () => setList([]), "projectId", p.id), [p.id]);
+  const mine = (list || []).filter((x) => x.kind).sort((a, b) => a.t - b.t);
+  const add = async (files) => {
+    try { for (const f of files) await backend().put(PH, "p" + uid(), { projectId: p.id, kind, d: await shrinkPhoto(f), t: Date.now() }); toast("แนบรูปแล้ว"); }
+    catch (e) { toast("แนบไม่ได้: " + ((e && e.code) || e.message || e)); }
+  };
+  return (
+    <details className="card noprint att-box">
+      <summary><b>🏠 แบบบ้าน / ที่ดิน ({mine.length})</b></summary>
+      <div className="inline wrap" style={{ margin: ".5em 0" }}>
+        <div className="seg">{ATT.map(([k, l]) => <button key={k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{l}</button>)}</div>
+        <label className="btn sm">＋ แนบรูป<input type="file" accept="image/*" multiple hidden onChange={(e) => { add([...e.target.files]); e.target.value = ""; }} /></label>
+      </div>
+      {ATT.map(([k, l]) => { const xs = mine.filter((x) => x.kind === k); return xs.length > 0 && (
+        <div key={k}><div className="muted small">{l}</div>
+          <div className="photos">{xs.map((ph) => <figure key={ph.id}><button className="ph" onClick={() => setBig(ph.d)}><img src={ph.d} alt={l} /></button><button className="btn ghost sm" onClick={() => confirm("ลบรูปนี้?") && backend().del(PH, ph.id)}>ลบ</button></figure>)}</div></div>); })}
+      {big && <div className="lightbox" onClick={() => setBig("")} role="dialog"><img src={big} alt="" /></div>}
+    </details>
   );
 }
