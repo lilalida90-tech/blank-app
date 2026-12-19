@@ -5,7 +5,7 @@ import {
   monthReport, allocation, apStatus, advStatus, vouchers, catSummary, isCash, num, money,
   monthOf, monthLabel, addMonth, todayISO, MONTHS_S, thaiDate, partyOf, STATUS, UNCAT
 } from "../core/logic.js";
-import { withOverdue, shortDate } from "../core/site.js";
+import { withOverdue, shortDate, cyclesOf } from "../core/site.js";
 
 const short = (v) => {
   const a = Math.abs(v);
@@ -62,9 +62,11 @@ export default function Dashboard() {
     if (!sites || !logs) return null;
     return sites.filter((p) => p.active !== false).map((p) => {
       const all = withOverdue(logs.filter((l) => l.projectId === p.id), p);
-      const inM = all.filter((l) => monthOf(l.date) === ym);
+      // เดือนปัจจุบัน + หน้างานที่ตัดรอบแล้ว = นับตามรอบปัจจุบัน (ตั้งแต่วันถัดจากวันตัดรอบล่าสุดถึงวันนี้) ตรงกับใบพิมพ์ "รอบปัจจุบัน"
+      const cur = ym === monthOf(todayISO()) && (p.cutoffs || []).length ? cyclesOf(p).find((c) => c.current) : null;
+      const inM = cur ? all.filter((l) => l.date >= cur.from) : all.filter((l) => monthOf(l.date) === ym);
       const last = all.length ? all[all.length - 1].date : "";
-      return { p, visits: inM.length, over: inM.filter((l) => l.isOver).length, last };
+      return { p, visits: inM.length, over: inM.filter((l) => l.isOver).length, last, from: cur ? cur.from : "" };
     }).sort((a, b) => (b.last || "").localeCompare(a.last || ""));
   }, [sites, logs, ym]);
 
@@ -148,12 +150,12 @@ export default function Dashboard() {
           {!siteRows ? <p className="muted">กำลังโหลด…</p> : siteRows.length === 0 ? <p className="muted">ยังไม่มีหน้างาน</p> : (
             <div className="table-wrap">
               <table className="tbl">
-                <thead><tr><th>หน้างาน</th><th>ประเภทงาน</th><th className="num">เข้าหน้างานเดือนนี้</th><th className="num">เกินกำหนด</th><th>ล่าสุด</th></tr></thead>
+                <thead><tr><th>หน้างาน</th><th>ประเภทงาน</th><th className="num">เข้าหน้างาน (เดือน/รอบปัจจุบัน)</th><th className="num">เกินกำหนด</th><th>ล่าสุด</th></tr></thead>
                 <tbody>
-                  {siteRows.map(({ p, visits, over, last }) => (
+                  {siteRows.map(({ p, visits, over, last, from }) => (
                     <tr key={p.id}>
                       <td><b>{p.name}</b></td><td className="muted">{p.jobType || "-"}</td>
-                      <td className="num">{visits} ครั้ง</td>
+                      <td className="num">{visits} ครั้ง{from && <div className="muted small">รอบ {shortDate(from)} – ปัจจุบัน</div>}</td>
                       <td className="num">{over > 0 ? <span className="warn-t">⚠ {over} วัน</span> : "-"}</td>
                       <td>{last ? shortDate(last) : "-"}</td>
                     </tr>
