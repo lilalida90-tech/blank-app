@@ -3,7 +3,7 @@ import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { uid, todayISO, thaiDate, addMonth, monthOf, monthLabel } from "../core/logic.js";
 import { TASK_STATUS, VIA, EVENT_KINDS, isClosed, isWorkEvent, readTodoBackup, cleanedBackup, statusOf, groupOf, taskCounts, taskMonths, buildTaskReport, parseTaskText } from "../core/secretary.js";
-import { drawTaskImage } from "../core/taskimage.js";
+import { drawTaskImage, drawEventImage } from "../core/taskimage.js";
 import { dayName } from "../core/site.js";
 import { HOL, holidayDates } from "../core/announce.js";
 
@@ -226,6 +226,19 @@ function Events({ events, tasks, me }) {
     ...events.filter((e) => e.date === d || (e.end && e.date <= d && d <= e.end)),
     ...tasks.filter((t) => t.due === d && !isClosed(t)).map((t) => ({ id: "t-" + t.id, text: "ส่ง: " + t.text, kind: "กำหนดส่ง", task: true }))
   ];
+  const makeEvImage = async (share) => {
+    try {
+      const nd = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate(), rows = [];
+      for (let d = 1; d <= nd; d++) {
+        const iso = `${ym}-${String(d).padStart(2, "0")}`;
+        for (const ev of onDay(iso)) rows.push({ dateText: thaiDate(iso), day: dayName(iso), time: ev.time || "", text: String(ev.text).replace(/^🎌 /, ""), note: ev.note || "", kind: ev.kind || "", holiday: ev.holiday, task: ev.task });
+      }
+      const blob = await drawEventImage(rows, { title: `นัดหมาย ${monthLabel(ym)}`, sub: `Data Design Team · ${rows.length} รายการ` });
+      const file = new File([blob], `นัดหมาย-${ym}.png`, { type: "image/png" });
+      if (share && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "นัดหมาย" });
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("บันทึกรูปแล้ว"); }
+    } catch (e) { if (!e || e.name !== "AbortError") toast("สร้างรูปไม่สำเร็จ: " + (e.message || e)); }
+  };
   const [y, m] = ym.split("-").map(Number);
   const first = new Date(y, m - 1, 1), start = (first.getDay() + 6) % 7, days = new Date(y, m, 0).getDate();
   const cells = []; for (let i = 0; i < start; i++) cells.push(null); for (let d = 1; d <= days; d++) cells.push(`${ym}-${String(d).padStart(2, "0")}`);
@@ -249,7 +262,8 @@ function Events({ events, tasks, me }) {
       <div className="card">
         <div className="row-between">
           <div className="inline"><button className="btn ghost sm" onClick={() => setYm((v) => addMonth(v, -1))}>◀</button><b>{monthLabel(ym)}</b><button className="btn ghost sm" onClick={() => setYm((v) => addMonth(v, 1))}>▶</button></div>
-          <button className="btn ghost sm" onClick={() => setYm(monthOf(todayISO()))}>เดือนนี้</button>
+          <div className="inline wrap"><button className="btn sm" onClick={() => makeEvImage(false)}>🖼️ ส่งออกเป็นรูป</button><button className="btn sm" onClick={() => makeEvImage(true)}>📤 แชร์รูป</button>
+            <button className="btn ghost sm" onClick={() => setYm(monthOf(todayISO()))}>เดือนนี้</button></div>
         </div>
         <div className="cal">
           {["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"].map((d) => <div key={d} className="cal-h">{d}</div>)}
