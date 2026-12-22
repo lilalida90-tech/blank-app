@@ -61,3 +61,38 @@ export function buildTaskReport(tasks, today, fmtDate, daysTo) {
   });
   return L.join("\n");
 }
+
+// ---- นำเข้างานจากข้อความ (1 บรรทัด = 1 งาน) ----
+const MS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const fixYear = (y, now) => { if (y == null || y === "") return now; let n = Number(y); if (n < 100) n += 2500; if (n > 2400) n -= 543; return n; };
+const iso = (y, m, d) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "");
+export function findDate(s, nowYear) {
+  let m = s.match(/(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)\s*(\d{2,4})?/);
+  if (m) return { date: iso(fixYear(m[3], nowYear), MS.indexOf(m[2]) + 1, +m[1]), raw: m[0] };
+  m = s.match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
+  if (m) return { date: iso(fixYear(m[3], nowYear), +m[2], +m[1]), raw: m[0] };
+  return null;
+}
+// รับทั้งข้อความธรรมดา และข้อความรายงานที่คัดลอกจากเว็บนี้
+//   "ไปเอาเอกสาร อบต. ส่ง 25/12 ด่วน" หรือ "1. [ด่วน] งาน — กำลังทำ · ส่ง 18 ธ.ค. 69 · สั่งโดย ต้า"
+export function parseTaskText(text, nowYear = new Date().getFullYear()) {
+  const out = [];
+  for (let line of String(text || "").split(/\r?\n/)) {
+    line = line.trim();
+    if (!line || /^📋|^ค้างอยู่\s*\d|^🎉|^ปัญหา:|^แก้ไข:/.test(line)) continue;
+    line = line.replace(/^\s*(?:\d+\s*[.)]|[-•*])\s*/, "");
+    const t = { text: "", due: "", priority: "ปกติ", status: "ยังไม่เริ่ม", from: "", note: "" };
+    const by = line.match(/(?:สั่งโดย|โดย)\s+([^·|]+?)(?=\s*(?:[·|]|$))/);
+    if (by) { t.from = by[1].trim(); line = line.replace(by[0], ""); }
+    if (/\[ด่วน\]|ด่วน/.test(line)) { t.priority = "ด่วน"; line = line.replace(/\[ด่วน\]|ด่วน/g, ""); }
+    const st = TASK_STATUS.filter((s) => s !== "เสร็จแล้ว" && s !== "ยกเลิก" && line.includes(s))[0];
+    if (/เสร็จแล้ว/.test(line) && !/ยังไม่เสร็จ/.test(line)) t.status = "เสร็จแล้ว"; else if (/ยกเลิก/.test(line)) t.status = "ยกเลิก"; else if (st) t.status = st;
+    if (st) line = line.replace(st, "");
+    line = line.replace(/\(?เลยมา\s*\d+\s*วัน\)?|\(?อีก\s*\d+\s*วัน\)?/g, "");
+    const d = findDate(line, nowYear);
+    if (d && d.date) { t.due = d.date; line = line.replace(/ส่ง\s*/, "").replace(d.raw, ""); }
+    t.text = line.replace(/[—–]+/g, " ").replace(/[·|]+/g, " ").replace(/ส่ง\s*$/, "").replace(/\s{2,}/g, " ").trim();
+    if (t.text) out.push(t);
+  }
+  return out;
+}

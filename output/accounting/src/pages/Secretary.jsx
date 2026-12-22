@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import { uid, todayISO, thaiDate, addMonth, monthOf, monthLabel } from "../core/logic.js";
-import { TASK_STATUS, VIA, EVENT_KINDS, isClosed, isWorkEvent, readTodoBackup, cleanedBackup, statusOf, groupOf, taskCounts, taskMonths, buildTaskReport } from "../core/secretary.js";
+import { TASK_STATUS, VIA, EVENT_KINDS, isClosed, isWorkEvent, readTodoBackup, cleanedBackup, statusOf, groupOf, taskCounts, taskMonths, buildTaskReport, parseTaskText } from "../core/secretary.js";
+import { drawTaskImage } from "../core/taskimage.js";
 import { dayName } from "../core/site.js";
 import { HOL, holidayDates } from "../core/announce.js";
 
@@ -53,6 +54,23 @@ function Tasks({ tasks, role, me, bossName, myName }) {
   const [show, setShow] = useState("open");
   const [rep, setRep] = useState(false);
   const cnt = taskCounts(tasks);
+  const [imp, setImp] = useState(false), [impText, setImpText] = useState(""), [busyImg, setBusyImg] = useState(false);
+  const parsed = useMemo(() => parseTaskText(impText), [impText]);
+  const makeImage = async (share) => {
+    setBusyImg(true);
+    try {
+      const blob = await drawTaskImage(tasks, { today: todayISO(), fmtDate: thaiDate, daysTo });
+      const file = new File([blob], `งานค้าง-${todayISO()}.png`, { type: "image/png" });
+      if (share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "รายงานงานค้าง" }); }
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("บันทึกรูปแล้ว"); }
+    } catch (e) { if (!e || e.name !== "AbortError") toast("สร้างรูปไม่สำเร็จ: " + (e.message || e)); }
+    setBusyImg(false);
+  };
+  const doImport = async () => {
+    const base = blankTask(role === "approver" ? myName : bossName, "ในระบบ");
+    for (const [i, t] of parsed.entries()) await backend().put(T, "t" + uid() + i, { ...base, ...t, from: t.from || base.from, via: "ในระบบ", done: t.status === "เสร็จแล้ว", doneAt: t.status === "เสร็จแล้ว" ? todayISO() : "", ts: Date.now() + i, by: myName });
+    toast(`นำเข้า ${parsed.length} งานแล้ว`); setImpText(""); setImp(false);
+  };
   const [q, setQ] = useState("");
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const add = async (e) => {
@@ -93,8 +111,20 @@ function Tasks({ tasks, role, me, bossName, myName }) {
       <div className="card">
         <div className="row-between"><h3 style={{ margin: 0 }}>📝 รายงานงานค้าง (คัดลอกส่งไลน์)</h3>
           <div className="inline"><button className="btn sm" onClick={() => setRep(!rep)}>{rep ? "ซ่อน" : "แสดงข้อความ"}</button>
-            <button className="btn primary sm" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(buildTaskReport(tasks, todayISO(), thaiDate, daysTo)); toast("คัดลอกรายงานแล้ว"); }}>📋 คัดลอก</button></div></div>
+            <button className="btn primary sm" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(buildTaskReport(tasks, todayISO(), thaiDate, daysTo)); toast("คัดลอกรายงานแล้ว"); }}>📋 คัดลอก</button>
+            <button className="btn sm" disabled={busyImg} onClick={() => makeImage(false)}>🖼️ ส่งออกเป็นรูป</button>
+            <button className="btn sm" disabled={busyImg} onClick={() => makeImage(true)}>📤 แชร์รูป</button></div></div>
         {rep && <textarea className="rep-text" readOnly rows={Math.min(18, cnt.open + 6)} value={buildTaskReport(tasks, todayISO(), thaiDate, daysTo)} onFocus={(e) => e.target.select()} />}
+      </div>
+      <div className="card">
+        <div className="row-between"><h3 style={{ margin: 0 }}>📥 นำเข้างานจากข้อความ</h3><button className="btn sm" onClick={() => setImp(!imp)}>{imp ? "ซ่อน" : "เปิด"}</button></div>
+        {imp && <>
+          <p className="muted small">วางข้อความ 1 บรรทัด = 1 งาน เช่น <code>ไปเอาเอกสาร อบต. ส่ง 25/12 ด่วน</code> ระบบอ่าน “ส่ง วัน/เดือน” (หรือ 25 ธ.ค. 69), คำว่า ด่วน, “สั่งโดย …” ได้ และอ่านข้อความรายงานที่คัดลอกจากหน้านี้ได้ด้วย</p>
+          <textarea className="rep-text" rows={6} value={impText} onChange={(e) => setImpText(e.target.value)} placeholder={"ไปเอาเอกสาร อบต. ส่ง 25/12 ด่วน\nโทรตามงานแบบบ้านคุณสมชาย ส่ง 30 ธ.ค. 69"} />
+          {parsed.length > 0 && <><div className="muted small" style={{ marginTop: ".5em" }}>ตรวจก่อนนำเข้า {parsed.length} งาน</div>
+            <ul className="imp-prev">{parsed.map((t, i) => <li key={i}><b>{t.priority === "ด่วน" && "[ด่วน] "}{t.text}</b><span className="muted small"> · {t.status}{t.due ? ` · ส่ง ${thaiDate(t.due)}` : ""}{t.from ? ` · ${t.from}` : ""}</span></li>)}</ul>
+            <button className="btn primary" onClick={doImport}>นำเข้า {parsed.length} งาน</button></>}
+        </>}
       </div>
       <div className="card filters">
         <div className="seg">{[["open", "ค้างอยู่"], ["done", "เสร็จสิ้น"], ["cancel", "ยกเลิก"], ["all", "ทั้งหมด"]].map(([k, l]) => <button key={k} className={show === k ? "on" : ""} onClick={() => setShow(k)}>{l}</button>)}</div>

@@ -674,3 +674,4 @@ a.btn:hover { text-decoration: none; }
 .kind-tag { display: inline-block; font-size: .72rem; font-weight: 700; padding: .1em .6em; border-radius: 999px; margin-left: .4em; vertical-align: middle; }
 .k-draw { background: #e4f1fb; color: #1d6aa5; } .k-build { background: #fdf0dc; color: #a8610c; }
 .v-fill { text-decoration: underline; text-underline-offset: 3px; padding: 0 .6em; font-weight: 600; }
+.imp-prev { margin: .4em 0 .7em; padding-left: 1.2em; } .imp-prev li { margin: .15em 0; }
