@@ -180,6 +180,16 @@ service cloud.firestore {
     match /store_items/{id} {
       allow read, write: if isAdmin() || isApprover();
     }
+
+    // ===== เงินเดือน: อานาแก้ได้ เจ้านายดูได้ =====
+    match /pay_emps/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+    }
+    match /pay_runs/{id} {
+      allow read, write: if isAdmin();
+      allow read: if isApprover();
+    }
   }
 }`;
 
