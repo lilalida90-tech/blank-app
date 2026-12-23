@@ -9,6 +9,7 @@ import Settings from "./pages/Settings.jsx";
 import Approve from "./pages/Approve.jsx";
 import Licence from "./pages/Licence.jsx";
 import Site from "./pages/Site.jsx";
+import Payroll from "./pages/Payroll.jsx";
 import MapPage from "./pages/MapPage.jsx";
 import Store from "./pages/Store.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -34,6 +35,7 @@ const TABS = [
   ["docs", "เอกสาร", "all"],
   ["wht", "50 ทวิ", "all"],
   ["debt", "หนี้พนักงาน", "all"],
+  ["payroll", "เงินเดือน", "all"],
   ["site", "งานลูกค้า", "all"],
   ["map", "แผนที่งาน", "all"],
   ["store", "คลังสำนักงาน", "all"],
@@ -238,6 +240,7 @@ function Main({ user }) {
         {cur === "map" && <MapPage />}
         {cur === "store" && <Store />}
         {cur === "debt" && <StaffDebt />}
+        {cur === "payroll" && <Payroll />}
         {cur === "docs" && <Docs />}
         {cur === "wht" && <Wht />}
         {cur === "secretary" && <Secretary />}

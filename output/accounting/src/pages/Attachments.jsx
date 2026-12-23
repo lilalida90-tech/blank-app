@@ -135,7 +135,7 @@ export function Thumb({ id, name, onBig, plain }) {
 }
 
 // เอกสารประกอบเป็นหน้า A4 ต่อท้ายใบสำคัญ (เห็นบนจอเมื่อเลื่อนลง และพิมพ์ออกมาด้วย)
-export function AttachPages({ docNo, hidePrint }) {
+export function AttachPages({ docNo, hidePrint, caption }) {
   const [list, setList] = useState(null);
   useEffect(() => { setList(null); return backend().watchCol("acct_files", setList, () => setList([]), "docNo", docNo); }, [docNo]);
   const files = (list || []).slice().sort((a, b) => a.t - b.t);
@@ -144,7 +144,7 @@ export function AttachPages({ docNo, hidePrint }) {
     <div className={`att-pages ${hidePrint ? "no-print-pages" : ""}`}>
       {files.map((f, i) => (
         <article key={f.id} className="paper att-paper">
-          <div className="att-cap">เอกสารประกอบ {i + 1}/{files.length} · {docNo} · {FILE_KINDS[f.kind] || f.kind} · <span className="muted">{f.name}</span></div>
+          <div className="att-cap">{caption ? `${caption} · ` : ""}เอกสารประกอบ {i + 1}/{files.length} · {docNo} · {FILE_KINDS[f.kind] || f.kind} · <span className="muted">{f.name}</span></div>
           <PageBody id={f.id} name={f.name} />
         </article>
       ))}
