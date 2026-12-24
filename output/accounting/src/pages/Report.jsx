@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
+import PaperPick, { usePaper } from "./PaperPick.jsx";
 import { TYPE_KEYS, monthReport, catSummary, allocation, apStatus, advStatus, monthOf, monthLabel, todayISO, addMonth, thaiDate, money, moneyOrBlank, num, partyOf } from "../core/logic.js";
 
 export default function Report() {
@@ -10,6 +11,7 @@ export default function Report() {
     const m = [...new Set(entries.map((e) => monthOf(e.date)))].sort();
     return m.length ? m[m.length - 1] : monthOf(todayISO());
   });
+  const paper = usePaper();
   const [type, setType] = useState("ALL");
   const [part, setPart] = useState("all");
 
@@ -41,7 +43,7 @@ export default function Report() {
           <option value="cat">เฉพาะสรุปตามหมวด</option>
           <option value="alloc">เฉพาะสรุปยอด / แบ่งเงิน</option>
         </select>
-        <button className="btn primary" onClick={() => window.print()}>🖨️ พิมพ์</button>
+        <PaperPick s={paper} /><button className="btn primary" onClick={() => window.print()}>🖨️ พิมพ์</button>
       </div>
 
       <div className="kpis">
