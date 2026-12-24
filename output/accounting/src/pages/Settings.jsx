@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
+import AllocHelp from "./AllocHelp.jsx";
 import { TYPE_KEYS, num, monthLabel, uid, fundCats } from "../core/logic.js";
 
 export default function Settings() {
@@ -122,6 +123,7 @@ export default function Settings() {
 
       <section className="card">
         <h2>💰 แบ่งยอด (สรุปยอด)</h2>
+        <AllocHelp cfg={c} />
         <label className="narrow">เริ่มสะสมตั้งแต่เดือน
           <input type="month" value={c.alloc.start} onChange={(e) => setC({ ...c, alloc: { ...c.alloc, start: e.target.value } })} />
         </label>

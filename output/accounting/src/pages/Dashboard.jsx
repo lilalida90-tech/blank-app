@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
+import AllocHelp from "./AllocHelp.jsx";
 import {
   monthReport, allocation, apStatus, advStatus, vouchers, catSummary, isCash, num, money,
   monthOf, monthLabel, addMonth, todayISO, MONTHS_S, thaiDate, partyOf, STATUS, UNCAT
@@ -112,6 +113,7 @@ export default function Dashboard() {
 
         <section className="card">
           <h3>แบ่งยอดสะสม</h3>
+          <AllocHelp cfg={cfg} />
           <div className="alloc-tiles">
             {al.rows.map((p) => (
               <div key={p.name} className="alloc-tile">
