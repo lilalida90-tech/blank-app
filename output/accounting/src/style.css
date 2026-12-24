@@ -695,3 +695,4 @@ a.btn:hover { text-decoration: none; }
 .alloc-help summary { cursor: pointer; font-weight: 700; color: var(--brand); } .alloc-help ol { margin: .5em 0; padding-left: 1.3em; } .alloc-help li { margin: .35em 0; }
 .paper-pick { display: inline-flex; gap: .4em; margin-right: .4em; } .paper-pick select { padding: .35em .5em; }
 .hist-in { width: 100%; min-width: 7em; text-align: right; font-weight: 700; } .hist-manual td { background: #fffbe8; }
+.att-pdf-pg { display: block; margin: 0 auto 8px; } @media print { .att-pdf-pg { break-after: page; } .att-pdf-pg:last-child { break-after: auto; } }
