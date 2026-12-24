@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
-import { TYPE_KEYS, num, monthLabel, uid } from "../core/logic.js";
+import { TYPE_KEYS, num, monthLabel, uid, fundCats } from "../core/logic.js";
 
 export default function Settings() {
   const { cfg, saveConfig, entries, write, toast } = useApp();
@@ -125,15 +125,17 @@ export default function Settings() {
         <label className="narrow">เริ่มสะสมตั้งแต่เดือน
           <input type="month" value={c.alloc.start} onChange={(e) => setC({ ...c, alloc: { ...c.alloc, start: e.target.value } })} />
         </label>
+        <p className="muted small">รายจ่ายหมวดที่เลือกไว้ จะหักจากกองนั้นกองเดียว (เช่น โบนัสที่จ่าย หักจากกอง Bonus) ไม่ไปลดกอง Office/Emergency · รายจ่ายหมวดอื่นหักจากกำไรรวมแล้วแบ่งตามเปอร์เซ็นต์ · เลือกหลายหมวดกด Ctrl ค้าง (มือถือแตะเลือกได้หลายอัน)</p>
         <p className="muted small">ยอดยกมาคือยอดสะสม ณ สิ้นเดือนก่อน {c.alloc.start ? monthLabel(c.alloc.start) : "เดือนเริ่ม"} ระบบจะบวกส่วนแบ่งของแต่ละเดือนต่อให้เอง</p>
         <table className="tbl edit">
-          <thead><tr><th>ชื่อ</th><th>เปอร์เซ็นต์</th><th>ยอดยกมา</th></tr></thead>
+          <thead><tr><th>ชื่อ</th><th>เปอร์เซ็นต์</th><th>ยอดยกมา</th><th>หมวดรายจ่ายที่หักจากกองนี้</th></tr></thead>
           <tbody>
             {c.alloc.parts.map((p, i) => (
               <tr key={i}>
                 <td><input value={p.name} onChange={(e) => setPart(i, { name: e.target.value })} /></td>
                 <td><input inputMode="decimal" value={p.pct} onChange={(e) => setPart(i, { pct: e.target.value })} /></td>
                 <td><input inputMode="decimal" value={p.open} onChange={(e) => setPart(i, { open: e.target.value })} /></td>
+                <td><select multiple size={3} value={fundCats(c, p)} onChange={(e) => setPart(i, { cats: [...e.target.selectedOptions].map((o) => o.value) })}>{c.categories.filter((x) => /^หมวด 5/.test(x)).map((x) => <option key={x} value={x}>{x.replace(/^หมวด 5: /, "")}</option>)}</select></td>
               </tr>
             ))}
           </tbody>

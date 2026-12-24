@@ -118,6 +118,7 @@ export default function Dashboard() {
                 <div className="muted small">{p.name} {num(p.pct)}%</div>
                 <div className="kpi-v sm">{p.cum == null ? money(p.month) : money(p.cum)}</div>
                 <div className="muted small">{p.cum == null ? "ส่วนแบ่งเดือนนี้" : `เดือนนี้ ${p.month >= 0 ? "+" : ""}${money(p.month)}`}</div>
+                {p.spent > 0 && <div className="small warn-t">เดือนนี้จ่ายจากกองนี้ {money(p.spent)}</div>}
               </div>
             ))}
           </div>

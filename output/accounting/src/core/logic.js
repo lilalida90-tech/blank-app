@@ -247,22 +247,43 @@ export function advStatus(entries, cfg) {
 export const docStatus = (e) => (e && e.status) || "";
 
 // ---------- แบ่งยอด Office / Bonus / Emergency ----------
+// รายจ่ายหมวดไหนหักจากกองไหน: ตั้งได้ที่ ตั้งค่า > แบ่งยอด (ถ้าไม่ตั้ง กองที่ชื่อ Bonus จะหักหมวดที่มีคำว่า "โบนัส" ให้เอง)
+export function fundCats(cfg, part) {
+  if (Array.isArray(part.cats)) return part.cats;
+  return /bonus|โบนัส/i.test(part.name) ? (cfg.categories || []).filter((c) => /โบนัส/.test(c)) : [];
+}
+function monthSplit(entries, cfg, ym) {
+  const parts = cfg.alloc.parts;
+  const owner = new Map();
+  parts.forEach((p, i) => fundCats(cfg, p).forEach((c) => owner.set(c, i)));
+  const spent = parts.map(() => 0);
+  let net = 0, pool = 0;
+  for (const e of entries) {
+    if (!isCash(e) || monthOf(e.date) !== ym) continue;
+    const v = num(e.rec) - num(e.paid);
+    net += v;
+    const k = owner.get(e.cat);
+    if (k !== undefined) spent[k] -= v; else pool += v; // v ติดลบ = จ่ายออก → spent เพิ่ม
+  }
+  return { net, pool, spent };
+}
 export function netOfMonth(entries, ym) {
   let n = 0;
   for (const e of entries) if (isCash(e) && monthOf(e.date) === ym) n += num(e.rec) - num(e.paid);
   return n;
 }
+// กองสะสม = ยอดยกมา + (กำไรหลังหักรายจ่ายทั่วไป × สัดส่วน) − รายจ่ายที่ตั้งให้หักจากกองนั้น (เช่น โบนัสที่จ่ายหักจากกอง Bonus)
 export function allocation(entries, cfg, ym) {
   const { start, parts } = cfg.alloc;
-  const net = netOfMonth(entries, ym);
-  const rows = parts.map((p) => ({ ...p, month: net * num(p.pct) / 100, bf: null, cum: null }));
+  const cur = monthSplit(entries, cfg, ym);
+  const rows = parts.map((p, i) => ({ ...p, month: cur.pool * num(p.pct) / 100 - cur.spent[i], spent: cur.spent[i], bf: null, cum: null }));
   if (start && ym >= start) {
-    let before = 0;
-    for (let m = start; m < ym; m = addMonth(m, 1)) before += netOfMonth(entries, m);
-    rows.forEach((r) => { r.bf = num(r.open) + before * num(r.pct) / 100; r.cum = r.bf + r.month; });
+    const before = parts.map(() => 0);
+    for (let m = start; m < ym; m = addMonth(m, 1)) { const s = monthSplit(entries, cfg, m); parts.forEach((p, i) => { before[i] += s.pool * num(p.pct) / 100 - s.spent[i]; }); }
+    rows.forEach((r, i) => { r.bf = num(r.open) + before[i]; r.cum = r.bf + r.month; });
   }
   const pctSum = parts.reduce((s, p) => s + num(p.pct), 0);
-  return { net, rows, pctSum, started: !!start && ym >= start };
+  return { net: cur.net, pool: cur.pool, rows, pctSum, started: !!start && ym >= start };
 }
 
 // ---------- จำนวนเงินเป็นตัวอักษรไทย (BAHTTEXT) ----------
