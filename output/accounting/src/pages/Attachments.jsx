@@ -156,12 +156,45 @@ function PageBody({ id, name }) {
   useEffect(() => backend().watchDoc("acct_filedata", id, (x) => setD(x ? x.d : ""), () => setD("")), [id]);
   if (d === null) return <p className="muted">กำลังโหลด…</p>;
   if (isImgD(d)) return <img className="att-img" src={d} alt={name} />;
-  if (isPdfD(d)) return (
+  if (isPdfD(d)) return <PdfInline d={d} name={name} />;
+  return null;
+}
+
+// แสดงไฟล์ PDF ในหน้าเลย (แปลงทุกหน้าเป็นรูป) · พิมพ์ต่อท้ายใบสำคัญได้เหมือนรูปภาพ
+function PdfInline({ d, name }) {
+  const [pages, setPages] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let dead = false;
+    (async () => {
+      try {
+        const pdfjs = await import("pdfjs-dist");
+        const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+        pdfjs.GlobalWorkerOptions.workerSrc = worker;
+        const bin = atob(d.split(",")[1]); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const doc = await pdfjs.getDocument({ data: bytes }).promise;
+        const out = [];
+        for (let n = 1; n <= Math.min(doc.numPages, 30); n++) {
+          const page = await doc.getPage(n);
+          const vp0 = page.getViewport({ scale: 1 });
+          const vp = page.getViewport({ scale: Math.min(2.5, 1500 / vp0.width) });
+          const cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+          await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+          out.push(cv.toDataURL("image/jpeg", 0.88));
+          if (dead) return;
+        }
+        if (!dead) setPages(out);
+      } catch (e) { if (!dead) setErr(String((e && e.message) || e)); }
+    })();
+    return () => { dead = true; };
+  }, [d]);
+  if (err) return (
     <div className="att-pdf">
       <p>📄 ไฟล์ PDF: {name}</p>
       <button className="btn noprint" onClick={() => openPdf(d)}>เปิดดู / พิมพ์ไฟล์ PDF</button>
-      <p className="muted small">ไฟล์ PDF พิมพ์แยกจากหน้าใบสำคัญ</p>
+      <p className="muted small">แสดงในหน้าไม่ได้ ({err})</p>
     </div>
   );
-  return null;
+  if (!pages) return <p className="muted">กำลังแสดงไฟล์ PDF…</p>;
+  return <>{pages.map((src, i) => <img key={i} className="att-img att-pdf-pg" src={src} alt={`${name} หน้า ${i + 1}`} />)}</>;
 }
