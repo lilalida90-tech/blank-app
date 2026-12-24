@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
-import { uid, num, money, nextDocNo, DEFAULT_CATEGORIES, STATUS, staffDebt, recvCat } from "../core/logic.js";
-import { TH_MONTHS, PAY_METHODS, runKey, payRef, ymLabel, slashDate, blankRow, gross, deduct, netOf, totals, pvLines, readEmployees, readRegister, sameName } from "../core/payroll.js";
+import { uid, num, money, nextDocNo, DEFAULT_CATEGORIES, STATUS, staffDebt, recvCat, allocation, thaiDate } from "../core/logic.js";
+import { TH_MONTHS, PAY_METHODS, runKey, payRef, ymLabel, slashDate, blankRow, gross, deduct, netOf, totals, pvLines, readEmployees, readRegister, sameName, calcBonus, serviceMonths } from "../core/payroll.js";
 import Attachments, { AttachPages } from "./Attachments.jsx";
 import { updateRepays } from "../core/staffrepay.js";
 
@@ -24,6 +24,7 @@ export default function Payroll() {
   const [panel, setPanel] = useState("");
   const [busy, setBusy] = useState(false);
   const pend = useRef(null);
+  const [bc, setBc] = useState({ method: "months", k: 1, pool: "", round: 100 });
 
   useEffect(() => {
     const be = backend(), fail = (e) => setErr((e && e.code) || String(e));
@@ -143,6 +144,7 @@ export default function Payroll() {
           </div>
         ) : (
           <div className="card noprint">
+            {admin && <BonusCalc rows={rows} emps={emps} bc={bc} setBc={setBc} payDate={payDate} fund={(allocation(entries, cfg, ym).rows.find((r) => /bonus|โบนัส/i.test(r.name)) || {}).cum} onApply={(res) => { setRows((rs) => rs.map((r, i) => ({ ...r, bonus: res[i].bonus }))); setDirty(true); toast("ใส่ช่องโบนัสแล้ว ตรวจและกดบันทึก"); }} />}
             <div className="table-wrap"><table className="tbl pay-edit">
               <thead><tr><th rowSpan={2}>ชื่อ - นามสกุล</th><th colSpan={4}>รายได้</th><th colSpan={4}>รายการหัก</th><th rowSpan={2}>เงินคงเหลือ</th><th rowSpan={2}>จ่ายโดย</th>{admin && <th rowSpan={2} />}</tr>
                 <tr><th>เงินเดือน</th><th>OT</th><th>โบนัส</th><th>รวมรายได้</th><th>หักเบิกล่วงหน้า</th><th>หักเบิก OT</th><th>ประกันสังคม</th><th>รวมหัก</th></tr></thead>
@@ -184,6 +186,33 @@ export default function Payroll() {
         </>}
       </>}
     </>
+  );
+}
+
+function BonusCalc({ rows, emps, bc, setBc, payDate, fund, onApply }) {
+  const withStart = rows.map((r) => ({ ...r, start: r.start || (emps.find((e) => e.id === r.eid || sameName(e.name, r.name)) || {}).startDate || "" }));
+  const pool = bc.pool === "" ? (fund > 0 ? fund : 0) : num(bc.pool);
+  const res = calcBonus(withStart, { ...bc, pool, ref: payDate });
+  const sum = res.reduce((a, x) => a + x.bonus, 0);
+  const over = fund != null && sum > fund + 0.5;
+  return (
+    <details className="card bonus-calc">
+      <summary><b>🎁 คำนวณโบนัส (ปรับตามอายุงาน ไม่ครบปีได้สัดส่วน)</b></summary>
+      <div className="grid3" style={{ margin: ".6em 0" }}>
+        <label>วิธีคิด<select value={bc.method} onChange={(e) => setBc({ ...bc, method: e.target.value })}>
+          <option value="months">กี่เดือนของเงินเดือน × อายุงาน/12</option>
+          <option value="pool">แบ่งยอดตั้งต้น ตามเงินเดือน × อายุงาน</option></select></label>
+        {bc.method === "months" ? <label>กี่เดือนของเงินเดือน<input inputMode="decimal" className="num" value={bc.k} onChange={(e) => setBc({ ...bc, k: e.target.value })} /></label>
+          : <label>ยอดตั้งต้น (บาท) <span className="muted small">เว้นว่าง = ยอดกอง Bonus {fund != null ? money(fund) : "-"}</span><input inputMode="decimal" className="num" value={bc.pool} onChange={(e) => setBc({ ...bc, pool: e.target.value })} placeholder={fund > 0 ? String(fund) : ""} /></label>}
+        <label>ปัดเศษ<select value={bc.round} onChange={(e) => setBc({ ...bc, round: +e.target.value })}><option value={0}>ไม่ปัด</option><option value={10}>ปัด 10 บาท</option><option value={100}>ปัด 100 บาท</option><option value={500}>ปัด 500 บาท</option></select></label>
+      </div>
+      <div className="table-wrap"><table className="tbl">
+        <thead><tr><th>พนักงาน</th><th>เริ่มงาน</th><th className="num">อายุงาน (เดือน)</th><th className="num">สัดส่วน</th><th className="num">เงินเดือน</th><th className="num">โบนัส</th></tr></thead>
+        <tbody>{res.map((x, i) => <tr key={i}><td>{x.r.name}</td><td>{x.r.start ? thaiDate(x.r.start) : <span className="warn-t">ไม่มีวันเริ่มงาน (นับเต็มปี)</span>}</td><td className="num">{x.mo}{x.mo >= 12 ? "+" : ""}</td><td className="num">{Math.round(x.factor * 100)}%</td><td className="num">{money(x.sal)}</td><td className="num"><b>{money(x.bonus)}</b></td></tr>)}
+          <tr className="pay-total"><td colSpan={5}>รวมโบนัส (อายุงานนับถึง {payDate ? thaiDate(payDate) : "-"})</td><td className="num">{money(sum)}</td></tr></tbody></table></div>
+      {fund != null && <p className={`small ${over ? "err-t" : "muted"}`}>ยอดกอง Bonus คงเหลือ {money(fund)} บาท{over ? ` · โบนัสรวมเกินกองอยู่ ${money(sum - fund)} บาท` : ` · หลังจ่ายเหลือ ${money(fund - sum)} บาท`}</p>}
+      <button className="btn primary sm" onClick={() => onApply(res)}>ใส่ในช่อง “โบนัส” ของเดือนนี้</button>
+    </details>
   );
 }
 
@@ -254,7 +283,7 @@ function Emps({ emps, toast }) {
     <div className="card noprint">
       <h3>👥 รายชื่อพนักงาน (ใช้สร้างทะเบียนเงินเดือนแต่ละเดือน)</h3>
       <div className="table-wrap"><table className="tbl">
-        <thead><tr><th>ชื่อ - นามสกุล</th><th>ชื่อเล่น</th><th>ตำแหน่ง</th><th>เงินเดือน</th><th>ประกันสังคม/เดือน</th><th>ผ่อนหักหนี้/เดือน</th><th>จ่ายโดย</th><th>ใช้งาน</th><th /></tr></thead>
+        <thead><tr><th>ชื่อ - นามสกุล</th><th>ชื่อเล่น</th><th>ตำแหน่ง</th><th>เงินเดือน</th><th>ประกันสังคม/เดือน</th><th>วันเริ่มงาน</th><th>ผ่อนหักหนี้/เดือน</th><th>จ่ายโดย</th><th>ใช้งาน</th><th /></tr></thead>
         <tbody>{list.map((e, i) => (
           <tr key={e.id}>
             <td><input value={e.name} onChange={(x) => set(i, "name", x.target.value)} /></td>
@@ -262,6 +291,7 @@ function Emps({ emps, toast }) {
             <td><input value={e.position || ""} onChange={(x) => set(i, "position", x.target.value)} /></td>
             <td><input className="num" inputMode="decimal" value={numIn(e.salary)} onChange={(x) => set(i, "salary", x.target.value)} /></td>
             <td><input className="num" inputMode="decimal" value={numIn(e.ss)} onChange={(x) => set(i, "ss", x.target.value)} /></td>
+            <td><input type="date" value={e.startDate || ""} onChange={(x) => set(i, "startDate", x.target.value)} /></td>
             <td><input className="num" inputMode="decimal" value={numIn(e.instal)} onChange={(x) => set(i, "instal", x.target.value)} placeholder="0" /></td>
             <td><select value={e.payBy || "โอน"} onChange={(x) => set(i, "payBy", x.target.value)}>{PAY_METHODS.map((m) => <option key={m}>{m}</option>)}</select></td>
             <td><input type="checkbox" checked={e.active !== false} onChange={(x) => set(i, "active", x.target.checked)} /></td>
