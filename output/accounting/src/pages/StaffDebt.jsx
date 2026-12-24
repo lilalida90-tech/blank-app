@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
-import { staffDebt, isDebtCat, money, num, thaiDate, todayISO, STATUS, partyOf } from "../core/logic.js";
+import { staffDebt, isDebtCat, money, num, thaiDate, todayISO, STATUS, partyOf, nextDocNo, recvCat, uid } from "../core/logic.js";
 
 // หนี้พนักงานคงเหลือ: อานาและเจ้านายเห็นทุกคน · พนักงานเห็นเฉพาะของตัวเอง (ในหน้าขอเบิก/ยืม)
 export default function StaffDebt() {
-  const { entries, users, role, saveUsers, extraAdmins, write, toast, cfg } = useApp();
+  const { entries, users, role, saveUsers, extraAdmins, write, toast, cfg, go } = useApp();
+  const [ded, setDed] = useState(null);
   const expenseCats = cfg.categories.filter((c) => /^หมวด 5/.test(c));
   // แก้รายการที่ไม่ใช่หนี้: เปลี่ยนหมวดเป็นค่าใช้จ่ายจริง (เช่น ค่าล่วงเวลา) หรือยกเลิกการผูกกับพนักงานคนนี้
   const fixItem = async (e, v) => {
@@ -37,6 +38,16 @@ export default function StaffDebt() {
     if (u.uid) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt, openingDate: u.openingDate, openingNote: u.openingNote });
     setEdit(null); toast("บันทึกยอดยกมาแล้ว");
   };
+  // หักหนี้ในระบบ: สร้างใบ RV ตัดลูกหนี้ของพนักงาน (หักจากเงินเดือน/OT ไม่มีเงินสดเข้าออก · โอนคืน/เงินสด มีเงินเข้าจริง)
+  const saveDeduct = async () => {
+    const amt = num(ded.amount);
+    if (!amt || amt <= 0) return toast("ใส่จำนวนเงินที่หัก");
+    if (amt > ded.balance + 0.5 && !confirm(`หัก ${money(amt)} มากกว่าหนี้คงเหลือ ${money(ded.balance)} บันทึกต่อไหม?`)) return;
+    const noCash = ded.method === "salary";
+    const docNo = nextDocNo("RV", ded.date, entries, cfg);
+    const e = { id: "e" + uid(), date: ded.date, type: "RV", docNo, line: 1, company: "", payee: ded.name, desc: `${noCash ? "หักหนี้จากเงินเดือน/OT" : ded.method === "cash" ? "รับเงินสดคืนหนี้" : "โอนคืนหนี้"} ${ded.name}${ded.note ? " · " + ded.note : ""}`, qty: "", cat: recvCat(cfg), ref: ded.loanNo || "", payBy: noCash ? "" : ded.method === "cash" ? "เงินสด" : "โอน", rec: amt, paid: 0, remark: noCash ? "หักในระบบ ไม่มีเงินสดรับจริง" : "", ts: Date.now(), status: "wait", ownerUid: ded.uid, noCash };
+    try { await write([e], []); setDed(null); toast(`สร้าง ${docNo} แล้ว · รอเซ็นอนุมัติ ถึงจะหักหนี้`); } catch (er) { toast("บันทึกไม่สำเร็จ: " + ((er && er.code) || er.message || er)); }
+  };
   const link = async (e, uid) => {
     if (!uid) return;
     const u = staff.find((x) => x.uid === uid);
@@ -62,6 +73,7 @@ export default function StaffDebt() {
                   <td className="num"><b className={d.balance > 0 ? "warn-t" : ""}>{money(d.balance)}</b></td>
                   <td className="num muted">{d.pending ? money(d.pending) : "-"}</td>
                   <td className="nowrap"><button className="btn ghost sm" onClick={() => setOpen(open === u.id ? "" : u.id)}>{open === u.id ? "ซ่อน" : "ดูรายการ"}</button>
+                    {admin && <button className="btn ghost sm" onClick={() => setDed({ uid: u.uid, name: u.nick || u.fullName, balance: d.balance, amount: "", date: todayISO(), method: "salary", note: "", loanNo: (d.items.find((i) => i.kind === "borrow") || {}).e ? d.items.find((i) => i.kind === "borrow").e.docNo : "" })}>➖ หักหนี้</button>}
                     {admin && <button className="btn ghost sm" onClick={() => setEdit({ id: u.id, name: u.nick || u.fullName, amount: u.openingDebt ? Math.abs(u.openingDebt) : "", sign: u.openingDebt < 0 ? "-" : "+", date: u.openingDate || todayISO(), note: u.openingNote || "" })}>ยอดยกมา</button>}</td>
                 </tr>
               ))}
@@ -69,6 +81,25 @@ export default function StaffDebt() {
           </table>
         </div>
       </section>
+
+      {ded && (
+        <section className="card">
+          <h3>➖ หักหนี้ของ {ded.name} <span className="muted small">(หนี้คงเหลือ {money(ded.balance)} บาท)</span></h3>
+          <div className="grid3">
+            <label>วิธีหัก
+              <select value={ded.method} onChange={(e) => setDed({ ...ded, method: e.target.value })}>
+                <option value="salary">หักจากเงินเดือน/OT (ไม่มีเงินสดรับจริง)</option>
+                <option value="transfer">โอนคืนเข้าบัญชี (รับเงินจริง)</option>
+                <option value="cash">รับเงินสดคืน</option>
+              </select></label>
+            <label>จำนวนเงินที่หัก (บาท)<input inputMode="decimal" className="num" value={ded.amount} onChange={(e) => setDed({ ...ded, amount: e.target.value })} /></label>
+            <label>วันที่<input type="date" value={ded.date} onChange={(e) => setDed({ ...ded, date: e.target.value })} /></label>
+            <label className="span3">หมายเหตุ<input value={ded.note} onChange={(e) => setDed({ ...ded, note: e.target.value })} placeholder="เช่น งวดที่ 5 ผ่อนซื้อคอม" /></label>
+          </div>
+          <p className="muted small">ระบบสร้างใบ RV ผูกกับ {ded.name}{ded.loanNo ? ` (อ้างอิง ${ded.loanNo})` : ""} สถานะ Wait ต้องเซ็นอนุมัติที่หน้า “อนุมัติ” หนี้ถึงจะลด</p>
+          <div className="actions"><button className="btn primary" onClick={saveDeduct}>💾 บันทึกการหักหนี้</button><button className="btn" onClick={() => setDed(null)}>ยกเลิก</button></div>
+        </section>
+      )}
 
       {edit && (
         <section className="card">

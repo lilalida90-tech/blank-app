@@ -84,7 +84,7 @@ export default function Payroll() {
     const rep = rows.map((r) => ({ r, uid: uidOf(r), amt: num(r.adv) + num(r.advOt) })).filter((x) => x.amt > 0);
     const linked = rep.filter((x) => x.uid), unlinked = rep.filter((x) => !x.uid).reduce((a, x) => a + x.amt, 0);
     for (const x of linked) { const d = debtOf(x.r); if (d && x.amt > d.balance + 0.5 && !confirm(`${x.r.nick || x.r.name}: หักเบิกล่วงหน้า ${money(x.amt)} มากกว่าหนี้คงเหลือ ${money(d.balance)}\nบันทึกต่อไหม?`)) return; }
-    const lines = pvLines(rows, ym, cats, t.ss + unlinked);
+    const lines = pvLines(rows, ym, cats, t.ss + t.adv + t.advOt);
     const old = entries.filter((e) => e.type === "PV" && (e.payrollRef === key || e.ref === key)).sort((a, b) => (a.line || 0) - (b.line || 0));
     const oldRv = rvEntries.slice().sort((a, b) => (a.line || 0) - (b.line || 0));
     if ([...old, ...oldRv].some((e) => e.status === "approved" || e.status === "checked") && !confirm("ใบ PV/RV นี้ผ่านขั้นตอนอนุมัติไปแล้ว ถ้าปรับยอด ใบจะกลับไปเริ่มอนุมัติใหม่ ต้องการปรับไหม?")) return;
@@ -98,7 +98,7 @@ export default function Payroll() {
       let rv = "";
       if (linked.length) {
         rv = oldRv[0] ? oldRv[0].docNo : nextDocNo("RV", payDate, entries, cfg);
-        linked.forEach((x, i) => puts.push({ id: oldRv[i] ? oldRv[i].id : "e" + uid(), date: payDate, type: "RV", docNo: rv, line: i + 1, company: "", payee: x.r.nick || x.r.name, desc: `หักเงินเดือนชำระหนี้ ${x.r.nick || x.r.name} (${lab.month} ${lab.year})`, qty: "", cat: recvCat(cfg), ref: docNo, payrollRef: key, payBy: "", rec: x.amt, paid: 0, remark: "หักจากเงินเดือน ไม่ได้รับเงินสดจริง", ts: oldRv[0] ? oldRv[0].ts || Date.now() : Date.now() + 50 + i, status: "wait", ownerUid: x.uid }));
+        linked.forEach((x, i) => puts.push({ id: oldRv[i] ? oldRv[i].id : "e" + uid(), date: payDate, type: "RV", docNo: rv, line: i + 1, company: "", payee: x.r.nick || x.r.name, desc: `หักเงินเดือนชำระหนี้ ${x.r.nick || x.r.name} (${lab.month} ${lab.year})`, qty: "", cat: recvCat(cfg), ref: docNo, payrollRef: key, payBy: "", rec: x.amt, paid: 0, remark: "หักจากเงินเดือน ไม่ได้รับเงินสดจริง", noCash: true, ts: oldRv[0] ? oldRv[0].ts || Date.now() : Date.now() + 50 + i, status: "wait", ownerUid: x.uid }));
       }
       dels.push(...oldRv.slice(linked.length).map((e) => e.id));
       await write(puts, dels);
@@ -162,7 +162,7 @@ export default function Payroll() {
               <label className="btn ghost">📥 นำเข้า Excel ทับ<input type="file" accept=".xlsx,.xls" hidden onChange={(e) => { e.target.files[0] && importReg(e.target.files[0]); e.target.value = ""; }} /></label>
             </div>}
             <div className="pay-status">
-              {pvNo ? <>ใบสำคัญจ่าย <b>{pvNo}</b>{rvNo && <> + ใบตัดหนี้ <b>{rvNo}</b></>} · สถานะ {pvStatus ? STATUS[pvStatus].long : "-"} <button className="btn sm" onClick={() => go("approve", { doc: pvNo })}>เปิดหน้าอนุมัติ</button> <button className="btn sm" onClick={() => go("voucher", { doc: pvNo })}>เปิดใบสำคัญ</button></> : <span className="muted small">ยังไม่ได้ส่งเป็น PV · PV = เงินเดือน/โบนัส/OT หลังหักประกันสังคม · หักเบิกล่วงหน้าของพนักงานที่ผูกบัญชีไว้ จะสร้างใบ RV ตัดหนี้ให้ในหน้าหนี้พนักงานอัตโนมัติ (ยอดโอนจริง {money(t.net)} บาท)</span>}
+              {pvNo ? <>ใบสำคัญจ่าย <b>{pvNo}</b>{rvNo && <> + ใบตัดหนี้ <b>{rvNo}</b></>} · สถานะ {pvStatus ? STATUS[pvStatus].long : "-"} <button className="btn sm" onClick={() => go("approve", { doc: pvNo })}>เปิดหน้าอนุมัติ</button> <button className="btn sm" onClick={() => go("voucher", { doc: pvNo })}>เปิดใบสำคัญ</button></> : <span className="muted small">ยังไม่ได้ส่งเป็น PV · PV = ยอดจ่ายจริง {money(t.net)} บาท · หักเบิกล่วงหน้าของพนักงานที่ผูกบัญชีไว้ จะสร้างใบ RV ตัดหนี้ (ไม่มีเงินสด) ในหน้าหนี้พนักงานให้อัตโนมัติ</span>}
               <button className="btn primary sm" onClick={() => window.print()}>🖨️ พิมพ์ใบสำคัญ + ทะเบียน</button>
             </div>
             {pvNo && <div style={{ marginTop: ".8em" }}><b>📎 รูปประกอบใบสำคัญจ่าย (สลิปโอน ฯลฯ)</b><Attachments docNo={pvNo} editable={admin} type="PV" payBy="โอน" by={admName} /></div>}
