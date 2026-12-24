@@ -72,7 +72,7 @@ export default function Licence() {
       await saveUsers(out, extraList);
       // พนักงาน: เก็บโปรไฟล์แยก (ไม่มีลายเซ็นของใคร) ให้พนักงานอ่านได้เฉพาะของตัวเอง
       const staffNow = out.filter((u) => u.role === "staff" && u.uid);
-      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt || 0, openingDate: u.openingDate || "", openingNote: u.openingNote || "", ann: seesAnn(u) });
+      for (const u of staffNow) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt || 0, openingDate: u.openingDate || "", openingNote: u.openingNote || "", repays: u.repays || [], ann: seesAnn(u) });
       for (const u of users) if (u.role === "staff" && u.uid && !staffNow.some((x) => x.uid === u.uid)) await backend().del("acct_staff", u.uid);
       setList(JSON.parse(JSON.stringify(out))); toast("บันทึก Licence แล้ว");
     }
