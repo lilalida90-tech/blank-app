@@ -277,13 +277,24 @@ export function allocation(entries, cfg, ym) {
   const { start, parts } = cfg.alloc;
   const cur = monthSplit(entries, cfg, ym);
   const rows = parts.map((p, i) => ({ ...p, month: cur.pool * num(p.pct) / 100 - cur.spent[i], spent: cur.spent[i], bf: null, cum: null }));
-  if (start && ym >= start) {
+  // ประวัติยอดสะสมสิ้นเดือน (checkpoints): ใช้ยอดล่าสุดที่บันทึกไว้ก่อนหรือเท่ากับเดือนนี้ แล้วบวกต่อรายเดือน
+  const cp = (cfg.alloc.checkpoints || []).filter((c) => c.ym && c.ym <= ym).sort((a, b) => b.ym.localeCompare(a.ym))[0];
+  let started = !!start && ym >= start;
+  if (cp) {
+    started = true;
+    if (cp.ym === ym) rows.forEach((r) => { r.cum = num((cp.vals || {})[r.name]); r.bf = r.cum - r.month; });
+    else {
+      const before = parts.map(() => 0);
+      for (let m = addMonth(cp.ym, 1); m < ym; m = addMonth(m, 1)) { const s = monthSplit(entries, cfg, m); parts.forEach((p, i) => { before[i] += s.pool * num(p.pct) / 100 - s.spent[i]; }); }
+      rows.forEach((r, i) => { r.bf = num((cp.vals || {})[r.name]) + before[i]; r.cum = r.bf + r.month; });
+    }
+  } else if (start && ym >= start) {
     const before = parts.map(() => 0);
     for (let m = start; m < ym; m = addMonth(m, 1)) { const s = monthSplit(entries, cfg, m); parts.forEach((p, i) => { before[i] += s.pool * num(p.pct) / 100 - s.spent[i]; }); }
     rows.forEach((r, i) => { r.bf = num(r.open) + before[i]; r.cum = r.bf + r.month; });
   }
   const pctSum = parts.reduce((s, p) => s + num(p.pct), 0);
-  return { net: cur.net, pool: cur.pool, rows, pctSum, started: !!start && ym >= start };
+  return { net: cur.net, pool: cur.pool, rows, pctSum, started };
 }
 
 // ---------- จำนวนเงินเป็นตัวอักษรไทย (BAHTTEXT) ----------

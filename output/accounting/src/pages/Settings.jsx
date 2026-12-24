@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
 import AllocHelp from "./AllocHelp.jsx";
+import AllocHistory from "./AllocHistory.jsx";
 import { TYPE_KEYS, num, monthLabel, uid, fundCats } from "../core/logic.js";
 
 export default function Settings() {
@@ -27,7 +28,7 @@ export default function Settings() {
       categories: c.categories.map((s) => s.trim()).filter(Boolean),
       keywords: c.keywords.filter((k) => k.k.trim() && k.c),
       contacts: c.contacts.filter((x) => x.name.trim()).map(({ _k, ...x }) => x),
-      alloc: { ...c.alloc, parts: c.alloc.parts.map((p) => ({ ...p, pct: num(p.pct), open: num(p.open) })) }
+      alloc: { ...c.alloc, parts: c.alloc.parts.map((p) => ({ ...p, pct: num(p.pct), open: num(p.open) })), checkpoints: (c.alloc.checkpoints || []).filter((k) => k.ym).map((k) => ({ ym: k.ym, vals: Object.fromEntries(c.alloc.parts.map((p) => [p.name, num((k.vals || {})[p.name])])) })).sort((a, b) => a.ym.localeCompare(b.ym)) }
     };
     try { await saveConfig(out); setC(JSON.parse(JSON.stringify(out))); toast("บันทึกการตั้งค่าแล้ว"); }
     catch (e) { toast("บันทึกไม่สำเร็จ: " + ((e && e.code) || e)); }
@@ -142,6 +143,7 @@ export default function Settings() {
             ))}
           </tbody>
         </table>
+        <AllocHistory c={c} setC={setC} />
       </section>
 
       <section className="card">
