@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
-import { uid, num, money, nextDocNo, DEFAULT_CATEGORIES, STATUS } from "../core/logic.js";
+import { uid, num, money, nextDocNo, DEFAULT_CATEGORIES, STATUS, staffDebt, recvCat } from "../core/logic.js";
 import { TH_MONTHS, PAY_METHODS, runKey, payRef, ymLabel, slashDate, blankRow, gross, deduct, netOf, totals, pvLines, readEmployees, readRegister, sameName } from "../core/payroll.js";
 import Attachments, { AttachPages } from "./Attachments.jsx";
 
@@ -39,6 +39,11 @@ export default function Payroll() {
   const admName = (users.find((u) => u.role === "admin") || {}).fullName || "";
   const apprName = (users.find((u) => u.role === "approver") || {}).fullName || "";
   const pvEntries = entries.filter((e) => e.type === "PV" && e.ref === payRef(ym));
+  const matchUser = (name, nick) => users.find((u) => u.uid && u.role === "staff" && (sameName(u.fullName, name) || (nick && u.nick && u.nick === nick)));
+  const uidOf = (r) => r.uid || (matchUser(r.name, r.nick) || {}).uid || "";
+  const debtOf = (r) => { const u = users.find((x) => x.uid && x.uid === uidOf(r)); return u ? staffDebt(entries, u.uid, u.openingDebt) : null; };
+  const rvEntries = entries.filter((e) => e.type === "RV" && e.payrollRef === payRef(ym));
+  const rvNo = (run && run.rvNo) || (rvEntries[0] && rvEntries[0].docNo) || "";
   const pvNo = (run && run.pvNo) || (pvEntries[0] && pvEntries[0].docNo) || "";
   const pvStatus = pvEntries[0] && pvEntries[0].status;
 
@@ -49,10 +54,10 @@ export default function Payroll() {
   const create = () => {
     const act = emps.filter((e) => e.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name, "th"));
     if (!act.length) return toast("ยังไม่มีรายชื่อพนักงาน กด “👥 รายชื่อพนักงาน” เพื่อเพิ่ม/นำเข้าก่อน");
-    setRows(act.map(blankRow)); setDirty(true);
+    setRows(act.map((e) => { const r = blankRow(e); const u = matchUser(e.name, e.nick); if (u) { r.uid = u.uid; const d = staffDebt(entries, u.uid, u.openingDebt); if (d.balance > 0 && num(e.instal) > 0) r.adv = Math.min(d.balance, num(e.instal)); } return r; })); setDirty(true);
   };
   const save = async (extra = {}) => {
-    const body = { ym, payDate, rows: rows.map((r) => ({ ...r, salary: num(r.salary), ot: num(r.ot), bonus: num(r.bonus), adv: num(r.adv), advOt: num(r.advOt), ss: num(r.ss) })), pvNo: (run && run.pvNo) || "", ts: Date.now(), ...extra };
+    const body = { ym, payDate, rows: rows.map((r) => ({ ...r, salary: num(r.salary), ot: num(r.ot), bonus: num(r.bonus), adv: num(r.adv), advOt: num(r.advOt), ss: num(r.ss) })), pvNo: (run && run.pvNo) || "", rvNo: (run && run.rvNo) || "", ts: Date.now(), ...extra };
     await backend().put(R, runKey(ym), body);
     setDirty(false); return body;
   };
@@ -63,7 +68,7 @@ export default function Payroll() {
     try {
       const { ym: fy, rows: rr } = await readRegister(file);
       const target = fy || ym; if (fy) setYm(fy);
-      const out = rr.map((r) => { const e = emps.find((x) => sameName(x.name, r.name)); return { ...blankRow(e), name: e ? e.name : r.name, salary: r.salary, ot: r.ot, bonus: r.bonus, adv: r.adv, advOt: r.advOt, ss: r.ss }; });
+      const out = rr.map((r) => { const e = emps.find((x) => sameName(x.name, r.name)); const u = matchUser(e ? e.name : r.name, e && e.nick); return { ...blankRow(e), uid: u ? u.uid : "", name: e ? e.name : r.name, salary: r.salary, ot: r.ot, bonus: r.bonus, adv: r.adv, advOt: r.advOt, ss: r.ss }; });
       const pd = fy ? `${target}-25` : payDate;
       if (target === ym) { setRows(out); setPayDate(pd); setDirty(true); } else { pend.current = { ym: target, rows: out, payDate: pd }; setYm(target); }
       toast(`นำเข้า ${out.length} คนจากทะเบียนเงินเดือน — ตรวจแล้วกดบันทึก`);
@@ -74,18 +79,31 @@ export default function Payroll() {
     if (!rows.length || !payDate) return toast("ใส่รายชื่อและวันที่จ่ายก่อน");
     if (t.net <= 0) return toast("ยอดสุทธิต้องมากกว่า 0");
     const cats = { salary: cfg.categories.find((c) => /เงินเดือนพนักงาน/.test(c)) || DEFAULT_CATEGORIES[7], ot: cfg.categories.find((c) => /ค่าล่วงเวลา/.test(c)) || DEFAULT_CATEGORIES[8] };
-    const lines = pvLines(rows, ym, cats);
-    const old = pvEntries.slice().sort((a, b) => (a.line || 0) - (b.line || 0));
-    if (old.some((e) => e.status === "approved" || e.status === "checked") && !confirm("ใบ PV นี้ผ่านขั้นตอนอนุมัติไปแล้ว ถ้าปรับยอด ใบจะกลับไปเริ่มอนุมัติใหม่ ต้องการปรับไหม?")) return;
+    const key = payRef(ym);
+    // หักเบิกล่วงหน้า: คนที่ผูกบัญชีพนักงานไว้ → สร้าง RV ตัดหนี้; คนที่ยังไม่ผูก → หักในยอด PV
+    const rep = rows.map((r) => ({ r, uid: uidOf(r), amt: num(r.adv) + num(r.advOt) })).filter((x) => x.amt > 0);
+    const linked = rep.filter((x) => x.uid), unlinked = rep.filter((x) => !x.uid).reduce((a, x) => a + x.amt, 0);
+    for (const x of linked) { const d = debtOf(x.r); if (d && x.amt > d.balance + 0.5 && !confirm(`${x.r.nick || x.r.name}: หักเบิกล่วงหน้า ${money(x.amt)} มากกว่าหนี้คงเหลือ ${money(d.balance)}\nบันทึกต่อไหม?`)) return; }
+    const lines = pvLines(rows, ym, cats, t.ss + unlinked);
+    const old = entries.filter((e) => e.type === "PV" && (e.payrollRef === key || e.ref === key)).sort((a, b) => (a.line || 0) - (b.line || 0));
+    const oldRv = rvEntries.slice().sort((a, b) => (a.line || 0) - (b.line || 0));
+    if ([...old, ...oldRv].some((e) => e.status === "approved" || e.status === "checked") && !confirm("ใบ PV/RV นี้ผ่านขั้นตอนอนุมัติไปแล้ว ถ้าปรับยอด ใบจะกลับไปเริ่มอนุมัติใหม่ ต้องการปรับไหม?")) return;
     setBusy(true);
     try {
       await save();
       const docNo = old[0] ? old[0].docNo : nextDocNo("PV", payDate, entries, cfg);
       const payBy = Object.entries(t.by).sort((a, b) => b[1] - a[1])[0][0];
-      const puts = lines.map((l, i) => ({ id: old[i] ? old[i].id : "e" + uid(), date: payDate, type: "PV", docNo, line: i + 1, company: "", payee: `พนักงาน ${t.n} คน`, desc: l.desc, qty: "", cat: l.cat, ref: payRef(ym), payBy, rec: 0, paid: l.amt, remark: l.remark || "", ts: old[0] ? old[0].ts || Date.now() : Date.now() + i, status: "wait" }));
-      await write(puts, old.slice(lines.length).map((e) => e.id));
-      await save({ pvNo: docNo });
-      toast(`ส่งเป็น ${docNo} แล้ว · รอ “บันทึกและเซ็น” ที่หน้าอนุมัติ`);
+      const puts = lines.map((l, i) => ({ id: old[i] ? old[i].id : "e" + uid(), date: payDate, type: "PV", docNo, line: i + 1, company: "", payee: `พนักงาน ${t.n} คน`, desc: l.desc, qty: "", cat: l.cat, ref: key, payrollRef: key, payBy, rec: 0, paid: l.amt, remark: l.remark || "", ts: old[0] ? old[0].ts || Date.now() : Date.now() + i, status: "wait" }));
+      const dels = old.slice(lines.length).map((e) => e.id);
+      let rv = "";
+      if (linked.length) {
+        rv = oldRv[0] ? oldRv[0].docNo : nextDocNo("RV", payDate, entries, cfg);
+        linked.forEach((x, i) => puts.push({ id: oldRv[i] ? oldRv[i].id : "e" + uid(), date: payDate, type: "RV", docNo: rv, line: i + 1, company: "", payee: x.r.nick || x.r.name, desc: `หักเงินเดือนชำระหนี้ ${x.r.nick || x.r.name} (${lab.month} ${lab.year})`, qty: "", cat: recvCat(cfg), ref: docNo, payrollRef: key, payBy: "", rec: x.amt, paid: 0, remark: "หักจากเงินเดือน ไม่ได้รับเงินสดจริง", ts: oldRv[0] ? oldRv[0].ts || Date.now() : Date.now() + 50 + i, status: "wait", ownerUid: x.uid }));
+      }
+      dels.push(...oldRv.slice(linked.length).map((e) => e.id));
+      await write(puts, dels);
+      await save({ pvNo: docNo, rvNo: rv });
+      toast(`ส่งเป็น ${docNo}${rv ? ` + ${rv} (ตัดหนี้)` : ""} แล้ว · ไปเซ็นที่หน้าอนุมัติ`);
     } catch (e) { toast("ส่งไม่สำเร็จ: " + ((e && e.code) || e.message || e)); }
     setBusy(false);
   };
@@ -123,7 +141,8 @@ export default function Payroll() {
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i}>
-                    <td className="pay-name">{admin ? <input value={r.name} onChange={(e) => setRow(i, "name", e.target.value)} /> : r.name}</td>
+                    <td className="pay-name">{admin ? <input value={r.name} onChange={(e) => setRow(i, "name", e.target.value)} /> : r.name}
+                      {(() => { const d = debtOf(r); if (!d) return uidOf(r) ? null : <div className="muted small">ยังไม่ผูกบัญชีพนักงาน (หนี้ไม่ตัดอัตโนมัติ)</div>; if (d.balance <= 0 && !num(r.adv) && !num(r.advOt)) return null; const ded = num(r.adv) + num(r.advOt); return <div className={`small ${ded > d.balance + 0.5 ? "err-t" : "warn-t"}`}>หนี้คงเหลือ {money(d.balance)}{ded ? ` → หลังหัก ${money(d.balance - ded)}` : ""}{admin && num(r.instal) > 0 && d.balance > 0 && <button className="btn ghost sm" onClick={() => setRow(i, "adv", Math.min(d.balance, num(r.instal)))}>หัก {money(Math.min(d.balance, num(r.instal)))}</button>}</div>; })()}</td>
                     {["salary", "ot", "bonus"].map((k) => <td key={k}>{admin ? <input className="num" inputMode="decimal" value={numIn(r[k])} onChange={(e) => setRow(i, k, e.target.value)} /> : money(r[k])}</td>)}
                     <td className="num"><b>{money(gross(r))}</b></td>
                     {["adv", "advOt", "ss"].map((k) => <td key={k}>{admin ? <input className="num" inputMode="decimal" value={numIn(r[k])} onChange={(e) => setRow(i, k, e.target.value)} /> : money(r[k])}</td>)}
@@ -143,7 +162,7 @@ export default function Payroll() {
               <label className="btn ghost">📥 นำเข้า Excel ทับ<input type="file" accept=".xlsx,.xls" hidden onChange={(e) => { e.target.files[0] && importReg(e.target.files[0]); e.target.value = ""; }} /></label>
             </div>}
             <div className="pay-status">
-              {pvNo ? <>ใบสำคัญจ่าย <b>{pvNo}</b> · สถานะ {pvStatus ? STATUS[pvStatus].long : "-"} <button className="btn sm" onClick={() => go("approve", { doc: pvNo })}>เปิดหน้าอนุมัติ</button> <button className="btn sm" onClick={() => go("voucher", { doc: pvNo })}>เปิดใบสำคัญ</button></> : <span className="muted small">ยังไม่ได้ส่งเป็น PV · ยอดที่ลงบัญชีคือยอดสุทธิที่จ่ายจริง ({money(t.net)} บาท) แยกเป็นบรรทัดเงินเดือน/โบนัส/OT</span>}
+              {pvNo ? <>ใบสำคัญจ่าย <b>{pvNo}</b>{rvNo && <> + ใบตัดหนี้ <b>{rvNo}</b></>} · สถานะ {pvStatus ? STATUS[pvStatus].long : "-"} <button className="btn sm" onClick={() => go("approve", { doc: pvNo })}>เปิดหน้าอนุมัติ</button> <button className="btn sm" onClick={() => go("voucher", { doc: pvNo })}>เปิดใบสำคัญ</button></> : <span className="muted small">ยังไม่ได้ส่งเป็น PV · PV = เงินเดือน/โบนัส/OT หลังหักประกันสังคม · หักเบิกล่วงหน้าของพนักงานที่ผูกบัญชีไว้ จะสร้างใบ RV ตัดหนี้ให้ในหน้าหนี้พนักงานอัตโนมัติ (ยอดโอนจริง {money(t.net)} บาท)</span>}
               <button className="btn primary sm" onClick={() => window.print()}>🖨️ พิมพ์ใบสำคัญ + ทะเบียน</button>
             </div>
             {pvNo && <div style={{ marginTop: ".8em" }}><b>📎 รูปประกอบใบสำคัญจ่าย (สลิปโอน ฯลฯ)</b><Attachments docNo={pvNo} editable={admin} type="PV" payBy="โอน" by={admName} /></div>}
@@ -212,7 +231,7 @@ function Emps({ emps, toast }) {
   const [list, setList] = useState(() => emps.slice().sort((a, b) => (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name, "th")));
   const set = (i, k, v) => setList((l) => l.map((e, j) => (j === i ? { ...e, [k]: v } : e)));
   const saveAll = async () => {
-    try { for (const [i, e] of list.entries()) { if (!e.name.trim()) continue; await backend().put(E, e.id, { ...e, name: e.name.trim(), salary: num(e.salary), ss: num(e.ss), order: i }); } toast("บันทึกรายชื่อแล้ว"); }
+    try { for (const [i, e] of list.entries()) { if (!e.name.trim()) continue; await backend().put(E, e.id, { ...e, name: e.name.trim(), salary: num(e.salary), ss: num(e.ss), instal: num(e.instal), order: i }); } toast("บันทึกรายชื่อแล้ว"); }
     catch (e) { toast("บันทึกไม่สำเร็จ: " + ((e && e.code) || e.message || e)); }
   };
   const del = async (e, i) => { if (!confirm(`ลบ ${e.name || "แถวนี้"}?`)) return; if (emps.some((x) => x.id === e.id)) await backend().del(E, e.id); setList((l) => l.filter((_, j) => j !== i)); };
@@ -227,7 +246,7 @@ function Emps({ emps, toast }) {
     <div className="card noprint">
       <h3>👥 รายชื่อพนักงาน (ใช้สร้างทะเบียนเงินเดือนแต่ละเดือน)</h3>
       <div className="table-wrap"><table className="tbl">
-        <thead><tr><th>ชื่อ - นามสกุล</th><th>ชื่อเล่น</th><th>ตำแหน่ง</th><th>เงินเดือน</th><th>ประกันสังคม/เดือน</th><th>จ่ายโดย</th><th>ใช้งาน</th><th /></tr></thead>
+        <thead><tr><th>ชื่อ - นามสกุล</th><th>ชื่อเล่น</th><th>ตำแหน่ง</th><th>เงินเดือน</th><th>ประกันสังคม/เดือน</th><th>ผ่อนหักหนี้/เดือน</th><th>จ่ายโดย</th><th>ใช้งาน</th><th /></tr></thead>
         <tbody>{list.map((e, i) => (
           <tr key={e.id}>
             <td><input value={e.name} onChange={(x) => set(i, "name", x.target.value)} /></td>
@@ -235,6 +254,7 @@ function Emps({ emps, toast }) {
             <td><input value={e.position || ""} onChange={(x) => set(i, "position", x.target.value)} /></td>
             <td><input className="num" inputMode="decimal" value={numIn(e.salary)} onChange={(x) => set(i, "salary", x.target.value)} /></td>
             <td><input className="num" inputMode="decimal" value={numIn(e.ss)} onChange={(x) => set(i, "ss", x.target.value)} /></td>
+            <td><input className="num" inputMode="decimal" value={numIn(e.instal)} onChange={(x) => set(i, "instal", x.target.value)} placeholder="0" /></td>
             <td><select value={e.payBy || "โอน"} onChange={(x) => set(i, "payBy", x.target.value)}>{PAY_METHODS.map((m) => <option key={m}>{m}</option>)}</select></td>
             <td><input type="checkbox" checked={e.active !== false} onChange={(x) => set(i, "active", x.target.checked)} /></td>
             <td><button className="btn ghost sm" onClick={() => del(e, i)}>🗑️</button></td>
