@@ -9,7 +9,7 @@ export const payRef = (ym) => "PAY-" + ym;
 export const ymLabel = (ym) => { const [y, m] = ym.split("-").map(Number); return { month: TH_MONTHS[m - 1], year: y + 543 }; };
 export const slashDate = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${d}/${m}/${+y + 543}`; };
 
-export const blankRow = (e) => ({ eid: e ? e.id : "", uid: "", name: e ? e.name : "", nick: e ? e.nick || "" : "", instal: e ? e.instal || 0 : 0, salary: e ? e.salary || 0 : 0, ot: 0, bonus: 0, adv: 0, advOt: 0, ss: e ? e.ss || 0 : 0, payBy: e ? e.payBy || "โอน" : "โอน", note: "" });
+export const blankRow = (e) => ({ eid: e ? e.id : "", start: e ? e.startDate || "" : "", uid: "", name: e ? e.name : "", nick: e ? e.nick || "" : "", instal: e ? e.instal || 0 : 0, salary: e ? e.salary || 0 : 0, ot: 0, bonus: 0, adv: 0, advOt: 0, ss: e ? e.ss || 0 : 0, payBy: e ? e.payBy || "โอน" : "โอน", note: "" });
 export const gross = (r) => num(r.salary) + num(r.ot) + num(r.bonus);
 export const deduct = (r) => num(r.adv) + num(r.advOt) + num(r.ss);
 export const netOf = (r) => gross(r) - deduct(r);
@@ -47,6 +47,29 @@ const lastName = (s) => String(s || "").trim().split(/\s+/).pop();
 export const sameName = (a, b) => norm(a) === norm(b) || (lastName(a) && lastName(a) === lastName(b));
 const sheets = async (file) => { const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true }); return wb.SheetNames.map((n) => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) })); };
 
+// วันที่จาก Excel (รองรับปีที่พิมพ์เป็น พ.ศ.) → "YYYY-MM-DD" ค.ศ.
+const toISODate = (v) => {
+  if (!v) return "";
+  let y, m, d;
+  if (v instanceof Date) { const x = new Date(v.getTime() + 12 * 3600e3); y = x.getUTCFullYear(); m = x.getUTCMonth() + 1; d = x.getUTCDate(); }
+  else { const q = String(v).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (!q) return ""; d = +q[1]; m = +q[2]; y = +q[3]; }
+  if (y > 2400) y -= 543;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+};
+// อายุงานเต็มเดือน นับถึงวันที่ ref (สูงสุด 12 เดือน)
+export const serviceMonths = (start, ref) => {
+  if (!start || !ref) return 12;
+  const [sy, sm, sd] = start.split("-").map(Number), [ry, rm, rd] = ref.split("-").map(Number);
+  return Math.max(0, Math.min(12, (ry - sy) * 12 + (rm - sm) - (rd < sd ? 1 : 0)));
+};
+// คำนวณโบนัส: method "months" = เงินเดือน × k เดือน × (อายุงาน/12) · "pool" = แบ่งยอดตามเงินเดือน × อายุงาน
+export function calcBonus(rows, { method, k, pool, round, ref }) {
+  const w = rows.map((r) => ({ r, mo: serviceMonths(r.start, ref), sal: num(r.salary) }));
+  const wt = w.reduce((a, x) => a + x.sal * (x.mo / 12), 0);
+  const rd = (v) => (round > 0 ? Math.round(v / round) * round : Math.round(v * 100) / 100);
+  return w.map((x) => ({ ...x, factor: x.mo / 12, bonus: rd(method === "pool" ? (wt ? num(pool) * (x.sal * x.mo / 12) / wt : 0) : x.sal * num(k) * (x.mo / 12)) }));
+}
+
 // ประวัติพนักงาน: หัวตารางมี "ชื่อ-นามสกุล" และ "เงินเดือนปัจจุบัน"
 export async function readEmployees(file) {
   for (const sh of await sheets(file)) {
@@ -54,11 +77,11 @@ export async function readEmployees(file) {
     if (hi < 0) continue;
     const h = sh.rows[hi].map((c) => String(c || "").replace(/\s/g, ""));
     const col = (re) => h.findIndex((x) => re.test(x));
-    const [cn, cnick, cpos, csal, css] = [col(/^ชื่อ-นามสกุล/), col(/ชื่อเล่น/), col(/ตำแหน่ง/), col(/เงินเดือนปัจจุบัน/), col(/ประกันสังคม/)];
+    const [cn, cnick, cpos, csal, css, cst] = [col(/^ชื่อ-นามสกุล/), col(/ชื่อเล่น/), col(/ตำแหน่ง/), col(/เงินเดือนปัจจุบัน/), col(/ประกันสังคม/), col(/วันเริ่มงาน/)];
     const out = [];
     for (const r of sh.rows.slice(hi + 1)) {
       if (!r[cn] || typeof r[cn] !== "string" || /^รวม/.test(r[cn])) continue;
-      out.push({ name: String(r[cn]).trim(), nick: String(r[cnick] || "").trim(), position: String(r[cpos] || "").trim(), salary: num(r[csal]), ss: typeof r[css] === "number" ? r[css] : 0, payBy: "โอน", active: true });
+      out.push({ name: String(r[cn]).trim(), nick: String(r[cnick] || "").trim(), position: String(r[cpos] || "").trim(), salary: num(r[csal]), ss: typeof r[css] === "number" ? r[css] : 0, payBy: "โอน", active: true, startDate: toISODate(cst >= 0 ? r[cst] : null) });
     }
     return out;
   }
