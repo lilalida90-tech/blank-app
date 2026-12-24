@@ -12,7 +12,7 @@ const thisYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0
 const numIn = (v) => (v === 0 || v === "0" ? "" : v);
 
 export default function Payroll() {
-  const { role, cfg, entries, users, write, toast, go, saveUsers, extraAdmins } = useApp();
+  const { role, cfg, entries, users, write, toast, go, saveUsers, extraAdmins, saveConfig } = useApp();
   const admin = role === "admin";
   const [emps, setEmps] = useState(null);
   const [runs, setRuns] = useState(null);
@@ -80,6 +80,11 @@ export default function Payroll() {
     if (!rows.length || !payDate) return toast("ใส่รายชื่อและวันที่จ่ายก่อน");
     if (t.net <= 0) return toast("ยอดสุทธิต้องมากกว่า 0");
     const cats = { salary: cfg.categories.find((c) => /เงินเดือนพนักงาน/.test(c)) || DEFAULT_CATEGORIES[7], ot: cfg.categories.find((c) => /ค่าล่วงเวลา/.test(c)) || DEFAULT_CATEGORIES[8] };
+    // หมวดโบนัสแยกจากเงินเดือน: ถ้ายังไม่มี เพิ่มให้อัตโนมัติ
+    if (t.bonus > 0) {
+      cats.bonus = cfg.categories.find((c) => /โบนัส/.test(c));
+      if (!cats.bonus) { cats.bonus = "หมวด 5: ต้นทุน (โบนัสพนักงาน)"; await saveConfig({ ...cfg, categories: [...cfg.categories, cats.bonus] }); }
+    }
     const key = payRef(ym);
     // หักเบิกล่วงหน้า: คนที่ผูกบัญชีพนักงานไว้ → สร้าง RV ตัดหนี้; คนที่ยังไม่ผูก → หักในยอด PV
     const rep = rows.map((r) => ({ r, uid: uidOf(r), amt: num(r.adv) + num(r.advOt) })).filter((x) => x.amt > 0);
