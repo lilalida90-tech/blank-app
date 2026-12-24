@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import { backend } from "../core/backend.js";
-import { staffDebt, isDebtCat, money, num, thaiDate, todayISO, STATUS, partyOf, nextDocNo, recvCat, uid } from "../core/logic.js";
+import { staffDebt, isDebtCat, money, num, thaiDate, todayISO, STATUS, partyOf, uid } from "../core/logic.js";
+import { mirrorStaff, updateRepays } from "../core/staffrepay.js";
 
 // หนี้พนักงานคงเหลือ: อานาและเจ้านายเห็นทุกคน · พนักงานเห็นเฉพาะของตัวเอง (ในหน้าขอเบิก/ยืม)
 export default function StaffDebt() {
@@ -26,7 +27,7 @@ export default function StaffDebt() {
   const [open, setOpen] = useState("");
   const [edit, setEdit] = useState(null);
 
-  const rows = useMemo(() => staff.map((u) => ({ u, d: staffDebt(entries, u.uid, u.openingDebt) })), [staff, entries]);
+  const rows = useMemo(() => staff.map((u) => ({ u, d: staffDebt(entries, u.uid, u.openingDebt, u.repays) })), [staff, entries]);
   const total = rows.reduce((s, r) => s + r.d.balance, 0);
   // รายการลูกหนี้พนักงานในบัญชีที่ยังไม่ได้ระบุว่าเป็นของใคร (เช่น ข้อมูลเก่าจาก Excel)
   const loose = useMemo(() => entries.filter((e) => !e.ownerUid && (isDebtCat(e.cat) && (e.type === "PC" || e.type === "PV" || e.type === "RV"))).sort((a, b) => b.date.localeCompare(a.date)), [entries]);
@@ -35,18 +36,23 @@ export default function StaffDebt() {
     const list = users.map((u) => (u.id === edit.id ? { ...u, openingDebt: (edit.sign === "-" ? -1 : 1) * Math.abs(num(edit.amount)), openingDate: edit.date, openingNote: edit.note.trim() } : u));
     await saveUsers(list, extraAdmins);
     const u = list.find((x) => x.id === edit.id);
-    if (u.uid) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt, openingDate: u.openingDate, openingNote: u.openingNote });
+    if (u.uid) await mirrorStaff(u);
     setEdit(null); toast("บันทึกยอดยกมาแล้ว");
   };
-  // หักหนี้ในระบบ: สร้างใบ RV ตัดลูกหนี้ของพนักงาน (หักจากเงินเดือน/OT ไม่มีเงินสดเข้าออก · โอนคืน/เงินสด มีเงินเข้าจริง)
+  // หักหนี้ในระบบ: แค่บันทึกลงสมุดลูกหนี้ของพนักงาน (เหมือนเขียนในสมุด) ไม่สร้างใบสำคัญ ไม่ต้องอนุมัติ ไม่กระทบเงินสด
   const saveDeduct = async () => {
     const amt = num(ded.amount);
     if (!amt || amt <= 0) return toast("ใส่จำนวนเงินที่หัก");
     if (amt > ded.balance + 0.5 && !confirm(`หัก ${money(amt)} มากกว่าหนี้คงเหลือ ${money(ded.balance)} บันทึกต่อไหม?`)) return;
-    const noCash = ded.method === "salary";
-    const docNo = nextDocNo("RV", ded.date, entries, cfg);
-    const e = { id: "e" + uid(), date: ded.date, type: "RV", docNo, line: 1, company: "", payee: ded.name, desc: `${noCash ? "หักหนี้จากเงินเดือน/OT" : ded.method === "cash" ? "รับเงินสดคืนหนี้" : "โอนคืนหนี้"} ${ded.name}${ded.note ? " · " + ded.note : ""}`, qty: "", cat: recvCat(cfg), ref: ded.loanNo || "", payBy: noCash ? "" : ded.method === "cash" ? "เงินสด" : "โอน", rec: amt, paid: 0, remark: noCash ? "หักในระบบ ไม่มีเงินสดรับจริง" : "", ts: Date.now(), status: "wait", ownerUid: ded.uid, noCash };
-    try { await write([e], []); setDed(null); toast(`สร้าง ${docNo} แล้ว · รอเซ็นอนุมัติ ถึงจะหักหนี้`); } catch (er) { toast("บันทึกไม่สำเร็จ: " + ((er && er.code) || er.message || er)); }
+    try {
+      await updateRepays(users, saveUsers, extraAdmins, { [ded.uid]: (old) => [...old, { id: "r" + uid(), date: ded.date, amount: amt, note: ded.note.trim(), method: "salary" }] });
+      setDed(null); toast(`หักหนี้ ${ded.name} ${money(amt)} บาท แล้ว`);
+    } catch (er) { toast("บันทึกไม่สำเร็จ: " + ((er && er.code) || er.message || er)); }
+  };
+  const delRepay = async (u, id) => {
+    if (!confirm("ลบรายการหักหนี้นี้? (หนี้จะกลับมาเพิ่ม)")) return;
+    await updateRepays(users, saveUsers, extraAdmins, { [u.uid]: (old) => old.filter((r) => r.id !== id) });
+    toast("ลบแล้ว");
   };
   const link = async (e, uid) => {
     if (!uid) return;
@@ -86,17 +92,11 @@ export default function StaffDebt() {
         <section className="card">
           <h3>➖ หักหนี้ของ {ded.name} <span className="muted small">(หนี้คงเหลือ {money(ded.balance)} บาท)</span></h3>
           <div className="grid3">
-            <label>วิธีหัก
-              <select value={ded.method} onChange={(e) => setDed({ ...ded, method: e.target.value })}>
-                <option value="salary">หักจากเงินเดือน/OT (ไม่มีเงินสดรับจริง)</option>
-                <option value="transfer">โอนคืนเข้าบัญชี (รับเงินจริง)</option>
-                <option value="cash">รับเงินสดคืน</option>
-              </select></label>
-            <label>จำนวนเงินที่หัก (บาท)<input inputMode="decimal" className="num" value={ded.amount} onChange={(e) => setDed({ ...ded, amount: e.target.value })} /></label>
+            <label>จำนวนเงินที่หัก (บาท)<input inputMode="decimal" className="num" value={ded.amount} onChange={(e) => setDed({ ...ded, amount: e.target.value })} autoFocus /></label>
             <label>วันที่<input type="date" value={ded.date} onChange={(e) => setDed({ ...ded, date: e.target.value })} /></label>
-            <label className="span3">หมายเหตุ<input value={ded.note} onChange={(e) => setDed({ ...ded, note: e.target.value })} placeholder="เช่น งวดที่ 5 ผ่อนซื้อคอม" /></label>
+            <label>หมายเหตุ<input value={ded.note} onChange={(e) => setDed({ ...ded, note: e.target.value })} placeholder="เช่น หักจาก OT คืนมา (ส.ค.) / โอนคืน (ก.ย.)" /></label>
           </div>
-          <p className="muted small">ระบบสร้างใบ RV ผูกกับ {ded.name}{ded.loanNo ? ` (อ้างอิง ${ded.loanNo})` : ""} สถานะ Wait ต้องเซ็นอนุมัติที่หน้า “อนุมัติ” หนี้ถึงจะลด</p>
+          <p className="muted small">แค่บันทึกลงสมุดลูกหนี้ของ {ded.name} เหมือนเขียนในสมุด ไม่ต้องสร้างใบสำคัญและไม่ต้องอนุมัติ หนี้ลดทันที</p>
           <div className="actions"><button className="btn primary" onClick={saveDeduct}>💾 บันทึกการหักหนี้</button><button className="btn" onClick={() => setDed(null)}>ยกเลิก</button></div>
         </section>
       )}
@@ -128,12 +128,12 @@ export default function StaffDebt() {
               <table className="tbl">
                 <thead><tr><th>วันที่</th><th>เลขที่</th><th>รายการ</th><th className="num">เพิ่มหนี้</th><th className="num">ลดหนี้</th>{admin && <th>ไม่ใช่หนี้?</th>}</tr></thead>
                 <tbody>
-                  {d.items.map(({ e, kind, amt, pending }) => (
+                  {d.items.map(({ e, kind, amt, pending, repayId }) => (
                     <tr key={e.id} className={pending ? "dim" : ""}>
                       <td className="nowrap">{thaiDate(e.date)}</td><td className="nowrap">{e.docNo}</td>
                       <td>{e.desc}{pending && e.status && <span className={`status ${STATUS[e.status].cls}`}> {STATUS[e.status].label}</span>}</td>
                       <td className="num">{kind === "borrow" ? money(amt) : ""}</td><td className="num">{kind !== "borrow" ? money(amt) : ""}</td>
-                      {admin && <td>{kind === "borrow" && (
+                      {admin && <td>{kind === "repay" && <button className="btn ghost sm" onClick={() => delRepay(u, repayId)}>🗑️ ลบ</button>}{kind === "borrow" && (
                         <select defaultValue="" onChange={(ev) => { fixItem(e, ev.target.value); ev.target.value = ""; }} aria-label="แก้รายการ">
                           <option value="">— แก้ —</option>
                           <optgroup label="ไม่ใช่หนี้ เปลี่ยนหมวดเป็น">{expenseCats.map((c) => <option key={c} value={c}>{c.replace(/^หมวด 5: /, "")}</option>)}</optgroup>

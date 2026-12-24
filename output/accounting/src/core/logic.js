@@ -300,9 +300,9 @@ export function bahtText(v) {
 // นับเฉพาะใบที่อนุมัติแล้ว หรือข้อมูลเดิมที่ไม่มีสถานะ · ใบที่ยังรออนุมัติแยกไว้เป็น "รออนุมัติ"
 export const isDebtCat = (c) => /ลูกหนี้|เงินยืม/.test(String(c || ""));
 const done = (e) => !e.status || e.status === "approved";
-export function staffDebt(entries, uid, opening = 0) {
+export function staffDebt(entries, uid, opening = 0, repays = []) {
   const mine = entries.filter((e) => e.ownerUid === uid);
-  const r = { opening: num(opening), borrowed: 0, cleared: 0, returned: 0, pending: 0, items: [] };
+  const r = { opening: num(opening), borrowed: 0, cleared: 0, returned: 0, repaid: 0, pending: 0, items: [] };
   for (const e of sortEntries(mine)) {
     let kind = "";
     if ((e.type === "PC" || e.type === "PV") && isDebtCat(e.cat)) kind = "borrow";
@@ -315,7 +315,13 @@ export function staffDebt(entries, uid, opening = 0) {
     if (kind === "borrow") r.borrowed += amt; else if (kind === "clear") r.cleared += amt; else r.returned += amt;
     r.items.push({ e, kind, amt });
   }
-  r.balance = Math.round((r.opening + r.borrowed - r.cleared - r.returned) * 100) / 100;
+  // บันทึกการหักหนี้ (ไม่ต้องมีใบสำคัญ): หักจากเงินเดือน/OT ตามสมุดลูกหนี้
+  for (const p of repays || []) {
+    const amt = num(p.amount); if (!amt) continue;
+    r.repaid += amt; r.items.push({ e: { id: "repay-" + p.id, date: p.date, docNo: "บันทึกหัก", desc: p.note || "หักหนี้จากเงินเดือน/OT" }, kind: "repay", amt, repayId: p.id });
+  }
+  r.items.sort((a, b) => String(a.e.date).localeCompare(String(b.e.date)));
+  r.balance = Math.round((r.opening + r.borrowed - r.cleared - r.returned - r.repaid) * 100) / 100;
   return r;
 }
 

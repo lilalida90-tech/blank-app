@@ -34,7 +34,7 @@ export default function StaffApp({ user, profile, ChangePassword }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   // หนี้คงเหลือ: ยอดยกมา + เบิกทดรอง/ยืม − เคลียร์บิล − คืนเงิน (ไม่นับเบิกคืนที่สำรองจ่ายไปก่อน)
-  const debt = useMemo(() => staffDebt(mine || [], user.uid, profile.openingDebt), [mine, user.uid, profile.openingDebt]);
+  const debt = useMemo(() => staffDebt(mine || [], user.uid, profile.openingDebt, profile.repays), [mine, user.uid, profile.openingDebt, profile.repays]);
 
   const submit = async (e) => {
     e.preventDefault(); setErr("");

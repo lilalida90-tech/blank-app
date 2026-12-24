@@ -4,6 +4,7 @@ import { backend } from "../core/backend.js";
 import { uid, num, money, nextDocNo, DEFAULT_CATEGORIES, STATUS, staffDebt, recvCat } from "../core/logic.js";
 import { TH_MONTHS, PAY_METHODS, runKey, payRef, ymLabel, slashDate, blankRow, gross, deduct, netOf, totals, pvLines, readEmployees, readRegister, sameName } from "../core/payroll.js";
 import Attachments, { AttachPages } from "./Attachments.jsx";
+import { updateRepays } from "../core/staffrepay.js";
 
 const E = "pay_emps", R = "pay_runs";
 const now = new Date();
@@ -11,7 +12,7 @@ const thisYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0
 const numIn = (v) => (v === 0 || v === "0" ? "" : v);
 
 export default function Payroll() {
-  const { role, cfg, entries, users, write, toast, go } = useApp();
+  const { role, cfg, entries, users, write, toast, go, saveUsers, extraAdmins } = useApp();
   const admin = role === "admin";
   const [emps, setEmps] = useState(null);
   const [runs, setRuns] = useState(null);
@@ -41,7 +42,7 @@ export default function Payroll() {
   const pvEntries = entries.filter((e) => e.type === "PV" && e.ref === payRef(ym));
   const matchUser = (name, nick) => users.find((u) => u.uid && u.role === "staff" && (sameName(u.fullName, name) || (nick && u.nick && u.nick === nick)));
   const uidOf = (r) => r.uid || (matchUser(r.name, r.nick) || {}).uid || "";
-  const debtOf = (r) => { const u = users.find((x) => x.uid && x.uid === uidOf(r)); return u ? staffDebt(entries, u.uid, u.openingDebt) : null; };
+  const debtOf = (r) => { const u = users.find((x) => x.uid && x.uid === uidOf(r)); return u ? staffDebt(entries, u.uid, u.openingDebt, (u.repays || []).filter((p) => p.payrollRef !== payRef(ym))) : null; };
   const rvEntries = entries.filter((e) => e.type === "RV" && e.payrollRef === payRef(ym));
   const rvNo = (run && run.rvNo) || (rvEntries[0] && rvEntries[0].docNo) || "";
   const pvNo = (run && run.pvNo) || (pvEntries[0] && pvEntries[0].docNo) || "";
@@ -54,7 +55,7 @@ export default function Payroll() {
   const create = () => {
     const act = emps.filter((e) => e.active !== false).sort((a, b) => (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name, "th"));
     if (!act.length) return toast("ยังไม่มีรายชื่อพนักงาน กด “👥 รายชื่อพนักงาน” เพื่อเพิ่ม/นำเข้าก่อน");
-    setRows(act.map((e) => { const r = blankRow(e); const u = matchUser(e.name, e.nick); if (u) { r.uid = u.uid; const d = staffDebt(entries, u.uid, u.openingDebt); if (d.balance > 0 && num(e.instal) > 0) r.adv = Math.min(d.balance, num(e.instal)); } return r; })); setDirty(true);
+    setRows(act.map((e) => { const r = blankRow(e); const u = matchUser(e.name, e.nick); if (u) { r.uid = u.uid; const d = staffDebt(entries, u.uid, u.openingDebt, (u.repays || []).filter((p) => p.payrollRef !== payRef(ym))); if (d.balance > 0 && num(e.instal) > 0) r.adv = Math.min(d.balance, num(e.instal)); } return r; })); setDirty(true);
   };
   const save = async (extra = {}) => {
     const body = { ym, payDate, rows: rows.map((r) => ({ ...r, salary: num(r.salary), ot: num(r.ot), bonus: num(r.bonus), adv: num(r.adv), advOt: num(r.advOt), ss: num(r.ss) })), pvNo: (run && run.pvNo) || "", rvNo: (run && run.rvNo) || "", ts: Date.now(), ...extra };
@@ -95,15 +96,17 @@ export default function Payroll() {
       const payBy = Object.entries(t.by).sort((a, b) => b[1] - a[1])[0][0];
       const puts = lines.map((l, i) => ({ id: old[i] ? old[i].id : "e" + uid(), date: payDate, type: "PV", docNo, line: i + 1, company: "", payee: `พนักงาน ${t.n} คน`, desc: l.desc, qty: "", cat: l.cat, ref: key, payrollRef: key, payBy, rec: 0, paid: l.amt, remark: l.remark || "", ts: old[0] ? old[0].ts || Date.now() : Date.now() + i, status: "wait" }));
       const dels = old.slice(lines.length).map((e) => e.id);
-      let rv = "";
-      if (linked.length) {
-        rv = oldRv[0] ? oldRv[0].docNo : nextDocNo("RV", payDate, entries, cfg);
-        linked.forEach((x, i) => puts.push({ id: oldRv[i] ? oldRv[i].id : "e" + uid(), date: payDate, type: "RV", docNo: rv, line: i + 1, company: "", payee: x.r.nick || x.r.name, desc: `หักเงินเดือนชำระหนี้ ${x.r.nick || x.r.name} (${lab.month} ${lab.year})`, qty: "", cat: recvCat(cfg), ref: docNo, payrollRef: key, payBy: "", rec: x.amt, paid: 0, remark: "หักจากเงินเดือน ไม่ได้รับเงินสดจริง", noCash: true, ts: oldRv[0] ? oldRv[0].ts || Date.now() : Date.now() + 50 + i, status: "wait", ownerUid: x.uid }));
+      // หักหนี้: บันทึกลงสมุดลูกหนี้ของพนักงาน (ไม่สร้าง RV) งวดเดียวกันส่งซ้ำ = แทนที่ของเดิม
+      const changes = {};
+      for (const u of new Set([...linked.map((x) => x.uid), ...users.filter((x) => (x.repays || []).some((p) => p.payrollRef === key)).map((x) => x.uid)])) {
+        const mine = linked.filter((x) => x.uid === u);
+        changes[u] = (oldR) => [...oldR.filter((p) => p.payrollRef !== key), ...mine.map((x) => ({ id: "pr-" + ym + "-" + u, date: payDate, amount: x.amt, note: `หักจากเงินเดือน ${lab.month} ${lab.year}`, method: "salary", payrollRef: key }))];
       }
-      dels.push(...oldRv.slice(linked.length).map((e) => e.id));
+      if (Object.keys(changes).length) await updateRepays(users, saveUsers, extraAdmins, changes);
+      dels.push(...oldRv.map((e) => e.id));
       await write(puts, dels);
-      await save({ pvNo: docNo, rvNo: rv });
-      toast(`ส่งเป็น ${docNo}${rv ? ` + ${rv} (ตัดหนี้)` : ""} แล้ว · ไปเซ็นที่หน้าอนุมัติ`);
+      await save({ pvNo: docNo });
+      toast(`ส่งเป็น ${docNo} แล้ว · ไปเซ็นที่หน้าอนุมัติ${linked.length ? " · หักหนี้พนักงานในสมุดลูกหนี้แล้ว" : ""}`);
     } catch (e) { toast("ส่งไม่สำเร็จ: " + ((e && e.code) || e.message || e)); }
     setBusy(false);
   };
@@ -162,7 +165,7 @@ export default function Payroll() {
               <label className="btn ghost">📥 นำเข้า Excel ทับ<input type="file" accept=".xlsx,.xls" hidden onChange={(e) => { e.target.files[0] && importReg(e.target.files[0]); e.target.value = ""; }} /></label>
             </div>}
             <div className="pay-status">
-              {pvNo ? <>ใบสำคัญจ่าย <b>{pvNo}</b>{rvNo && <> + ใบตัดหนี้ <b>{rvNo}</b></>} · สถานะ {pvStatus ? STATUS[pvStatus].long : "-"} <button className="btn sm" onClick={() => go("approve", { doc: pvNo })}>เปิดหน้าอนุมัติ</button> <button className="btn sm" onClick={() => go("voucher", { doc: pvNo })}>เปิดใบสำคัญ</button></> : <span className="muted small">ยังไม่ได้ส่งเป็น PV · PV = ยอดจ่ายจริง {money(t.net)} บาท · หักเบิกล่วงหน้าของพนักงานที่ผูกบัญชีไว้ จะสร้างใบ RV ตัดหนี้ (ไม่มีเงินสด) ในหน้าหนี้พนักงานให้อัตโนมัติ</span>}
+              {pvNo ? <>ใบสำคัญจ่าย <b>{pvNo}</b> · สถานะ {pvStatus ? STATUS[pvStatus].long : "-"} <button className="btn sm" onClick={() => go("approve", { doc: pvNo })}>เปิดหน้าอนุมัติ</button> <button className="btn sm" onClick={() => go("voucher", { doc: pvNo })}>เปิดใบสำคัญ</button></> : <span className="muted small">ยังไม่ได้ส่งเป็น PV · PV = ยอดจ่ายจริง {money(t.net)} บาท · หักเบิกล่วงหน้าของพนักงานที่ผูกบัญชีไว้ จะบันทึกหักหนี้ในหน้าหนี้พนักงานให้เอง (ไม่ต้องมีใบสำคัญเพิ่ม)</span>}
               <button className="btn primary sm" onClick={() => window.print()}>🖨️ พิมพ์ใบสำคัญ + ทะเบียน</button>
             </div>
             {pvNo && <div style={{ marginTop: ".8em" }}><b>📎 รูปประกอบใบสำคัญจ่าย (สลิปโอน ฯลฯ)</b><Attachments docNo={pvNo} editable={admin} type="PV" payBy="โอน" by={admName} /></div>}
