@@ -56,20 +56,6 @@ const toISODate = (v) => {
   if (y > 2400) y -= 543;
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 };
-// อายุงานเต็มเดือน นับถึงวันที่ ref (สูงสุด 12 เดือน)
-export const serviceMonths = (start, ref) => {
-  if (!start || !ref) return 12;
-  const [sy, sm, sd] = start.split("-").map(Number), [ry, rm, rd] = ref.split("-").map(Number);
-  return Math.max(0, Math.min(12, (ry - sy) * 12 + (rm - sm) - (rd < sd ? 1 : 0)));
-};
-// คำนวณโบนัส: method "months" = เงินเดือน × k เดือน × (อายุงาน/12) · "pool" = แบ่งยอดตามเงินเดือน × อายุงาน
-export function calcBonus(rows, { method, k, pool, round, ref }) {
-  const w = rows.map((r) => ({ r, mo: r.mo != null ? r.mo : serviceMonths(r.start, ref), sal: num(r.salary) }));
-  const wt = w.reduce((a, x) => a + x.sal * (x.mo / 12), 0);
-  const rd = (v) => (round > 0 ? Math.round(v / round) * round : Math.round(v * 100) / 100);
-  return w.map((x) => ({ ...x, factor: x.mo / 12, bonus: rd(method === "pool" ? (wt ? num(pool) * (x.sal * x.mo / 12) / wt : 0) : x.sal * num(k) * (x.mo / 12)) }));
-}
-
 // ประวัติพนักงาน: หัวตารางมี "ชื่อ-นามสกุล" และ "เงินเดือนปัจจุบัน"
 export async function readEmployees(file) {
   for (const sh of await sheets(file)) {
