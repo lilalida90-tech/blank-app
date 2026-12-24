@@ -10,7 +10,7 @@ export const TYPES = {
 export const TYPE_KEYS = ["PV", "PC", "RV", "AP", "CL"];
 // ใบที่ไม่ทำให้เงินสดเปลี่ยน: AP = ตั้งหนี้ยังไม่จ่าย, CL = เคลียร์เงินที่เบิกไปแล้ว (เงินออกไปตอน PC)
 export const NOCASH = new Set(["AP", "CL"]);
-export const isCash = (e) => !NOCASH.has(e.type);
+export const isCash = (e) => !NOCASH.has(e.type) && !e.noCash; // noCash = รายการหักหนี้/หักเงินเดือน ไม่มีเงินสดเข้าออกจริง
 
 // ---------- สถานะเอกสาร ----------
 // wait = รอผู้จัดทำอนุมัติ · checked = ผู้จัดทำอนุมัติแล้ว รอเจ้าของ · approved = อนุมัติจบ · rejected = ส่งกลับแก้ไข
