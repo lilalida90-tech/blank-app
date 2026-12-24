@@ -94,7 +94,7 @@ export default function Dashboard() {
             <h1 className="hl"><span className="accent">ภาพรวม</span><br />{monthLabel(ym)}</h1>
             <button className="btn ghost sm" onClick={() => go("approve")}>{role === "approver" ? "รอคุณอนุมัติ" : "ค้างในขั้นตอน"} <b>{pending.length}</b> ใบ →</button>
           </div>
-          <div className="glass"><div className="lbl">คงเหลือสุทธิเดือนนี้</div><div className="val">{money(net)}</div><div className="sub">ยอดเงินยกไป {money(r.end)}</div></div>
+          <div className="glass"><div className="lbl">คงเหลือสุทธิเดือนนี้</div><div className="val">{money(net)}</div><div className="sub">{localStorage.getItem("rep-cum") === "1" ? `ยอดเงินยกไป ${money(r.end)}` : "เฉพาะเดือนนี้"}</div></div>
           <div className="glass"><div className="lbl">รับเดือนนี้</div><div className="val">{money(r.rec)}</div><div className="sub">{dRec != null && `${dRec >= 0 ? "▲" : "▼"} ${Math.abs(dRec)}% · `}เดือนก่อน {money(prev.rec)}</div></div>
           <div className="glass"><div className="lbl">จ่ายเดือนนี้</div><div className="val">{money(r.paid)}</div><div className="sub">{dPaid != null && `${dPaid >= 0 ? "▲" : "▼"} ${Math.abs(dPaid)}% · `}เดือนก่อน {money(prev.paid)}</div></div>
         </div>

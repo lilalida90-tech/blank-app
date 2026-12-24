@@ -24,6 +24,7 @@ export default function Ledger() {
   const months = useMemo(() => [...new Set(entries.map((e) => monthOf(e.date)))].sort().reverse(), [entries]);
   const [month, setMonth] = useState(() => months[0] || monthOf(todayISO()));
   const [type, setType] = useState("ALL");
+  const [cum, setCum] = useState(() => localStorage.getItem("rep-cum") === "1"); // แสดงยอดคงเหลือสะสม (ค่าเริ่มต้น: ไม่แสดง)
   const [q, setQ] = useState("");
 
   const ap = useMemo(() => apStatus(entries), [entries]);
@@ -59,16 +60,17 @@ export default function Ledger() {
           {["ALL", ...TYPE_KEYS].map((t) => <button key={t} className={type === t ? "on" : ""} onClick={() => setType(t)}>{t === "ALL" ? "ทั้งหมด" : t}</button>)}
         </div>
         <input type="search" placeholder="🔍 ค้นหา ชื่อ รายการ เลขที่…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="radio noprint"><input type="checkbox" checked={cum} onChange={(e) => { setCum(e.target.checked); localStorage.setItem("rep-cum", e.target.checked ? "1" : "0"); }} /> แสดงยอดคงเหลือสะสม</label>
         {admin && <button className="btn primary" onClick={() => go("entry", { draft: null })}>＋ บันทึกใหม่</button>}
       </div>
 
       <div className="table-wrap">
         <table className="tbl">
           <thead>
-            <tr><th>วันที่</th><th>เลขที่</th><th>ผู้รับเงิน / บริษัท</th><th>รายการ</th><th>หมวดบัญชี</th><th className="num">รับ</th><th className="num">จ่าย</th><th className="num">คงเหลือ</th><th className="noprint">สถานะ</th><th className="noprint" /></tr>
+            <tr><th>วันที่</th><th>เลขที่</th><th>ผู้รับเงิน / บริษัท</th><th>รายการ</th><th>หมวดบัญชี</th><th className="num">รับ</th><th className="num">จ่าย</th>{cum && <th className="num">คงเหลือ</th>}<th className="noprint">สถานะ</th><th className="noprint" /></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={10} className="muted center-t">ไม่มีรายการ</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={cum ? 10 : 9} className="muted center-t">ไม่มีรายการ</td></tr>}
             {rows.map((e) => {
               const a = e.type === "AP" && e.line === 1 ? ap.get(e.docNo) : null;
               const d = e.type === "PC" && e.line === 1 ? adv.get(e.docNo) : null;
@@ -87,7 +89,7 @@ export default function Ledger() {
                   <td className="small">{e.cat || <span className="warn-t">❓ ยังไม่จัดหมวด</span>}</td>
                   <td className="num pos">{moneyOrBlank(e.rec)}</td>
                   <td className="num neg">{moneyOrBlank(e.paid)}</td>
-                  <td className="num">{e.bal == null ? <span className="muted small">ไม่ตัดยอด</span> : money(e.bal)}</td>
+                  {cum && <td className="num">{e.bal == null ? <span className="muted small">ไม่ตัดยอด</span> : money(e.bal)}</td>}
                   <td className="noprint">{e.line === 1 && st && <button className={`status ${st.cls}`} onClick={() => go("approve", { doc: e.docNo })} title={st.long}>{st.label}</button>}</td>
                   <td className="noprint nowrap acts">
                     {admin && <>
