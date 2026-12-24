@@ -9,7 +9,7 @@ export const payRef = (ym) => "PAY-" + ym;
 export const ymLabel = (ym) => { const [y, m] = ym.split("-").map(Number); return { month: TH_MONTHS[m - 1], year: y + 543 }; };
 export const slashDate = (iso) => { if (!iso) return ""; const [y, m, d] = iso.split("-"); return `${d}/${m}/${+y + 543}`; };
 
-export const blankRow = (e) => ({ eid: e ? e.id : "", name: e ? e.name : "", nick: e ? e.nick || "" : "", salary: e ? e.salary || 0 : 0, ot: 0, bonus: 0, adv: 0, advOt: 0, ss: e ? e.ss || 0 : 0, payBy: e ? e.payBy || "โอน" : "โอน", note: "" });
+export const blankRow = (e) => ({ eid: e ? e.id : "", uid: "", name: e ? e.name : "", nick: e ? e.nick || "" : "", instal: e ? e.instal || 0 : 0, salary: e ? e.salary || 0 : 0, ot: 0, bonus: 0, adv: 0, advOt: 0, ss: e ? e.ss || 0 : 0, payBy: e ? e.payBy || "โอน" : "โอน", note: "" });
 export const gross = (r) => num(r.salary) + num(r.ot) + num(r.bonus);
 export const deduct = (r) => num(r.adv) + num(r.advOt) + num(r.ss);
 export const netOf = (r) => gross(r) - deduct(r);
@@ -23,18 +23,21 @@ export function totals(rows) {
 }
 
 // แปลงยอดรวมเป็นบรรทัด PV (ยอดสุทธิที่จ่ายจริง: หักรายการหักออกจากเงินเดือน → โบนัส → OT ตามลำดับ)
-export function pvLines(rows, ym, cats) {
+export function pvLines(rows, ym, cats, cashDed) {
   const t = totals(rows), { month, year } = ymLabel(ym);
+  const dedAmt = cashDed == null ? t.ded : cashDed;
   const L = [
     { desc: `เงินเดือนพนักงาน ประจำเดือน ${month} ${year}`, cat: cats.salary, amt: t.salary },
     { desc: `โบนัสพนักงาน เดือน ${month} ${year}`, cat: cats.salary, amt: t.bonus },
     { desc: `ค่าล่วงเวลา (OT) เดือน ${month} ${year}`, cat: cats.ot, amt: t.ot }
   ];
-  let rem = t.ded;
+  let rem = dedAmt;
   for (const l of L) { const k = Math.min(l.amt, rem); l.amt -= k; rem -= k; }
-  const parts = [t.adv && `เบิกล่วงหน้า ${t.adv.toLocaleString("th-TH")}`, t.advOt && `เบิกล่วงหน้า OT ${t.advOt.toLocaleString("th-TH")}`, t.ss && `ประกันสังคม ${t.ss.toLocaleString("th-TH")}`].filter(Boolean);
+  const parts = cashDed == null
+    ? [t.adv && `เบิกล่วงหน้า ${t.adv.toLocaleString("th-TH")}`, t.advOt && `เบิกล่วงหน้า OT ${t.advOt.toLocaleString("th-TH")}`, t.ss && `ประกันสังคม ${t.ss.toLocaleString("th-TH")}`].filter(Boolean)
+    : [t.ss && `ประกันสังคม ${t.ss.toLocaleString("th-TH")}`, dedAmt - t.ss > 0 && `หักอื่น ๆ ${(dedAmt - t.ss).toLocaleString("th-TH")}`].filter(Boolean);
   const out = L.filter((l) => l.amt > 0);
-  if (out[0] && parts.length) out[0].remark = `ยอดสุทธิหลังหัก: ${parts.join(", ")} · พนักงาน ${t.n} คน`;
+  if (out[0] && (parts.length || cashDed != null)) out[0].remark = `ยอดจ่ายหลังหัก: ${parts.join(", ")} · พนักงาน ${t.n} คน`;
   return out;
 }
 
