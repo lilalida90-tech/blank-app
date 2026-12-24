@@ -12,6 +12,7 @@ export default function Report() {
     return m.length ? m[m.length - 1] : monthOf(todayISO());
   });
   const paper = usePaper();
+  const [cum, setCum] = useState(() => localStorage.getItem("rep-cum") === "1"); // แสดงยอดยกมา/ยอดสะสม (ค่าเริ่มต้น: ไม่แสดง)
   const [type, setType] = useState("ALL");
   const [part, setPart] = useState("all");
 
@@ -43,14 +44,16 @@ export default function Report() {
           <option value="cat">เฉพาะสรุปตามหมวด</option>
           <option value="alloc">เฉพาะสรุปยอด / แบ่งเงิน</option>
         </select>
+        <label className="radio noprint"><input type="checkbox" checked={cum} onChange={(e) => { setCum(e.target.checked); localStorage.setItem("rep-cum", e.target.checked ? "1" : "0"); }} /> แสดงยอดยกมา/ยอดสะสม</label>
         <PaperPick s={paper} /><button className="btn primary" onClick={() => window.print()}>🖨️ พิมพ์</button>
       </div>
 
       <div className="kpis">
-        {type === "ALL" && <Kpi label="ยอดยกมา" v={r.bf} />}
+        {cum && type === "ALL" && <Kpi label="ยอดยกมา" v={r.bf} />}
         <Kpi label="รวมรับ" v={r.rec} cls="pos" />
         <Kpi label="รวมจ่าย" v={r.paid} cls="neg" />
-        {type === "ALL" && <Kpi label="คงเหลือยกไป" v={r.end} strong />}
+        {cum && type === "ALL" && <Kpi label="คงเหลือยกไป" v={r.end} strong />}
+        {!cum && type === "ALL" && <Kpi label="สุทธิเดือนนี้ (รับ − จ่าย)" v={r.rec - r.paid} strong />}
         {type === "ALL" && <Kpi label="ตั้งหนี้ AP เดือนนี้" v={r.apNew} sub="ยังไม่ตัดยอดเงิน" />}
       </div>
 
@@ -60,17 +63,17 @@ export default function Report() {
           <p className="muted">{cfg.biz.name} · จำนวน {r.rows.length} รายการ</p>
           <div className="table-wrap">
             <table className="tbl">
-              <thead><tr><th>ลำดับ</th><th>วันที่</th><th>เลขที่เอกสาร</th><th>บริษัท / ลูกค้า</th><th>รายการ</th><th>หมวดบัญชี</th><th className="num">รับ</th><th className="num">จ่าย</th><th className="num">คงเหลือ</th></tr></thead>
+              <thead><tr><th>ลำดับ</th><th>วันที่</th><th>เลขที่เอกสาร</th><th>บริษัท / ลูกค้า</th><th>รายการ</th><th>หมวดบัญชี</th><th className="num">รับ</th><th className="num">จ่าย</th>{cum && <th className="num">คงเหลือ</th>}</tr></thead>
               <tbody>
-                {type === "ALL" && <tr className="muted"><td /><td /><td /><td /><td>ยอดยกมา</td><td /><td /><td /><td className="num">{money(r.bf)}</td></tr>}
+                {cum && type === "ALL" && <tr className="muted"><td /><td /><td /><td /><td>ยอดยกมา</td><td /><td /><td /><td className="num">{money(r.bf)}</td></tr>}
                 {r.rows.map((e, i) => (
                   <tr key={e.id} className={e.type === "AP" ? "is-ap" : ""}>
                     <td>{i + 1}</td><td className="nowrap">{thaiDate(e.date)}</td><td className="nowrap">{e.docNo}</td><td>{partyOf(e) || "-"}</td><td>{e.desc}</td><td className="small">{e.cat}</td>
-                    <td className="num">{moneyOrBlank(e.rec)}</td><td className="num">{moneyOrBlank(e.paid)}</td><td className="num">{e.bal == null ? "AP" : money(e.bal)}</td>
+                    <td className="num">{moneyOrBlank(e.rec)}</td><td className="num">{moneyOrBlank(e.paid)}</td>{cum && <td className="num">{e.bal == null ? "AP" : money(e.bal)}</td>}
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td colSpan={6}>รวม</td><td className="num">{money(r.rec)}</td><td className="num">{money(r.paid)}</td><td className="num">{type === "ALL" ? money(r.end) : ""}</td></tr></tfoot>
+              <tfoot><tr><td colSpan={6}>รวม</td><td className="num">{money(r.rec)}</td><td className="num">{money(r.paid)}</td>{cum && <td className="num">{type === "ALL" ? money(r.end) : ""}</td>}</tr></tfoot>
             </table>
           </div>
         </section>
@@ -110,14 +113,16 @@ export default function Report() {
                 <tr><td colSpan={2} className={al.pctSum === 100 ? "ok-t" : "warn-t"}>{al.pctSum === 100 ? "✅ ครบ 100%" : `⚠ รวม ${al.pctSum}% ไม่ถึง 100%`}</td></tr>
               </tbody>
             </table>
+            {cum && (
             <table className="tbl">
               <thead><tr><th>ยอดสะสม</th><th className="num">ยกมา (สิ้นเดือนก่อน)</th><th className="num">สะสมสุทธิ (ยกมา + เดือนนี้)</th></tr></thead>
               <tbody>
                 {al.rows.map((p) => <tr key={p.name}><td>{p.name}</td><td className="num">{p.bf == null ? "-" : money(p.bf)}</td><td className="num"><b>{p.cum == null ? "-" : money(p.cum)}</b></td></tr>)}
               </tbody>
             </table>
+            )}
           </div>
-          {!al.started && <p className="muted small">ตั้งยอดยกมาและเดือนเริ่มสะสมได้ที่ ⚙️ ตั้งค่า &gt; แบ่งยอด</p>}
+          {cum && !al.started && <p className="muted small">ตั้งยอดยกมาและเดือนเริ่มสะสมได้ที่ ⚙️ ตั้งค่า &gt; แบ่งยอด</p>}
           <h3>AP ค้างจ่ายทั้งหมด (ทุกเดือน): {money(ap.reduce((s, a) => s + a.left, 0))} บาท</h3>
           {ap.length > 0 && (
             <ul className="ap-list">{ap.map((a) => <li key={a.docNo}>{a.docNo} · {thaiDate(a.date)} · {a.party} · {a.desc} · ค้าง <b>{money(a.left)}</b></li>)}</ul>
