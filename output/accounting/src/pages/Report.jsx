@@ -104,7 +104,7 @@ export default function Report() {
                 <tr><td>รวมรายรับ</td><td className="num pos">{money(tot.mRec)}</td></tr>
                 <tr><td>รวมรายจ่ายทั้งหมด</td><td className="num neg">{money(tot.mPaid)}</td></tr>
                 <tr className="strong"><td>ยอดคงเหลือ</td><td className="num">{money(al.net)}</td></tr>
-                {al.rows.map((p) => <tr key={p.name}><td>{p.name} {num(p.pct)}%</td><td className="num">{money(p.month)}</td></tr>)}
+                {al.rows.map((p) => <tr key={p.name}><td>{p.name} {num(p.pct)}%{p.spent > 0 && <span className="muted small"> (หักจ่ายจากกองนี้ {money(p.spent)})</span>}</td><td className="num">{money(p.month)}</td></tr>)}
                 <tr><td colSpan={2} className={al.pctSum === 100 ? "ok-t" : "warn-t"}>{al.pctSum === 100 ? "✅ ครบ 100%" : `⚠ รวม ${al.pctSum}% ไม่ถึง 100%`}</td></tr>
               </tbody>
             </table>
