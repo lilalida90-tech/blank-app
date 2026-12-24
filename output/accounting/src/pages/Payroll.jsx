@@ -144,7 +144,7 @@ export default function Payroll() {
           </div>
         ) : (
           <div className="card noprint">
-            {admin && <BonusCalc rows={rows} emps={emps} bc={bc} setBc={setBc} payDate={payDate} fund={(allocation(entries, cfg, ym).rows.find((r) => /bonus|โบนัส/i.test(r.name)) || {}).cum} onApply={(res) => { setRows((rs) => rs.map((r, i) => ({ ...r, bonus: res[i].bonus }))); setDirty(true); toast("ใส่ช่องโบนัสแล้ว ตรวจและกดบันทึก"); }} />}
+            {admin && <BonusCalc rows={rows} emps={emps} bc={bc} setBc={setBc} payDate={payDate} fund={(allocation(entries, cfg, ym).rows.find((r) => /bonus|โบนัส/i.test(r.name)) || {}).cum} onApply={(res) => { setRows((rs) => rs.map((r, i) => (res[i].off ? r : { ...r, bonus: res[i].bonus }))); setDirty(true); toast("ใส่ช่องโบนัสแล้ว ตรวจและกดบันทึก"); }} />}
             <div className="table-wrap"><table className="tbl pay-edit">
               <thead><tr><th rowSpan={2}>ชื่อ - นามสกุล</th><th colSpan={4}>รายได้</th><th colSpan={4}>รายการหัก</th><th rowSpan={2}>เงินคงเหลือ</th><th rowSpan={2}>จ่ายโดย</th>{admin && <th rowSpan={2} />}</tr>
                 <tr><th>เงินเดือน</th><th>OT</th><th>โบนัส</th><th>รวมรายได้</th><th>หักเบิกล่วงหน้า</th><th>หักเบิก OT</th><th>ประกันสังคม</th><th>รวมหัก</th></tr></thead>
@@ -190,6 +190,7 @@ export default function Payroll() {
 }
 
 function BonusCalc({ rows, emps, bc, setBc, payDate, fund, onApply }) {
+  const [sel, setSel] = useState({}); // ติ๊กเลือกคนที่ได้โบนัสรอบนี้ (เริ่มต้น: ไม่เลือกใคร)
   const [ov, setOv] = useState({}); // แก้เอง รายแถว: from = นับตั้งแต่วันที่ · months = อายุงาน (เดือน) กรอกเอง
   const info = rows.map((r) => { const e = emps.find((x) => x.id === r.eid || sameName(x.name, r.name)) || {}; return { start: r.start || e.startDate || "", last: e.lastBonus || "" }; });
   const withStart = rows.map((r, i) => {
@@ -199,7 +200,9 @@ function BonusCalc({ rows, emps, bc, setBc, payDate, fund, onApply }) {
     return { ...r, start: from, mo: manual ? Math.max(0, Math.min(12, num(o.months))) : undefined, manual };
   });
   const pool = bc.pool === "" ? (fund > 0 ? fund : 0) : num(bc.pool);
-  const res = calcBonus(withStart, { ...bc, pool, ref: payDate });
+  const picked = withStart.map((r, i) => ({ ...r, _i: i })).filter((r) => sel[r._i]);
+  const calc = calcBonus(picked, { ...bc, pool, ref: payDate });
+  const res = withStart.map((r, i) => calc.find((x) => x.r._i === i) || { r, mo: 0, factor: 0, bonus: 0, sal: num(r.salary), off: true });
   const sum = res.reduce((a, x) => a + x.bonus, 0);
   const over = fund != null && sum > fund + 0.5;
   return (
@@ -214,11 +217,12 @@ function BonusCalc({ rows, emps, bc, setBc, payDate, fund, onApply }) {
         <label>ปัดเศษ<select value={bc.round} onChange={(e) => setBc({ ...bc, round: +e.target.value })}><option value={0}>ไม่ปัด</option><option value={10}>ปัด 10 บาท</option><option value={100}>ปัด 100 บาท</option><option value={500}>ปัด 500 บาท</option></select></label>
       </div>
       <div className="table-wrap"><table className="tbl">
-        <thead><tr><th>พนักงาน</th><th>นับตั้งแต่วันที่</th><th className="num">อายุงาน (เดือน) กรอกเองได้</th><th className="num">สัดส่วน</th><th className="num">เงินเดือน</th><th className="num">โบนัส</th></tr></thead>
-        <tbody>{res.map((x, i) => <tr key={i}><td>{x.r.name}</td><td><input type="date" value={(ov[i] || {}).from || x.r.start || ""} onChange={(e) => setOv({ ...ov, [i]: { ...ov[i], from: e.target.value, months: "" } })} />{!x.r.start && !x.r.manual && <div className="warn-t small">ไม่มีวันที่ (นับเต็มปี)</div>}</td><td className="num"><input className="num" style={{ width: "5em" }} inputMode="decimal" value={(ov[i] || {}).months ?? ""} placeholder={String(x.mo)} onChange={(e) => setOv({ ...ov, [i]: { ...ov[i], months: e.target.value } })} />{!x.r.manual && x.mo >= 12 ? "+" : ""}</td><td className="num">{Math.round(x.factor * 100)}%</td><td className="num">{money(x.sal)}</td><td className="num"><b>{money(x.bonus)}</b></td></tr>)}
-          <tr className="pay-total"><td colSpan={5}>รวมโบนัส (อายุงานนับถึง {payDate ? thaiDate(payDate) : "-"})</td><td className="num">{money(sum)}</td></tr></tbody></table></div>
+        <thead><tr><th>ได้โบนัส</th><th>พนักงาน</th><th>นับตั้งแต่วันที่</th><th className="num">อายุงาน (เดือน) กรอกเองได้</th><th className="num">สัดส่วน</th><th className="num">เงินเดือน</th><th className="num">โบนัส</th></tr></thead>
+        <tbody>{res.map((x, i) => <tr key={i} className={x.off ? "dim" : ""}><td><input type="checkbox" checked={!!sel[i]} onChange={(e) => setSel({ ...sel, [i]: e.target.checked })} aria-label="ได้โบนัสรอบนี้" /></td><td>{x.r.name}</td><td><input type="date" value={(ov[i] || {}).from || x.r.start || ""} onChange={(e) => setOv({ ...ov, [i]: { ...ov[i], from: e.target.value, months: "" } })} />{!x.r.start && !x.r.manual && <div className="warn-t small">ไม่มีวันที่ (นับเต็มปี)</div>}</td><td className="num"><input className="num" style={{ width: "5em" }} inputMode="decimal" value={(ov[i] || {}).months ?? ""} placeholder={String(x.mo)} onChange={(e) => setOv({ ...ov, [i]: { ...ov[i], months: e.target.value } })} />{!x.r.manual && x.mo >= 12 ? "+" : ""}</td><td className="num">{Math.round(x.factor * 100)}%</td><td className="num">{money(x.sal)}</td><td className="num"><b>{x.off ? "-" : money(x.bonus)}</b></td></tr>)}
+          <tr className="pay-total"><td colSpan={6}>รวมโบนัส (อายุงานนับถึง {payDate ? thaiDate(payDate) : "-"})</td><td className="num">{money(sum)}</td></tr></tbody></table></div>
       {fund != null && <p className={`small ${over ? "err-t" : "muted"}`}>ยอดกอง Bonus คงเหลือ {money(fund)} บาท{over ? ` · โบนัสรวมเกินกองอยู่ ${money(sum - fund)} บาท` : ` · หลังจ่ายเหลือ ${money(fund - sum)} บาท`}</p>}
-      <button className="btn primary sm" onClick={() => onApply(res)}>ใส่ในช่อง “โบนัส” ของเดือนนี้</button>
+      {picked.length === 0 && <p className="warn-t small">ติ๊ก ☑ ชื่อคนที่จะได้โบนัสรอบนี้ก่อน (ตอนนี้ยังไม่ได้เลือกใคร · คนที่ไม่ติ๊กจะไม่ได้โบนัสและไม่ถูกนับในการแบ่ง)</p>}
+      <button className="btn primary sm" disabled={picked.length === 0} onClick={() => onApply(res)}>ใส่ในช่อง “โบนัส” ของ {picked.length} คนที่เลือก</button>
     </details>
   );
 }
