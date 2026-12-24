@@ -60,14 +60,14 @@ export default function StaffDebt() {
   const saveDeduct = async () => {
     const amt = num(ded.amount);
     if (!amt || amt <= 0) return toast("ใส่จำนวนเงินที่หัก");
-    if (amt > ded.balance + 0.5 && !confirm(`หัก ${money(amt)} มากกว่าหนี้คงเหลือ ${money(ded.balance)} บันทึกต่อไหม?`)) return;
+    if (ded.type !== "borrow" && amt > ded.balance + 0.5 && !confirm(`หัก ${money(amt)} มากกว่าหนี้คงเหลือ ${money(ded.balance)} บันทึกต่อไหม?`)) return;
     try {
-      await updateRepays(users, saveUsers, extraAdmins, { [ded.uid]: (old) => [...old, { id: "r" + uid(), date: ded.date, amount: amt, note: ded.note.trim(), method: "salary" }] });
-      setDed(null); toast(`หักหนี้ ${ded.name} ${money(amt)} บาท แล้ว`);
+      await updateRepays(users, saveUsers, extraAdmins, { [ded.uid]: (old) => [...old, { id: "r" + uid(), type: ded.type === "borrow" ? "borrow" : "repay", date: ded.date, amount: amt, note: ded.note.trim(), method: "salary" }] });
+      setDed(null); toast(`${ded.type === "borrow" ? "บันทึกยืม" : "หักหนี้"} ${ded.name} ${money(amt)} บาท แล้ว`);
     } catch (er) { toast("บันทึกไม่สำเร็จ: " + ((er && er.code) || er.message || er)); }
   };
   const delRepay = async (u, id) => {
-    if (!confirm("ลบรายการหักหนี้นี้? (หนี้จะกลับมาเพิ่ม)")) return;
+    if (!confirm("ลบรายการนี้ออกจากสมุดลูกหนี้?")) return;
     await updateRepays(users, saveUsers, extraAdmins, { [u.uid]: (old) => old.filter((r) => r.id !== id) });
     toast("ลบแล้ว");
   };
@@ -120,7 +120,8 @@ export default function StaffDebt() {
                   <td className="num"><b className={d.balance > 0 ? "warn-t" : ""}>{money(d.balance)}</b></td>
                   <td className="num muted">{d.pending ? money(d.pending) : "-"}</td>
                   <td className="nowrap"><button className="btn ghost sm" onClick={() => { setStmt(u.uid); window.scrollTo({ top: 0, behavior: "smooth" }); }}>📄 ใบสรุป</button><button className="btn ghost sm" onClick={() => setOpen(open === u.id ? "" : u.id)}>{open === u.id ? "ซ่อน" : "ดูรายการ"}</button>
-                    {admin && <button className="btn ghost sm" onClick={() => setDed({ uid: u.uid, name: u.nick || u.fullName, balance: d.balance, amount: "", date: todayISO(), method: "salary", note: "", loanNo: (d.items.find((i) => i.kind === "borrow") || {}).e ? d.items.find((i) => i.kind === "borrow").e.docNo : "" })}>➖ หักหนี้</button>}
+                    {admin && <button className="btn ghost sm" onClick={() => setDed({ type: "repay", uid: u.uid, name: u.nick || u.fullName, balance: d.balance, amount: "", date: todayISO(), method: "salary", note: "", loanNo: (d.items.find((i) => i.kind === "borrow") || {}).e ? d.items.find((i) => i.kind === "borrow").e.docNo : "" })}>➖ หักคืน</button>}
+                    {admin && <button className="btn ghost sm" onClick={() => setDed({ type: "borrow", uid: u.uid, name: u.nick || u.fullName, balance: d.balance, amount: "", date: todayISO(), note: "" })}>➕ ยืม</button>}
                     {admin && <button className="btn ghost sm" onClick={() => setEdit({ id: u.id, name: u.nick || u.fullName, amount: u.openingDebt ? Math.abs(u.openingDebt) : "", sign: u.openingDebt < 0 ? "-" : "+", date: u.openingDate || todayISO(), note: u.openingNote || "" })}>ยอดยกมา</button>}</td>
                 </tr>
               ))}
@@ -131,13 +132,13 @@ export default function StaffDebt() {
 
       {ded && (
         <section className="card">
-          <h3>➖ หักหนี้ของ {ded.name} <span className="muted small">(หนี้คงเหลือ {money(ded.balance)} บาท)</span></h3>
+          <h3>{ded.type === "borrow" ? "➕ บันทึกยืมเงิน" : "➖ บันทึกหักคืน"} · {ded.name} <span className="muted small">(หนี้คงเหลือ {money(ded.balance)} บาท)</span></h3>
           <div className="grid3">
-            <label>จำนวนเงินที่หัก (บาท)<input inputMode="decimal" className="num" value={ded.amount} onChange={(e) => setDed({ ...ded, amount: e.target.value })} autoFocus /></label>
+            <label>{ded.type === "borrow" ? "จำนวนเงินที่ยืม (บาท)" : "จำนวนเงินที่หัก (บาท)"}<input inputMode="decimal" className="num" value={ded.amount} onChange={(e) => setDed({ ...ded, amount: e.target.value })} autoFocus /></label>
             <label>วันที่<input type="date" value={ded.date} onChange={(e) => setDed({ ...ded, date: e.target.value })} /></label>
-            <label>หมายเหตุ<input value={ded.note} onChange={(e) => setDed({ ...ded, note: e.target.value })} placeholder="เช่น หักจาก OT คืนมา (ส.ค.) / โอนคืน (ก.ย.)" /></label>
+            <label>หมายเหตุ<input value={ded.note} onChange={(e) => setDed({ ...ded, note: e.target.value })} placeholder={ded.type === "borrow" ? "เช่น ยืมซื้อคอม ใบเสร็จ 30/07/69" : "เช่น หักจาก OT คืนมา (ส.ค.) / โอนคืน (ก.ย.)"} /></label>
           </div>
-          <p className="muted small">แค่บันทึกลงสมุดลูกหนี้ของ {ded.name} เหมือนเขียนในสมุด ไม่ต้องสร้างใบสำคัญและไม่ต้องอนุมัติ หนี้ลดทันที</p>
+          <p className="muted small">แค่บันทึกลงสมุดลูกหนี้ของ {ded.name} เหมือนเขียนในสมุด ไม่ต้องสร้างใบสำคัญและไม่ต้องอนุมัติ{ded.type === "borrow" ? " หนี้เพิ่มทันที (ถ้าเป็นเงินที่จ่ายออกจริง ให้ลงใบสำคัญจ่ายในสมุดบัญชีด้วย)" : " หนี้ลดทันที"}</p>
           <div className="actions"><button className="btn primary" onClick={saveDeduct}>💾 บันทึกการหักหนี้</button><button className="btn" onClick={() => setDed(null)}>ยกเลิก</button></div>
         </section>
       )}
@@ -174,7 +175,7 @@ export default function StaffDebt() {
                       <td className="nowrap">{thaiDate(e.date)}</td><td className="nowrap">{e.docNo}</td>
                       <td>{e.desc}{pending && e.status && <span className={`status ${STATUS[e.status].cls}`}> {STATUS[e.status].label}</span>}</td>
                       <td className="num">{kind === "borrow" ? money(amt) : ""}</td><td className="num">{kind !== "borrow" ? money(amt) : ""}</td>
-                      {admin && <td>{kind === "repay" && <button className="btn ghost sm" onClick={() => delRepay(u, repayId)}>🗑️ ลบ</button>}{kind === "borrow" && (
+                      {admin && <td>{repayId && <button className="btn ghost sm" onClick={() => delRepay(u, repayId)}>🗑️ ลบ</button>}{kind === "borrow" && !repayId && (
                         <select defaultValue="" onChange={(ev) => { fixItem(e, ev.target.value); ev.target.value = ""; }} aria-label="แก้รายการ">
                           <option value="">— แก้ —</option>
                           <optgroup label="ไม่ใช่หนี้ เปลี่ยนหมวดเป็น">{expenseCats.map((c) => <option key={c} value={c}>{c.replace(/^หมวด 5: /, "")}</option>)}</optgroup>

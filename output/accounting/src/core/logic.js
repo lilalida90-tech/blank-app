@@ -318,6 +318,7 @@ export function staffDebt(entries, uid, opening = 0, repays = []) {
   // บันทึกการหักหนี้ (ไม่ต้องมีใบสำคัญ): หักจากเงินเดือน/OT ตามสมุดลูกหนี้
   for (const p of repays || []) {
     const amt = num(p.amount); if (!amt) continue;
+    if (p.type === "borrow") { r.borrowed += amt; r.items.push({ e: { id: "repay-" + p.id, date: p.date, docNo: "บันทึกยืม", desc: p.note || "ยืมเงิน" }, kind: "borrow", amt, repayId: p.id }); continue; }
     r.repaid += amt; r.items.push({ e: { id: "repay-" + p.id, date: p.date, docNo: "บันทึกหัก", desc: p.note || "หักหนี้จากเงินเดือน/OT" }, kind: "repay", amt, repayId: p.id });
   }
   r.items.sort((a, b) => String(a.e.date).localeCompare(String(b.e.date)));
