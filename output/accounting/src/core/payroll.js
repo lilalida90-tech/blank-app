@@ -64,7 +64,7 @@ export const serviceMonths = (start, ref) => {
 };
 // คำนวณโบนัส: method "months" = เงินเดือน × k เดือน × (อายุงาน/12) · "pool" = แบ่งยอดตามเงินเดือน × อายุงาน
 export function calcBonus(rows, { method, k, pool, round, ref }) {
-  const w = rows.map((r) => ({ r, mo: serviceMonths(r.start, ref), sal: num(r.salary) }));
+  const w = rows.map((r) => ({ r, mo: r.mo != null ? r.mo : serviceMonths(r.start, ref), sal: num(r.salary) }));
   const wt = w.reduce((a, x) => a + x.sal * (x.mo / 12), 0);
   const rd = (v) => (round > 0 ? Math.round(v / round) * round : Math.round(v * 100) / 100);
   return w.map((x) => ({ ...x, factor: x.mo / 12, bonus: rd(method === "pool" ? (wt ? num(pool) * (x.sal * x.mo / 12) / wt : 0) : x.sal * num(k) * (x.mo / 12)) }));
