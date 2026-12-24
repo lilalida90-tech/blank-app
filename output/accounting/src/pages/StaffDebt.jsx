@@ -31,7 +31,7 @@ export default function StaffDebt() {
   const loose = useMemo(() => entries.filter((e) => !e.ownerUid && (isDebtCat(e.cat) && (e.type === "PC" || e.type === "PV" || e.type === "RV"))).sort((a, b) => b.date.localeCompare(a.date)), [entries]);
 
   const saveOpening = async () => {
-    const list = users.map((u) => (u.id === edit.id ? { ...u, openingDebt: num(edit.amount), openingDate: edit.date, openingNote: edit.note.trim() } : u));
+    const list = users.map((u) => (u.id === edit.id ? { ...u, openingDebt: (edit.sign === "-" ? -1 : 1) * Math.abs(num(edit.amount)), openingDate: edit.date, openingNote: edit.note.trim() } : u));
     await saveUsers(list, extraAdmins);
     const u = list.find((x) => x.id === edit.id);
     if (u.uid) await backend().put("acct_staff", u.uid, { userId: u.id, fullName: u.fullName, nick: u.nick, position: u.position, username: u.username, phone: u.phone, openingDebt: u.openingDebt, openingDate: u.openingDate, openingNote: u.openingNote });
@@ -62,7 +62,7 @@ export default function StaffDebt() {
                   <td className="num"><b className={d.balance > 0 ? "warn-t" : ""}>{money(d.balance)}</b></td>
                   <td className="num muted">{d.pending ? money(d.pending) : "-"}</td>
                   <td className="nowrap"><button className="btn ghost sm" onClick={() => setOpen(open === u.id ? "" : u.id)}>{open === u.id ? "ซ่อน" : "ดูรายการ"}</button>
-                    {admin && <button className="btn ghost sm" onClick={() => setEdit({ id: u.id, name: u.nick || u.fullName, amount: u.openingDebt || "", date: u.openingDate || todayISO(), note: u.openingNote || "" })}>ยอดยกมา</button>}</td>
+                    {admin && <button className="btn ghost sm" onClick={() => setEdit({ id: u.id, name: u.nick || u.fullName, amount: u.openingDebt ? Math.abs(u.openingDebt) : "", sign: u.openingDebt < 0 ? "-" : "+", date: u.openingDate || todayISO(), note: u.openingNote || "" })}>ยอดยกมา</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -75,7 +75,12 @@ export default function StaffDebt() {
           <h3>ยอดหนี้ยกมาของ {edit.name}</h3>
           <p className="muted small">ใช้กับหนี้เก่าก่อนเริ่มใช้ระบบ (ไม่ตัดยอดเงินสด) · ถ้ามีใบเก่าอยู่ในบัญชีแล้ว ให้ใช้ “ผูกรายการเก่า” ด้านล่างแทน จะได้ไม่นับซ้ำ</p>
           <div className="grid3">
-            <label>ยอดคงค้าง (บาท)<input inputMode="decimal" className="num" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} /></label>
+            <label>ยอดนี้คือ
+              <select value={edit.sign || "+"} onChange={(e) => setEdit({ ...edit, sign: e.target.value })}>
+                <option value="+">➕ หนี้ค้างยกมา (เพิ่มหนี้)</option>
+                <option value="-">➖ ชำระคืนแล้ว / หักแล้ว (ลดหนี้)</option>
+              </select></label>
+            <label>จำนวนเงิน (บาท)<input inputMode="decimal" className="num" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} /></label>
             <label>ณ วันที่<input type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} /></label>
             <label>หมายเหตุ<input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} placeholder="เช่น ยืมเงินสด ต.ค. 69 ยังไม่คืน" /></label>
           </div>
@@ -86,7 +91,7 @@ export default function StaffDebt() {
       {rows.filter(({ u }) => u.id === open).map(({ u, d }) => (
         <section className="card" key={u.id}>
           <h3>รายการของ {u.nick || u.fullName}</h3>
-          {d.opening > 0 && <p>ยอดยกมา {money(d.opening)} บาท{u.openingDate && ` ณ ${thaiDate(u.openingDate)}`}{u.openingNote && ` · ${u.openingNote}`}</p>}
+          {d.opening !== 0 && <p>{d.opening < 0 ? "ชำระคืนแล้วก่อนใช้ระบบ" : "ยอดยกมา"} {money(Math.abs(d.opening))} บาท{u.openingDate && ` ณ ${thaiDate(u.openingDate)}`}{u.openingNote && ` · ${u.openingNote}`}</p>}
           {d.items.length === 0 ? <p className="muted">ไม่มีรายการ</p> : (
             <div className="table-wrap">
               <table className="tbl">
