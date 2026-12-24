@@ -9,6 +9,14 @@ export default function AllocHistory({ c, setC }) {
   const cps = c.alloc.checkpoints || [];
   const setCps = (list) => setC((x) => ({ ...x, alloc: { ...x.alloc, checkpoints: list } }));
   const setCp = (i, patch) => setCps(cps.map((k, j) => (j === i ? { ...k, ...patch } : k)));
+  const r2 = (v) => Math.round(num(v) * 100) / 100;
+  // แก้ยอดสะสมของเดือนนั้นด้วยมือ → สร้าง/ปรับ “ยอดสิ้นเดือน” ของเดือนนั้น (เดือนถัดไปนับต่อจากยอดนี้)
+  const setCell = (m, name, v, al) => {
+    const ex = cps.find((k) => k.ym === m);
+    const vals = ex ? { ...ex.vals } : Object.fromEntries(al.rows.map((x) => [x.name, x.cum == null ? "" : r2(x.cum)]));
+    vals[name] = v;
+    setCps((ex ? cps.map((k) => (k.ym === m ? { ...k, vals } : k)) : [...cps, { ym: m, vals }]).sort((a, b) => String(a.ym).localeCompare(String(b.ym))));
+  };
   const rows = useMemo(() => {
     const first = [...cps.map((k) => k.ym), c.alloc.start, ...entries.map((e) => monthOf(e.date))].filter(Boolean).sort()[0];
     const cur = monthOf(todayISO());
@@ -34,11 +42,13 @@ export default function AllocHistory({ c, setC }) {
       <button type="button" className="btn sm" onClick={() => setCps([...cps, { ym: addMonth(monthOf(todayISO()), -1), vals: {} }])}>＋ เพิ่มยอดสิ้นเดือน</button>
       <p className="muted small">กด “บันทึก” ท้ายหน้าเมื่อแก้ไขแล้ว ตารางด้านล่างอัปเดตตามที่กรอก</p>
       <div className="table-wrap"><table className="tbl">
-        <thead><tr><th>เดือน</th><th className="num">กำไรเดือนนั้น</th>{parts.map((p) => <th key={p.name} className="num">{p.name} สะสม</th>)}</tr></thead>
+        <thead><tr><th>เดือน</th><th className="num">กำไรเดือนนั้น</th>{parts.map((p) => <th key={p.name} className="num">{p.name} สะสม</th>)}<th /></tr></thead>
         <tbody>{rows.map(({ m, al }) => (
-          <tr key={m}><td>{monthLabel(m)}</td><td className="num">{money(al.net)}</td>{al.rows.map((r) => <td key={r.name} className="num">{r.cum == null ? <span className="muted">-</span> : <b>{money(r.cum)}</b>}</td>)}</tr>
+          <tr key={m} className={cps.some((k) => k.ym === m) ? "hist-manual" : ""}><td>{monthLabel(m)}{cps.some((k) => k.ym === m) && <div className="small muted">✏️ ตั้งเอง</div>}</td><td className="num">{money(al.net)}</td>
+            {al.rows.map((r) => <td key={r.name} className="num"><input className="num hist-in" inputMode="decimal" key={`${m}-${r.name}-${r.cum == null ? "x" : r2(r.cum)}`} defaultValue={r.cum == null ? "" : r2(r.cum).toFixed(2)} placeholder="-" onBlur={(e) => { const raw = e.target.value.trim(); if (raw === "") return; const v = r2(raw); if (r.cum == null || Math.abs(v - r.cum) > 0.004) setCell(m, r.name, v, al); }} /></td>)}
+            <td>{cps.some((k) => k.ym === m) && <button type="button" className="btn ghost sm" title="เลิกตั้งเอง กลับไปคำนวณอัตโนมัติ" onClick={() => setCps(cps.filter((k) => k.ym !== m))}>↺</button>}</td></tr>
         ))}</tbody></table></div>
-      <p className="muted small">แสดง 12 เดือนล่าสุด · “-” = เดือนก่อนที่จะมียอดอ้างอิง</p>
+      <p className="muted small">แสดง 12 เดือนล่าสุด · <b>พิมพ์แก้ยอดสะสมในช่องของเดือนไหนก็ได้</b> (แล้วกดออกจากช่อง) เดือนถัดไปจะนับต่อจากยอดที่แก้ · ↺ = เลิกตั้งเอง กลับไปคำนวณอัตโนมัติ · ช่องว่าง “-” = เดือนก่อนที่จะมียอดอ้างอิง กรอกได้เหมือนกัน</p>
     </div>
   );
 }
