@@ -28,7 +28,7 @@ export function pvLines(rows, ym, cats, cashDed) {
   const dedAmt = cashDed == null ? t.ded : cashDed;
   const L = [
     { desc: `เงินเดือนพนักงาน ประจำเดือน ${month} ${year}`, cat: cats.salary, amt: t.salary },
-    { desc: `โบนัสพนักงาน เดือน ${month} ${year}`, cat: cats.salary, amt: t.bonus },
+    { desc: `โบนัสพนักงาน เดือน ${month} ${year}`, cat: cats.bonus || cats.salary, amt: t.bonus },
     { desc: `ค่าล่วงเวลา (OT) เดือน ${month} ${year}`, cat: cats.ot, amt: t.ot }
   ];
   let rem = dedAmt;
