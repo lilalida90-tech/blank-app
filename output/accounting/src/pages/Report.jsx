@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../App.jsx";
 import PaperPick, { usePaper } from "./PaperPick.jsx";
-import { TYPE_KEYS, monthReport, catSummary, allocation, apStatus, advStatus, monthOf, monthLabel, todayISO, addMonth, thaiDate, money, moneyOrBlank, num, partyOf } from "../core/logic.js";
+import { TYPE_KEYS, monthReport, catSummary, allocation, apStatus, advStatus, monthOf, monthLabel, todayISO, addMonth, thaiDate, isCash, money, moneyOrBlank, num, partyOf } from "../core/logic.js";
 
 export default function Report() {
   const { entries, cfg } = useApp();
@@ -23,6 +23,16 @@ export default function Report() {
   const adv = useMemo(() => [...advStatus(entries, cfg).values()].filter((a) => a.left !== 0), [entries, cfg]);
   const tot = cats.reduce((a, c) => ({ mRec: a.mRec + c.mRec, mPaid: a.mPaid + c.mPaid, yRec: a.yRec + c.yRec, yPaid: a.yPaid + c.yPaid }), { mRec: 0, mPaid: 0, yRec: 0, yPaid: 0 });
   const show = (k) => part === "all" || part === k;
+  // ผลต่าง (รับ − จ่าย) รายเดือนตลอดปีที่เลือก · ไม่รวมยอดยกมา
+  const byMonth = useMemo(() => {
+    const y = ym.slice(0, 4);
+    return Array.from({ length: 12 }, (_, i) => {
+      const m = `${y}-${String(i + 1).padStart(2, "0")}`;
+      let rec = 0, paid = 0;
+      for (const e of entries) if (isCash(e) && monthOf(e.date) === m) { rec += num(e.rec); paid += num(e.paid); }
+      return { m, rec, paid, diff: rec - paid, any: rec || paid };
+    });
+  }, [entries, ym]);
   const year = String(+ym.slice(0, 4) + 543);
 
   return (
@@ -42,6 +52,7 @@ export default function Report() {
           <option value="all">แสดงทุกส่วน</option>
           <option value="month">เฉพาะรายงานประจำเดือน</option>
           <option value="cat">เฉพาะสรุปตามหมวด</option>
+          <option value="diff">เฉพาะผลต่างรายเดือน</option>
           <option value="alloc">เฉพาะสรุปยอด / แบ่งเงิน</option>
         </select>
         <label className="radio noprint"><input type="checkbox" checked={cum} onChange={(e) => { setCum(e.target.checked); localStorage.setItem("rep-cum", e.target.checked ? "1" : "0"); }} /> แสดงยอดยกมา/ยอดสะสม</label>
@@ -96,7 +107,29 @@ export default function Report() {
               <tfoot><tr><td>รวมทั้งหมด</td><td className="num">{money(tot.mRec)}</td><td className="num">{money(tot.mPaid)}</td><td className="num">{money(tot.mRec - tot.mPaid)}</td><td className="num">{money(tot.yRec)}</td><td className="num">{money(tot.yPaid)}</td><td className="num">{money(tot.yRec - tot.yPaid)}</td></tr></tfoot>
             </table>
           </div>
+          <p className="strong" style={{ margin: ".6em 0" }}>ผลต่างของเดือน {monthLabel(ym)} (รับ − จ่าย) = <span className={tot.mRec - tot.mPaid >= 0 ? "pos" : "neg"}>{money(tot.mRec - tot.mPaid)}</span> บาท</p>
           <p className="muted small">ทั้งปี = ม.ค.–ธ.ค. ของปีที่เลือก · ไม่นับ AP เพราะยังไม่ได้จ่ายจริง · CL ย้ายยอดจากหมวดลูกหนี้ไปหมวดค่าใช้จ่ายจริง</p>
+        </section>
+      )}
+
+      {(show("diff") || part === "all") && (
+        <section className="card sheet">
+          <h2>ผลต่างรายเดือน (รับ − จ่าย) · ปี {year}</h2>
+          <div className="table-wrap">
+            <table className="tbl">
+              <thead><tr><th>เดือน</th><th className="num">รับ</th><th className="num">จ่าย</th><th className="num">ผลต่าง (สุทธิ)</th></tr></thead>
+              <tbody>
+                {byMonth.map((x) => (
+                  <tr key={x.m} className={x.m === ym ? "strong" : !x.any ? "dim" : ""}>
+                    <td>{monthLabel(x.m)}</td><td className="num">{x.any ? money(x.rec) : "-"}</td><td className="num">{x.any ? money(x.paid) : "-"}</td>
+                    <td className={`num ${x.diff >= 0 ? "pos" : "neg"}`}><b>{x.any ? money(x.diff) : "-"}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr><td>รวมทั้งปี</td><td className="num">{money(byMonth.reduce((a, x) => a + x.rec, 0))}</td><td className="num">{money(byMonth.reduce((a, x) => a + x.paid, 0))}</td><td className="num">{money(byMonth.reduce((a, x) => a + x.diff, 0))}</td></tr></tfoot>
+            </table>
+          </div>
+          <p className="muted small">เป็นยอดของแต่ละเดือนเท่านั้น ไม่รวมยอดยกมา · ไม่นับ AP และ CL</p>
         </section>
       )}
 
