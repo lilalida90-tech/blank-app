@@ -1,0 +1,402 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "@fontsource/prompt/thai-700.css";
+import "@fontsource/prompt/latin-700.css";
+import { toast } from "../lib/store.js";
+import { uid } from "../lib/util.js";
+import { T } from "../lib/i18n.js";
+import { CATS, toQuery } from "../lib/cutwords.js";
+import { allMedia, putMedia, delMedia, allowed, allow, revoke, makeMedia, loadImage, PROJ_KEY, MAX_MB } from "../lib/cutlib.js";
+import { loadAI, readImage, rank, stopAI } from "../lib/cutai.js";
+import { RATIOS, total, at, drawFrame, capFont, exportClip } from "../lib/cutrender.js";
+
+// ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
+const OPT = { ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
+const rd = () => { try { const p = JSON.parse(localStorage.getItem(PROJ_KEY) || "{}"); return { clips: p.clips || [], o: { ...OPT, ...p.o }, script: p.script || "" }; } catch (e) { return { clips: [], o: { ...OPT }, script: "" }; } };
+const r1 = (x) => Math.round(x * 10) / 10;
+const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const mkClip = (m, text = "", dur) => ({ id: uid(), m: m.id, kind: m.kind, dur: r1(m.kind === "video" ? Math.max(0.5, Math.min(dur || 4, m.dur || 4)) : dur || 2.5), from: 0, text, over: "", opos: "tr" });
+const readTime = (s) => Math.min(6, Math.max(2, s.replace(/\s/g, "").length / 13));
+const pinUrl = (q) => "https://www.pinterest.com/search/pins/?q=" + encodeURIComponent(q);
+const MEMES = ["มีมแมว", "มีมเหนื่อย", "มีมตกใจ", "มีมร้องไห้", "มีมหัวเราะ", "มีมทำงาน"];
+const down = (b, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+
+export default function ClipStudio() {
+  const [ok, setOk] = useState(allowed);
+  const [media, setMedia] = useState([]);
+  const [view, setView] = useState("lib");
+  const [sel, setSel] = useState([]);
+  const [cat, setCat] = useState("");
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState(null); // { q, ids } | null
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [ai, setAi] = useState("off"); // off | load | on
+  const [mb, setMb] = useState(0);
+  const [read, setRead] = useState(null); // { n, all }
+  const [p, setP] = useState(rd);
+  const [del, setDel] = useState("");
+  const files = useRef(null), dir = useRef(null), stop = useRef(false), mref = useRef([]), alive = useRef(true);
+  mref.current = media;
+  const map = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
+  const urls = useRef(new Map());
+  const url = (m) => { if (!urls.current.has(m.id)) urls.current.set(m.id, URL.createObjectURL(m.thumb)); return urls.current.get(m.id); };
+
+  useEffect(() => {
+    alive.current = true;
+    if (ok) allMedia().then((a) => alive.current && setMedia((a || []).sort((x, y) => y.added - x.added))).catch(() => setErr(T("เปิดคลังในเครื่องนี้ไม่ได้ ถ้าใช้โหมดไม่ระบุตัวตนให้เปิดแบบปกติ")));
+    const u = urls.current;
+    return () => { alive.current = false; stop.current = true; u.forEach((x) => URL.revokeObjectURL(x)); u.clear(); stopAI(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ok) try { localStorage.setItem(PROJ_KEY, JSON.stringify(p)); } catch (e) { /* เต็ม */ } }, [p, ok]);
+  useEffect(() => { if (!del) return; const t = setTimeout(() => setDel(""), 4000); return () => clearTimeout(t); }, [del]);
+
+  const upd = (m) => setMedia((a) => a.map((x) => (x.id === m.id ? m : x)));
+  const clips = p.clips.filter((c) => map.has(c.m));
+  const setClips = (f) => setP((x) => ({ ...x, clips: typeof f === "function" ? f(x.clips.filter((c) => mref.current.some((m) => m.id === c.m))) : f }));
+
+  const add = async (e) => {
+    const fl = [...(e.target.files || [])].filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|gif|mp4|mov|webm|m4v)$/i.test(f.name)); e.target.value = "";
+    if (!fl.length) return;
+    setErr(""); let n = 0, bad = 0, big = 0, full = false;
+    const have = new Set(mref.current.map((m) => m.fp));
+    for (const f of fl) {
+      setBusy(T("กำลังนำเข้า {a}/{b}", { a: ++n, b: fl.length }));
+      if (have.has([f.name, f.size, f.lastModified].join("|"))) continue;
+      try { const m = await makeMedia(f); await putMedia(m); if (!alive.current) return; have.add(m.fp); setMedia((a) => [m, ...a]); }
+      catch (x) { if (x && x.message === "big") big++; else if (x && x.name === "QuotaExceededError") { full = true; break; } else bad++; }
+    }
+    setBusy(""); setFound(null); setCat("");
+    const msg = [full && T("พื้นที่ในเครื่องเต็ม ลบรูปที่ไม่ใช้ออกก่อน"), big && T("ข้ามวิดีโอที่ใหญ่เกิน {a} MB {b} ไฟล์", { a: MAX_MB, b: big }), bad && T("เปิดไม่ได้ {a} ไฟล์ (เช่น HEIC หรือวิดีโอที่เบราว์เซอร์นี้ไม่รองรับ)", { a: bad })].filter(Boolean);
+    if (msg.length) setErr(msg.join(" · "));
+    if (ai === "on") readAll();
+  };
+
+  // ---------- AI ----------
+  const reading = useRef(false);
+  const readAll = useCallback(async () => {
+    if (reading.current) return; reading.current = true; stop.current = false;
+    let n = 0, fail = 0;
+    const tried = new Set();
+    for (;;) {
+      const m = mref.current.find((x) => !x.emb && !tried.has(x.id));
+      if (!m || stop.current || !alive.current) break;
+      tried.add(m.id);
+      setRead({ n, all: n + mref.current.filter((x) => !x.emb).length });
+      try {
+        const r = await readImage(m.thumb), now = mref.current.find((x) => x.id === m.id);
+        if (now) { const y = { ...now, emb: r.emb, cat: now.lock ? now.cat : r.cat }; await putMedia(y); if (alive.current) { upd(y); mref.current = mref.current.map((x) => (x.id === y.id ? y : x)); } }
+      } catch (e) { fail++; }
+      n++;
+    }
+    reading.current = false;
+    if (!alive.current) return;
+    setRead(null);
+    if (fail) setErr(T("AI อ่านไม่ได้ {a} รูป", { a: fail })); else if (n && !stop.current) toast(T("AI จัดหมวดแล้ว {a} รูป", { a: n }));
+  }, []);
+  const startAI = async () => {
+    setErr(""); setAi("load"); setMb(0);
+    try { await loadAI((x) => alive.current && setMb(x)); if (!alive.current) return; setAi("on"); readAll(); return true; }
+    catch (e) { if (!alive.current) return; stopAI(); setAi("off"); setErr(T("โหลด AI ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ ระหว่างนี้จัดหมวดและตัดต่อเองได้ตามปกติ")); return false; }
+  };
+  const search = async (word) => {
+    const t = (word ?? q).trim(); if (!t) { setFound(null); return; }
+    setErr(""); setCat("");
+    const low = t.toLowerCase(), plain = media.filter((m) => m.name.toLowerCase().includes(low) || catName(m.cat).includes(t)).map((m) => m.id);
+    if (ai !== "on") { setFound({ q: t, ids: plain }); if (!plain.length) setErr(T("ค้นจากสิ่งที่อยู่ในรูปต้องเปิด AI ก่อน ตอนนี้ค้นได้แค่ชื่อไฟล์และหมวด")); return; }
+    setBusy(T("กำลังหารูป…"));
+    try {
+      const r = await rank(t, media);
+      if (!r) { setFound({ q: t, ids: plain }); setErr(T("AI ยังไม่รู้จักคำนี้ ลองคำอื่นที่ใกล้กัน หรือพิมพ์ภาษาอังกฤษ")); }
+      else setFound({ q: t, ids: [...new Set([...r.slice(0, 40).map((x) => x.m.id)])] });
+    } catch (e) { setErr(T("ค้นหาไม่สำเร็จ ลองอีกครั้ง")); }
+    setBusy("");
+  };
+
+  // ให้ AI เรียงคลิป: 1 บรรทัด = 1 ช่วง หารูปที่ตรงกับประโยค ไม่ใช้รูปซ้ำจนกว่าจะหมด
+  const auto = async () => {
+    const ls = p.script.split("\n").map((s) => s.trim()).filter(Boolean);
+    const pool = sel.length >= 2 ? sel.map((id) => map.get(id)).filter(Boolean) : media;
+    if (!pool.length) { setErr(T("ยังไม่มีรูปในคลัง นำเข้ารูปก่อนนะ")); return; }
+    setErr(""); setBusy(T("AI กำลังเรียงคลิป…"));
+    try {
+      let out = [], unsure = 0;
+      if (!ls.length) {
+        // ไม่มีบท: เรียงตามเวลาที่ถ่าย สลับจังหวะสั้นยาว
+        const base = pool.slice().sort((a, b) => a.taken - b.taken).slice(0, 15);
+        out = base.map((m, i) => mkClip(m, "", [2.5, 1.8, 1.8, 2.2][i % 4]));
+      } else {
+        const used = new Set();
+        for (const line of ls) {
+          const list = ai === "on" ? await rank(line, pool) : null;
+          let m = list && (list.find((x) => !used.has(x.m.id)) || list[0]);
+          m = m && m.m;
+          if (!m) { unsure++; const { hit } = toQuery(line); m = pool.find((x) => !used.has(x.id) && x.cat && hit.some((h) => catName(x.cat).includes(h))) || pool.find((x) => !used.has(x.id)) || pool[out.length % pool.length]; }
+          used.add(m.id); out.push(mkClip(m, line, readTime(line)));
+        }
+      }
+      setClips(out); setSel([]); setView("cut");
+      toast(unsure ? T("เรียงให้แล้ว มี {a} ช่วงที่เลือกรูปแบบเดา กดเปลี่ยนรูปได้", { a: unsure }) : T("เรียงคลิปให้แล้ว แก้ต่อได้เลย"));
+    } catch (e) { setErr(T("เรียงคลิปไม่สำเร็จ ลองอีกครั้ง")); }
+    setBusy("");
+  };
+
+  const toCut = () => { const a = sel.map((id) => map.get(id)).filter(Boolean).map((m) => mkClip(m)); setClips((c) => [...c, ...a]); setSel([]); setView("cut"); };
+  const setCatOf = async (k) => { for (const id of sel) { const m = map.get(id); if (m) { const y = { ...m, cat: k, lock: true }; await putMedia(y); upd(y); } } toast(T("ย้ายหมวดแล้ว")); setSel([]); };
+  const remove = async () => { if (del !== "sel") { setDel("sel"); return; } setDel(""); for (const id of sel) await delMedia(id); setMedia((a) => a.filter((m) => !sel.includes(m.id))); setSel([]); };
+  const wipe = async () => { if (del !== "all") { setDel("all"); return; } setDel(""); stop.current = true; stopAI(); setAi("off"); await revoke(); setMedia([]); setSel([]); setFound(null); setP({ clips: [], o: { ...OPT }, script: "" }); setOk(false); toast(T("ลบรูปในเว็บและถอนการอนุญาตแล้ว รูปในเครื่องยังอยู่ครบ")); };
+  const sendMedia = async (ids) => {
+    setErr("");
+    const fs = ids.map((id) => map.get(id)).filter(Boolean).map((m, i) => new File([m.blob], String(i + 1).padStart(2, "0") + "-" + (m.name.replace(/\.[^.]+$/, "") || "media").slice(0, 40) + (m.kind === "video" ? (m.name.match(/\.[^.]+$/) || [".mp4"])[0] : m.blob.type === "image/jpeg" ? ".jpg" : "." + m.blob.type.split("/")[1]), { type: m.blob.type || "video/mp4" }));
+    if (navigator.canShare && navigator.canShare({ files: fs })) { try { await navigator.share({ files: fs }); return; } catch (x) { if (x && x.name === "AbortError") return; } }
+    fs.forEach((f) => down(f, f.name)); toast(T("เครื่องนี้แชร์ตรงไม่ได้ เลยบันทึกไฟล์เรียงเลขไว้ให้ เปิด CapCut แล้วเลือกได้เลย"));
+  };
+
+  if (!ok) return (
+    <div className="sm-empty cu-ask">
+      <h3>{T("ขออนุญาตใช้รูปภาพและวิดีโอ")}</h3>
+      <ul>
+        <li>{T("เว็บเห็นเฉพาะรูปและวิดีโอที่คุณกดเลือกเอง เปิดดูทั้งเครื่องเองไม่ได้")}</li>
+        <li>{T("รูปเก็บและตัดต่อในเครื่องนี้เท่านั้น ไม่ส่งขึ้นออนไลน์")}</li>
+        <li>{T("ถอนการอนุญาตและลบออกจากเว็บได้ทุกเมื่อ รูปต้นฉบับในเครื่องไม่หาย")}</li>
+      </ul>
+      <button type="button" className="btn-ink" onClick={() => { allow(); setOk(true); }}>{T("อนุญาต")}</button>
+    </div>
+  );
+
+  const counts = {}; media.forEach((m) => { counts[m.cat] = (counts[m.cat] || 0) + 1; });
+  const shown = found ? found.ids.map((id) => map.get(id)).filter(Boolean) : cat ? media.filter((m) => (cat === "-" ? !m.cat : m.cat === cat)) : media;
+  const left = media.filter((m) => !m.emb).length;
+  const importBtn = <button type="button" className="btn-ink" disabled={!!busy} onClick={() => files.current.click()}>{T("+ เลือกรูป/วิดีโอ")}</button>;
+  const aiBox = (
+    <div className="cu-ai" role="status">
+      {ai === "off" && <><span>{T("เปิด AI ให้จัดหมวดและหารูปจากสิ่งที่อยู่ในรูป โหลดครั้งแรกราว 165 MB แนะนำใช้ Wi-Fi")}</span><button type="button" className="btn-pill sm" onClick={startAI}>{T("✨ เปิด AI")}</button></>}
+      {ai === "load" && <span>{T("กำลังโหลด AI… {a} MB", { a: Math.round(mb) })}</span>}
+      {ai === "on" && (read ? <><span>{T("AI อ่านรูปแล้ว {a} จาก {b}", { a: read.n, b: read.all })}</span><button type="button" className="btn-pill sm" onClick={() => { stop.current = true; }}>{T("หยุดก่อน")}</button></> : <><span>{left ? T("เหลือ {a} รูปที่ AI ยังไม่ได้อ่าน", { a: left }) : T("AI พร้อมใช้ อ่านครบทุกรูปแล้ว")}</span>{left > 0 && <button type="button" className="btn-pill sm" onClick={readAll}>{T("อ่านต่อ")}</button>}</>)}
+    </div>
+  );
+
+  return (
+    <div className="sm cu">
+      <input ref={files} type="file" accept="image/*,video/*" multiple hidden onChange={add} data-cut="files" />
+      <input ref={dir} type="file" webkitdirectory="" multiple hidden onChange={add} />
+      <div className="cl-chips cu-views" role="group" aria-label={T("ตัดต่อคลิป")}>
+        <button type="button" className={view === "lib" ? "on" : ""} aria-pressed={view === "lib"} onClick={() => setView("lib")}>{T("คลังรูป")} ({media.length})</button>
+        <button type="button" className={view === "cut" ? "on" : ""} aria-pressed={view === "cut"} onClick={() => setView("cut")}>{T("ตัดต่อ")} ({clips.length})</button>
+      </div>
+      {busy && <p className="cu-busy" role="status">{busy}</p>}
+      {err && <p className="cps-err" role="alert">{err}</p>}
+
+      {view === "lib" && (
+        <>
+          <form className="cp-link" onSubmit={(e) => { e.preventDefault(); search(); }}>
+            <input value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setFound(null); }} placeholder={T("หารูป เช่น ขวดน้ำในห้อง")} aria-label={T("หารูป")} />
+            <button type="submit" className="btn-pill sm" disabled={!!busy}>{T("📱 ในคลัง")}</button>
+            <a className="btn-pill sm" href={pinUrl(q.trim() || "มีมตลก")} target="_blank" rel="noopener noreferrer">📌 Pinterest</a>
+          </form>
+          <details className="cu-pin">
+            <summary>{T("หามีมใน Pinterest")}</summary>
+            <div className="cl-chips">{MEMES.map((k) => <a key={k} className="btn-pill sm" href={pinUrl(k)} target="_blank" rel="noopener noreferrer">{T(k)}</a>)}</div>
+            <p className="cp-note">{T("เปิดรูปที่ชอบ กดบันทึกลงเครื่อง แล้วกลับมากด “+ เลือกรูป/วิดีโอ” เพื่อใช้ในคลิป รูปใน Pinterest มีเจ้าของ เช็กก่อนใช้ในงานขายหรือโฆษณา")}</p>
+          </details>
+          <div className="cps-act cu-imp">{importBtn}<button type="button" className="btn-pill cu-desk" disabled={!!busy} onClick={() => dir.current.click()}>{T("เลือกทั้งโฟลเดอร์")}</button></div>
+          {media.length > 0 && aiBox}
+          {media.length > 0 && !found && (
+            <div className="cp-filter cu-cats">
+              <button type="button" className={!cat ? "on" : ""} onClick={() => setCat("")}>{T("ทั้งหมด")} {media.length}</button>
+              {CATS.filter((c) => counts[c[0]]).map(([k, l, ic]) => <button key={k} type="button" className={cat === k ? "on" : ""} onClick={() => setCat(k)}>{ic} {T(l)} {counts[k]}</button>)}
+              {counts[""] > 0 && counts[""] < media.length && <button type="button" className={cat === "-" ? "on" : ""} onClick={() => setCat("-")}>{T("ยังไม่จัดหมวด")} {counts[""]}</button>}
+            </div>
+          )}
+          {found && <p className="cu-found"><span>{T("รูปที่ใกล้กับ “{a}” ที่สุด เรียงจากบน", { a: found.q })}</span><button type="button" className="btn-pill sm" onClick={() => { setFound(null); setQ(""); setErr(""); }}>{T("ล้างการค้นหา")}</button></p>}
+          {media.length ? (
+            <div className="cu-grid">
+              {shown.map((m) => { const i = sel.indexOf(m.id); return (
+                <button key={m.id} type="button" className={i >= 0 ? "on" : ""} aria-pressed={i >= 0} aria-label={m.name} onClick={() => setSel((s) => (i >= 0 ? s.filter((x) => x !== m.id) : [...s, m.id]))}>
+                  <img src={url(m)} alt="" loading="lazy" />{m.kind === "video" && <em>▶ {fmt(m.dur)}</em>}{i >= 0 && <b>{i + 1}</b>}
+                </button>); })}
+            </div>
+          ) : <p className="cp-note">{T("เลือกรูปหรือวิดีโอได้ทีละหลายไฟล์ แล้วค่อยแตะเลือกตามลำดับที่อยากให้อยู่ในคลิป")}</p>}
+          {sel.length > 0 && (
+            <div className="cu-bar">
+              <button type="button" className="btn-ink" onClick={toCut}>{T("ตัดต่อ {a} รูปนี้", { a: sel.length })}</button>
+              <button type="button" className="btn-pill sm" onClick={() => sendMedia(sel)}>{T("ส่งไป CapCut")}</button>
+              <select value="" onChange={(e) => setCatOf(e.target.value)} aria-label={T("ย้ายหมวด")}><option value="" disabled>{T("ย้ายหมวด")}</option>{CATS.map(([k, l, ic]) => <option key={k} value={k}>{ic} {T(l)}</option>)}</select>
+              <button type="button" className="btn-pill sm" onClick={remove}>{del === "sel" ? T("กดอีกครั้งเพื่อยืนยัน") : T("ลบจากเว็บ")}</button>
+              <button type="button" className="btn-pill sm" onClick={() => setSel([])}>{T("ยกเลิก")}</button>
+            </div>
+          )}
+          <button type="button" className="cu-wipe" onClick={wipe}>{del === "all" ? T("กดอีกครั้งเพื่อยืนยัน") : T("ลบรูปทั้งหมดในเว็บและถอนการอนุญาต")}</button>
+        </>
+      )}
+
+      {view === "cut" && (
+        <>
+          <details className="cu-auto" open={!clips.length}>
+            <summary>{T("✨ ให้ AI เรียงคลิปให้")}</summary>
+            <textarea rows="4" value={p.script} onChange={(e) => setP((x) => ({ ...x, script: e.target.value }))} placeholder={T("พิมพ์บททีละบรรทัด 1 บรรทัด = 1 ช่วง\nเช้านี้ออกไปวิ่งที่ทะเล\nกลับมากินข้าวกับไข่")} aria-label={T("บทของคลิป")} />
+            {ai !== "on" && aiBox}
+            <div className="cps-act"><button type="button" className="btn-ink" onClick={auto} disabled={!!busy || ai === "load"}>{clips.length ? T("เรียงใหม่ (แทนที่ของเดิม)") : T("เรียงคลิป")}</button></div>
+            <p className="cp-note">{T("AI หารูปที่ตรงกับแต่ละบรรทัด ใส่ข้อความและตั้งเวลาให้ ถ้าไม่พิมพ์บทจะเรียงตามเวลาที่ถ่าย")}</p>
+          </details>
+          {clips.length ? <Cutter key="c" {...{ clips, setClips, map, media, url, o: p.o, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), sendMedia, setErr, onAdd: () => setView("lib") }} />
+            : <p className="cp-note">{T("หรือไปที่ “คลังรูป” แตะเลือกรูปตามลำดับ แล้วกด “ตัดต่อ”")}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+const catName = (k) => (CATS.find((c) => c[0] === k) || ["", ""])[1];
+
+function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, onAdd }) {
+  const [cur, setCur] = useState(0);
+  const [play, setPlay] = useState(false);
+  const [t, setT] = useState(0);
+  const [music, setMusic] = useState(null);
+  const [pick, setPick] = useState(""); // "" | swap | over
+  const [ex, setEx] = useState(null);
+  const [res, setRes] = useState(null);
+  const cv = useRef(null), imgs = useRef(new Map()), vids = useRef(new Map()), ti = useRef(0), prev = useRef(null), ab = useRef(null), au = useRef(null), mus = useRef(null);
+  const live = useRef({}); live.current = { clips, o };
+  const i = Math.min(cur, clips.length - 1), c = clips[i], len = total(clips);
+  const [W0, H0] = RATIOS[o.ratio], W = W0 / 2, H = H0 / 2;
+  const set = (v) => { setClips((a) => a.map((x, n) => (n === i ? { ...x, ...v } : x))); setRes(null); };
+  const opt = (k, v) => { setO(k, v); setRes(null); };
+
+  const getImage = async (id) => { if (!imgs.current.has(id)) { const m = map.get(id); if (!m) return null; imgs.current.set(id, await loadImage(m.kind === "video" ? m.thumb : m.blob)); } return imgs.current.get(id); };
+  const getVideo = (id) => { if (!vids.current.has(id)) { const m = map.get(id); if (!m) return null; const v = document.createElement("video"); v.src = URL.createObjectURL(m.blob); v.playsInline = true; v.preload = "auto"; vids.current.set(id, v); } return vids.current.get(id); };
+  useEffect(() => { const v = vids.current; return () => { v.forEach((x) => { x.pause(); URL.revokeObjectURL(x.src); }); v.clear(); if (ab.current) ab.current.abort(); }; }, []);
+  useEffect(() => { const a = au.current; if (a) a.volume = o.music; }, [o.music, music]);
+  const mUrl = useMemo(() => (music ? URL.createObjectURL(music) : ""), [music]);
+  useEffect(() => () => { if (mUrl) URL.revokeObjectURL(mUrl); }, [mUrl]);
+  const rUrl = useMemo(() => (res ? URL.createObjectURL(res.blob) : ""), [res]);
+  useEffect(() => () => { if (rUrl) URL.revokeObjectURL(rUrl); }, [rUrl]);
+
+  const paint = (time, playing) => {
+    const { clips: cs, o: op } = live.current, k = at(cs, time), cx = cv.current; if (!k || !cx) return null;
+    const cl = cs[k.i], v = cl.kind === "video" ? getVideo(cl.m) : null;
+    let src = v ? (v.readyState >= 2 ? v : imgs.current.get(cl.m)) : imgs.current.get(cl.m);
+    if (!src) getImage(cl.m).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
+    if (cl.over && !imgs.current.has(cl.over)) getImage(cl.over).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
+    drawFrame(cx.getContext("2d"), cx.width, cx.height, { src, over: cl.over && imgs.current.get(cl.over), c: cl, l: k.l, o: op, prev: playing ? prev.current : null });
+    return k;
+  };
+  // หยุดอยู่: วาดช่วงที่เลือก
+  useEffect(() => {
+    if (play) return; let dead = false;
+    const time = clips.slice(0, i).reduce((s, x) => s + x.dur, 0) + 0.01; ti.current = time; setT(time);
+    const v = c && c.kind === "video" ? getVideo(c.m) : null;
+    const go = () => { if (!dead) paint(time, false); };
+    if (v) { v.addEventListener("seeked", go); v.addEventListener("loadeddata", go); v.pause(); v.currentTime = (c.from || 0) + 0.01; }
+    capFont(c && c.text).then(go); go();
+    return () => { dead = true; if (v) { v.removeEventListener("seeked", go); v.removeEventListener("loadeddata", go); } };
+  }, [clips, i, o, play, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  // เล่น
+  useEffect(() => {
+    if (!play) return;
+    let id = 0, last = performance.now(), on = -1, shown = 0;
+    clips.forEach((x) => { if (x.kind === "image") getImage(x.m).catch(() => {}); if (x.over) getImage(x.over).catch(() => {}); });
+    prev.current = null; if (au.current) { au.current.currentTime = ti.current % (au.current.duration || 1e9); au.current.play().catch(() => {}); }
+    const loop = (now) => {
+      ti.current += Math.min(0.1, (now - last) / 1000); last = now;
+      const cs = live.current.clips;
+      if (ti.current >= total(cs)) { ti.current = 0; setCur(0); setPlay(false); return; }
+      const k = at(cs, ti.current);
+      if (k.i !== on) {
+        if (on >= 0) { const b = document.createElement("canvas"); b.width = cv.current.width; b.height = cv.current.height; b.getContext("2d").drawImage(cv.current, 0, 0); prev.current = b; }
+        vids.current.forEach((v) => v.pause());
+        const cl = cs[k.i];
+        if (cl.kind === "video") { const v = getVideo(cl.m); v.volume = live.current.o.sound; v.currentTime = (cl.from || 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+        on = k.i; setCur(on);
+      }
+      paint(ti.current, true);
+      if (now - shown > 200) { shown = now; setT(ti.current); }
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    const vs = vids.current, a = au.current;
+    return () => { cancelAnimationFrame(id); vs.forEach((v) => v.pause()); if (a) a.pause(); };
+  }, [play]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const move = (d) => { const j = i + d; if (j < 0 || j >= clips.length) return; setClips((a) => { const b = a.slice(); [b[i], b[j]] = [b[j], b[i]]; return b; }); setCur(j); setRes(null); };
+  const drop = () => { setClips((a) => a.filter((_, n) => n !== i)); setCur(Math.max(0, i - 1)); setRes(null); };
+  const choose = (m) => { if (pick === "over") set({ over: m.id }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
+  const run = async () => {
+    setPlay(false); setErr(""); setRes(null); setEx(0); const a = (ab.current = new AbortController());
+    let lock = null; try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { /* ไม่เป็นไร */ }
+    try { const r = await exportClip({ clips, media: map, o, music, getImage, onP: setEx, signal: a.signal }); setRes(r); if (r.noAudio) setErr(T("คลิปนี้ส่งออกแบบไม่มีเสียงบางส่วน เพราะเบราว์เซอร์เปิดเสียงไฟล์นั้นไม่ได้ ใส่เพลงต่อใน CapCut ได้")); }
+    catch (e) {
+      const m = String((e && e.message) || "");
+      if (m === "stop") { /* ผู้ใช้กดยกเลิก */ }
+      else if (m === "noenc") setErr(T("เบราว์เซอร์นี้สร้างไฟล์วิดีโอไม่ได้ ลองเปิดใน Chrome หรือส่งรูปไป CapCut แทน"));
+      else if (m.startsWith("nodec:")) setErr(T("อ่านวิดีโอ “{a}” ไม่ได้ในเบราว์เซอร์นี้ เปลี่ยนวิดีโอหรือส่งไปตัดใน CapCut แทน", { a: m.slice(6) }));
+      else setErr(T("สร้างคลิปไม่สำเร็จ ลองเลือกขนาด 720p หรือทำให้คลิปสั้นลง"));
+    }
+    if (lock) lock.release().catch(() => {});
+    setEx(null);
+  };
+  const file = () => new File([res.blob], "clip-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + "." + res.ext, { type: res.blob.type });
+  const share = async () => { const f = file(); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else down(f, f.name); } catch (x) { if (x && x.name !== "AbortError") down(f, f.name); } };
+  const copy = async () => { const s = clips.map((x) => x.text).filter(Boolean).join("\n"); try { await navigator.clipboard.writeText(s); toast(T("คัดลอกข้อความแล้ว")); } catch (e) { setErr(T("คัดลอกไม่ได้ในหน้านี้")); } };
+  const src = map.get(c.m), maxDur = c.kind === "video" ? Math.max(0.5, r1(src.dur - (c.from || 0))) : 10;
+
+  return (
+    <>
+      <div className="sm-strip" data-lenis-prevent>
+        {clips.map((x, n) => <button key={x.id} type="button" className={n === i ? "on" : ""} aria-label={T("ช่วงที่ {a}", { a: n + 1 })} onClick={() => { setPlay(false); setCur(n); setPick(""); }}><img src={url(map.get(x.m))} alt="" /><b>{x.dur}s</b></button>)}
+        <button type="button" className="add" onClick={onAdd} aria-label={T("เพิ่มรูป")}>＋</button>
+      </div>
+      <div className="sm-main">
+        <div className="cu-pv">
+          <canvas ref={cv} width={W} height={H} className="cu-cv" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label={T("ตัวอย่างคลิป")} />
+          {mUrl && <audio ref={au} src={mUrl} loop />}
+          <div className="cu-play"><button type="button" className="btn-ink" disabled={ex !== null} onClick={() => setPlay((v) => !v)}>{play ? T("❚❚ หยุด") : T("▶ เล่นดู")}</button><span translate="no">{fmt(t)} / {fmt(len)}</span></div>
+        </div>
+        <div className="sm-f">
+          <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            <label>{T("ข้อความบนคลิป")}<textarea rows="2" value={c.text} onChange={(e) => set({ text: e.target.value })} /></label>
+            <label>{T("ความยาว {a} วินาที", { a: c.dur })}<input type="range" min="0.5" max={Math.min(maxDur, 30)} step="0.1" value={c.dur} onChange={(e) => set({ dur: +e.target.value })} /></label>
+            {c.kind === "video" && <label>{T("เริ่มที่วินาที {a}", { a: c.from || 0 })}<input type="range" min="0" max={Math.max(0, r1(src.dur - 0.5))} step="0.1" value={c.from || 0} onChange={(e) => { const f = +e.target.value; set({ from: f, dur: r1(Math.max(0.5, Math.min(c.dur, src.dur - f))) }); }} /></label>}
+            <div className="cl-chips">
+              <button type="button" onClick={() => move(-1)} disabled={i === 0}>{T("← เลื่อนไปก่อน")}</button>
+              <button type="button" onClick={() => move(1)} disabled={i === clips.length - 1}>{T("เลื่อนไปหลัง →")}</button>
+              <button type="button" className={pick === "swap" ? "on" : ""} onClick={() => setPick(pick === "swap" ? "" : "swap")}>{T("เปลี่ยนรูป")}</button>
+              <button type="button" className={pick === "over" ? "on" : ""} onClick={() => setPick(pick === "over" ? "" : "over")}>{T("แปะมีมทับ")}</button>
+              <a className="cu-a" href={pinUrl((c.text ? c.text.slice(0, 40) + " " : "") + "มีม")} target="_blank" rel="noopener noreferrer">📌 {T("หามีมให้ช่วงนี้")}</a>
+              <button type="button" onClick={drop}>{T("เอาช่วงนี้ออก")}</button>
+            </div>
+            {c.over && <div className="cl-chips" role="group" aria-label={T("ตำแหน่งมีม")}>{[["tl", "↖"], ["tr", "↗"], ["ml", "←"], ["mr", "→"]].map(([k, l]) => <button key={k} type="button" className={c.opos === k ? "on" : ""} onClick={() => set({ opos: k })}>{l}</button>)}<button type="button" onClick={() => set({ over: "" })}>{T("เอามีมออก")}</button></div>}
+            {pick && <div className="cu-grid sm2" data-lenis-prevent>{media.filter((m) => pick === "swap" || m.kind === "image").sort((a, b) => (pick === "over" ? (b.cat === "meme") - (a.cat === "meme") : 0)).map((m) => <button key={m.id} type="button" aria-label={m.name} onClick={() => choose(m)}><img src={url(m)} alt="" loading="lazy" /></button>)}</div>}
+          </fieldset>
+          <fieldset><legend>{T("ใช้กับทั้งคลิป")}</legend>
+            <div className="cl-chips" role="group" aria-label={T("สัดส่วน")}>{Object.keys(RATIOS).map((k) => <button key={k} type="button" className={o.ratio === k ? "on" : ""} onClick={() => opt("ratio", k)}>{k}</button>)}</div>
+            <div className="cl-chips">{[["fill", "เต็มจอ"], ["all", "เห็นทั้งรูป"]].map(([k, l]) => <button key={k} type="button" className={o.fit === k ? "on" : ""} onClick={() => opt("fit", k)}>{T(l)}</button>)}</div>
+            <div className="cl-chips" role="group" aria-label={T("ตำแหน่งข้อความ")}>{[["top", "ข้อความบน"], ["mid", "กลาง"], ["low", "ล่าง"]].map(([k, l]) => <button key={k} type="button" className={o.cap === k ? "on" : ""} onClick={() => opt("cap", k)}>{T(l)}</button>)}</div>
+            <label className="ck"><input type="checkbox" checked={o.move} onChange={(e) => opt("move", e.target.checked)} /> {T("ซูมรูปช้า ๆ")}</label>
+            <label className="ck"><input type="checkbox" checked={o.fade} onChange={(e) => opt("fade", e.target.checked)} /> {T("เปลี่ยนภาพแบบค่อย ๆ จาง")}</label>
+            <input ref={mus} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { setMusic(f); setRes(null); } }} />
+            <div className="cl-chips"><button type="button" onClick={() => mus.current.click()}>{music ? "🎵 " + music.name.slice(0, 24) : T("🎵 ใส่เพลงจากเครื่อง")}</button>{music && <button type="button" onClick={() => { setMusic(null); setRes(null); }}>{T("เอาเพลงออก")}</button>}</div>
+            {music && <label>{T("ความดังเพลง")}<input type="range" min="0" max="1" step="0.05" value={o.music} onChange={(e) => opt("music", +e.target.value)} /></label>}
+            {clips.some((x) => x.kind === "video") && <label>{T("ความดังเสียงในวิดีโอ")}<input type="range" min="0" max="1" step="0.05" value={o.sound} onChange={(e) => opt("sound", +e.target.value)} /></label>}
+            <div className="cl-chips" role="group" aria-label={T("ความคมชัด")}><button type="button" className={o.small ? "on" : ""} onClick={() => opt("small", true)}>{T("720p เร็วกว่า")}</button><button type="button" className={!o.small ? "on" : ""} onClick={() => opt("small", false)}>{T("1080p ชัดกว่า")}</button></div>
+          </fieldset>
+        </div>
+      </div>
+      {ex !== null ? (
+        <div className="cu-ex" role="status"><progress max="1" value={ex} /><span>{T("กำลังสร้างคลิป {a}% เปิดหน้านี้ค้างไว้นะ", { a: Math.round(ex * 100) })}</span><button type="button" className="btn-pill sm" onClick={() => ab.current.abort()}>{T("ยกเลิก")}</button></div>
+      ) : (
+        <div className="cps-act sm-act">
+          <button type="button" className={res ? "btn-pill" : "btn-ink"} onClick={run}>{res ? T("สร้างใหม่") : T("สร้างคลิป")}</button>
+          <button type="button" className="btn-pill" onClick={() => sendMedia([...new Set(clips.map((x) => x.m))])}>{T("ส่งรูปไปตัดต่อใน CapCut")}</button>
+          {clips.some((x) => x.text) && <button type="button" className="btn-pill" onClick={copy}>{T("คัดลอกข้อความทั้งหมด")}</button>}
+        </div>
+      )}
+      {res && (
+        <div className="cu-res">
+          <video src={rUrl} controls playsInline style={{ aspectRatio: `${res.W} / ${res.H}` }} />
+          <p>{T("คลิปเสร็จแล้ว {a} MB", { a: (res.blob.size / 1048576).toFixed(1) })} · {res.ext.toUpperCase()}{res.ext === "webm" ? " · " + T("ไฟล์แบบนี้บางแอปเปิดไม่ได้") : ""}</p>
+          <div className="cps-act"><button type="button" className="btn-ink" onClick={() => { const f = file(); down(f, f.name); }}>{T("บันทึกคลิป")}</button><button type="button" className="btn-pill" onClick={share}>{T("แชร์ / เปิดใน CapCut")}</button></div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -43,6 +43,7 @@ function useLenis(reduce) {
 
 async function signOutAndClear() {
   try { await (await import("./lib/backend-firebase.js")).logout(); } catch (e) { /* ไม่เป็นไร */ }
+  try { await (await import("./lib/cutlib.js")).revoke(); } catch (e) { /* ไม่เป็นไร */ } // รูปในหมวดตัดต่อคลิป
   try { localStorage.removeItem("ana-site-v1"); } catch (e) { /* ไม่เป็นไร */ }
   location.reload(); // ล้างข้อมูลที่ค้างในเครื่อง แล้วกลับหน้าล็อกอิน
 }
