@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dance Twin</title>
+<meta name="claude:search" content="A camera page where you dance and a full-body cartoon character copies your moves live, shown side by side or in the same scene. Upload your own drawn character, adjust its joints, add music and record a vertical 9:16 video. Like a motion-capture puppet, dance duet filter or cartoon twin effect for Reels and TikTok.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141316);--ink:light-dark(#18181b,#f3f2f5);--soft:light-dark(#f3f1f6,#222027);--line:light-dark(#dedae4,#36333d);--pink:#ff3d7f;--teal:light-dark(#0b7c7e,#3cc6c8);--mute:light-dark(#5d5a66,#aaa6b3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Mitr,"IBM Plex Sans Thai",sans-serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,4vw,36px)}
+h1 span{color:var(--pink)}
+h2{font-size:17px;margin-bottom:8px}
+header{padding:14px 16px 6px;max-width:1240px;margin:auto;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+header p{margin:0;color:var(--mute);font-size:14px}
+main{max-width:1240px;margin:auto;padding:8px 16px 32px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:auto minmax(0,1fr);align-items:start}}
+.stagewrap{position:relative;justify-self:center;width:min(100%,calc(78vh * 9 / 16));aspect-ratio:9/16;background:#111;border-radius:18px;overflow:hidden}
+#stage{width:100%;height:100%;display:block}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;padding:24px;pointer-events:none}
+#overlay.hide{display:none}
+#overlay>div{background:#000b;padding:14px 18px;border-radius:14px}
+#overlay b{font:600 20px/1.3 Mitr,sans-serif}
+#count{position:absolute;inset:0;display:none;place-items:center;font:600 120px Mitr,sans-serif;color:#fff;text-shadow:0 4px 30px #0008}
+#recdot{position:absolute;top:12px;left:12px;display:none;background:var(--pink);color:#fff;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px}
+.panel{display:grid;gap:14px}
+section{background:var(--soft);border-radius:14px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.filebtn{font:600 15px "IBM Plex Sans Thai",sans-serif;min-height:44px;padding:8px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button.main{background:var(--pink);border-color:var(--pink);color:#fff}
+button.rec{background:var(--teal);border-color:var(--teal);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.filebtn:focus-within,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.filebtn input{position:absolute;opacity:0;width:1px;height:1px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px}
+#rigErase[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label{font-size:14px;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--pink)}
+input[type=color]{width:44px;height:44px;border:0;background:none;padding:0}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+#status{font-size:14px;color:var(--mute);min-height:22px}
+#status.err{color:var(--pink);font-weight:600}
+.thumb{width:56px;height:80px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--line)}
+video#result{width:100%;max-height:50vh;border-radius:12px;background:#000;display:none}
+#rig{position:fixed;inset:0;background:#000c;display:none;z-index:9;padding:12px;overflow:auto}
+#rig.show{display:grid;place-items:center}
+#rigbox{background:var(--bg);border-radius:16px;padding:14px;width:min(560px,100%);display:grid;gap:10px}
+#rigc{width:100%;height:auto;max-height:62vh;object-fit:contain;touch-action:none;background:repeating-conic-gradient(#e9e6ee 0 25%,#fff 0 50%) 0 0/20px 20px;border-radius:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dance <span>Twin</span></h1>
+  <p>เต้นหน้ากล้อง แล้วตัวการ์ตูนเต้นตามคุณทันที</p>
+</header>
+<main>
+  <div class="stagewrap">
+    <canvas id="stage" width="720" height="1280"></canvas>
+    <div id="overlay"><div><b>กดปุ่ม "เปิดกล้อง"</b><br>ยืนให้เห็นเต็มตัว แล้วเริ่มเต้นได้เลย</div></div>
+    <div id="count"></div>
+    <div id="recdot">● กำลังอัด</div>
+  </div>
+
+  <div class="panel">
+    <section>
+      <h2>1 · กล้อง</h2>
+      <div class="row">
+        <button id="camBtn" class="main">เปิดกล้อง</button>
+        <button id="flipBtn" disabled>สลับกล้องหน้า/หลัง</button>
+      </div>
+      <p id="status">กำลังโหลดตัวจับท่าทาง…</p>
+    </section>
+
+    <section>
+      <h2>2 · ตัวการ์ตูน</h2>
+      <div class="row">
+        <img id="charThumb" class="thumb" alt="ตัวการ์ตูนที่ใช้อยู่">
+        <label class="filebtn">เพิ่มรูปตัวการ์ตูน<input id="charFile" type="file" accept="image/*"></label>
+        <button id="rigBtn">ปรับจุดข้อต่อ</button>
+        <button id="sampleBtn">ใช้ตัวตัวอย่าง</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label><input id="rmWhite" type="checkbox" checked> ลบพื้นหลังสีขาวให้อัตโนมัติ</label>
+      </div>
+      <p class="hint">ใช้รูปเต็มตัว หันหน้าตรง ยืนกางแขนออกจากลำตัวเล็กน้อย พื้นหลังขาวหรือโปร่งใส ตัวการ์ตูนจะขยับได้เนียนที่สุด</p>
+    </section>
+
+    <section>
+      <h2>3 · หน้าจอ</h2>
+      <div class="row">
+        <div class="seg" role="group" aria-label="รูปแบบ">
+          <button id="lySplit" aria-pressed="true">แบ่ง 2 ฝั่ง</button>
+          <button id="lySame" aria-pressed="false">อยู่ฉากเดียวกัน</button>
+        </div>
+        <div class="seg" role="group" aria-label="ฝั่งการ์ตูน">
+          <button id="sideL" aria-pressed="true">การ์ตูนซ้าย</button>
+          <button id="sideR" aria-pressed="false">การ์ตูนขวา</button>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label for="size">ขนาดตัวการ์ตูน</label>
+        <input id="size" type="range" min="40" max="100" value="56">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label for="bgColor">สีพื้นฝั่งการ์ตูน</label>
+        <input id="bgColor" type="color" value="#bfe8ff">
+        <label class="filebtn">รูปพื้นหลัง<input id="bgFile" type="file" accept="image/*"></label>
+        <button id="bgClear">ล้างรูปพื้นหลัง</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label><input id="showBones" type="checkbox"> แสดงเส้นโครงร่างบนตัวคน</label>
+      </div>
+    </section>
+
+    <section>
+      <h2>4 · อัดคลิป</h2>
+      <div class="row">
+        <label class="filebtn">เลือกเพลง<input id="musicFile" type="file" accept="audio/*"></label>
+        <span id="musicName" class="hint" style="margin:0">ยังไม่มีเพลง</span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="recBtn" class="rec" disabled>อัด (นับ 3 วิ)</button>
+        <button id="stopBtn" disabled>หยุด</button>
+      </div>
+      <video id="result" controls playsinline></video>
+      <div class="row" style="margin-top:8px">
+        <button id="saveBtn" style="display:none">บันทึกคลิปลงเครื่อง</button>
+      </div>
+      <p class="hint">คลิปแนวตั้ง 9:16 อัดได้สูงสุด 60 วินาที</p>
+      <p class="hint">ตัวจับท่าทาง: Google MediaPipe (Apache-2.0) ทำงานในเครื่องคุณ ภาพจากกล้องไม่ถูกส่งออกไปไหน</p>
+    </section>
+  </div>
+</main>
+
+<div id="rig" role="dialog" aria-modal="true" aria-label="ปรับจุดข้อต่อ">
+  <div id="rigbox">
+    <h2>ลากจุดให้ตรงข้อต่อของตัวการ์ตูน</h2>
+    <canvas id="rigc"></canvas>
+    <div class="legend">
+      <span><i style="background:#ff3d7f"></i>ข้างซ้ายของภาพ</span>
+      <span><i style="background:#0b9fa2"></i>ข้างขวาของภาพ</span>
+      <span><i style="background:#f5b700"></i>จมูก</span>
+    </div>
+    <p class="hint" style="margin:0">ถ้ามีพื้นขาวค้างระหว่างแขนกับลำตัว กด "แตะลบพื้นที่ขาว" แล้วแตะตรงนั้น<br>จุดเรียงจากบนลงล่าง: จมูก · ไหล่ · ศอก · ข้อมือ · สะโพก · เข่า · ข้อเท้า</p>
+    <div class="row">
+      <button id="rigAuto">หาจุดอัตโนมัติ</button>
+      <button id="rigErase" aria-pressed="false">แตะลบพื้นที่ขาว</button>
+      <button id="rigReset">วางจุดใหม่</button>
+      <button id="rigDone" class="main">เสร็จ</button>
+    </div>
+  </div>
+</div>
+
+<audio id="music" loop></audio>
+<script type="module" src="app.js"></script>
+</body>
+</html>

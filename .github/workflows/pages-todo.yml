@@ -4,7 +4,7 @@ name: Deploy To Do List to Pages
 on:
   push:
     branches: [main]
-    paths: ["output/ana-todo/**", "output/accounting/**", ".github/workflows/pages-todo.yml"]
+    paths: ["output/ana-todo/**", "output/accounting/**", "output/dance-twin/**", ".github/workflows/pages-todo.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,6 +53,9 @@ jobs:
           cp -a output/ana-todo/dist-web/. _site/todo/
           mkdir -p _site/accounting
           cp -a output/accounting/dist/. _site/accounting/
+          # Dance Twin: การ์ตูนเต้นตามกล้อง (ขึ้นที่ /dance/) ไฟล์พร้อมใช้ ไม่ต้อง build
+          mkdir -p _site/dance
+          cp -a output/dance-twin/. _site/dance/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
