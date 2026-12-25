@@ -4,6 +4,17 @@
 export const DICT = {
   // ---------- ตัดต่อคลิป ----------
   "แบบข้อความ": "Text style",
+  "ซูม": "Zoom",
+  "ซ้าย-ขวา": "Left-right",
+  "ขึ้น-ลง": "Up-down",
+  "จัดวางรูป": "Photo layout",
+  "สลับช่อง (2 รูป)": "Swapped squares (2)",
+  "ซ้อนแถบ (4 รูป)": "Stacked strips (4)",
+  "ผสมให้": "Mix",
+  "รูปที่ {a}": "Photo {a}",
+  "เปลี่ยนรูปที่ {a}": "Change photo {a}",
+  "ขยับ/ซูมรูปที่ {a}": "Move/zoom photo {a}",
+  "ขยับ/ซูมรูป": "Move/zoom photo",
   "ตัวหนา": "Bold",
   "ข้อคิด (ไทย + อังกฤษ)": "Quote (Thai + English)",
   "คำแปลอังกฤษ": "English line",

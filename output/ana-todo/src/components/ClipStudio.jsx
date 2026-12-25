@@ -9,15 +9,18 @@ import { T } from "../lib/i18n.js";
 import { CATS, toQuery } from "../lib/cutwords.js";
 import { allMedia, putMedia, delMedia, allowed, allow, revoke, makeMedia, loadImage, PROJ_KEY, MAX_MB } from "../lib/cutlib.js";
 import { loadAI, readImage, rank, stopAI } from "../lib/cutai.js";
-import { RATIOS, total, at, drawFrame, capFont, exportClip } from "../lib/cutrender.js";
+import { RATIOS, LAYS, cells, total, at, drawFrame, capFont, exportClip } from "../lib/cutrender.js";
+import { partners } from "../lib/cutpair.js";
 
 // ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
-const OPT = { look: "bold", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
+const OPT = { look: "bold", lay: "", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
 const rd = () => { try { const p = JSON.parse(localStorage.getItem(PROJ_KEY) || "{}"); return { clips: p.clips || [], o: { ...OPT, ...p.o }, script: p.script || "" }; } catch (e) { return { clips: [], o: { ...OPT }, script: "" }; } };
 const r1 = (x) => Math.round(x * 10) / 10;
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const mkClip = (m, text = "", dur) => ({ id: uid(), m: m.id, kind: m.kind, dur: r1(m.kind === "video" ? Math.max(0.5, Math.min(dur || 4, m.dur || 4)) : dur || 2.5), from: 0, text, over: "", opos: "tr" });
 const readTime = (s) => Math.min(6, Math.max(2, s.replace(/\s/g, "").length / 13));
+const LAY_T = [["", "เต็มจอ"], ["swap", "สลับช่อง (2 รูป)"], ["strips", "ซ้อนแถบ (4 รูป)"]];
+const MIX = ["", "swap", "", "strips"];
 const LOOKS = [["bold", "ตัวหนา"], ["quote", "ข้อคิด (ไทย + อังกฤษ)"]];
 // แบบข้อคิด: บรรทัดอังกฤษที่ตามหลังบรรทัดไทย = คำแปลของช่วงเดียวกัน (หรือคั่นด้วย | ก็ได้)
 function parse(script, look) {
@@ -137,7 +140,12 @@ export default function ClipStudio() {
       if (!ls.length) {
         // ไม่มีบท: เรียงตามเวลาที่ถ่าย สลับจังหวะสั้นยาว
         const base = pool.slice().sort((a, b) => a.taken - b.taken).slice(0, 15);
-        out = base.map((m, i) => mkClip(m, "", [2.5, 1.8, 1.8, 2.2][i % 4]));
+        const used = new Set();
+        for (const m of base) {
+          if (used.has(m.id)) continue; used.add(m.id);
+          const lay = p.o.lay === "mix" ? MIX[out.length % 4] : p.o.lay, ex = await partners(m, lay, base, used); ex.forEach((x) => used.add(x));
+          out.push({ ...mkClip(m, "", lay ? 3 : [2.5, 1.8, 1.8, 2.2][out.length % 4]), lay, ex });
+        }
       } else {
         const used = new Set();
         for (const { text: line, sub } of ls) {
@@ -145,7 +153,9 @@ export default function ClipStudio() {
           let m = list && (list.find((x) => !used.has(x.m.id)) || list[0]);
           m = m && m.m;
           if (!m) { unsure++; const { hit } = toQuery(line + " " + sub); m = pool.find((x) => !used.has(x.id) && x.cat && hit.some((h) => catName(x.cat).includes(h))) || pool.find((x) => !used.has(x.id)) || pool[out.length % pool.length]; }
-          used.add(m.id); out.push({ ...mkClip(m, line, readTime(line) + (sub ? 1 : 0)), sub });
+          used.add(m.id);
+          const lay = p.o.lay === "mix" ? MIX[out.length % 4] : p.o.lay, ex = await partners(m, lay, pool, used); ex.forEach((x) => used.add(x));
+          out.push({ ...mkClip(m, line, readTime(line) + (sub ? 1 : 0) + (lay ? 0.8 : 0)), sub, lay, ex });
         }
       }
       setClips(out); setSel([]); setView("cut");
@@ -249,6 +259,7 @@ export default function ClipStudio() {
             <summary>{T("✨ ให้ AI เรียงคลิปให้")}</summary>
             <textarea rows="4" value={p.script} onChange={(e) => setP((x) => ({ ...x, script: e.target.value }))} placeholder={T("พิมพ์บททีละบรรทัด 1 บรรทัด = 1 ช่วง\nเช้านี้ออกไปวิ่งที่ทะเล\nกลับมากินข้าวกับไข่")} aria-label={T("บทของคลิป")} />
             <div className="cl-chips" role="group" aria-label={T("แบบข้อความ")}>{LOOKS.map(([k, l]) => <button key={k} type="button" className={p.o.look === k ? "on" : ""} aria-pressed={p.o.look === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, look: k } }))}>{T(l)}</button>)}</div>
+            <div className="cl-chips" role="group" aria-label={T("จัดวางรูป")}>{[...LAY_T, ["mix", "ผสมให้"]].map(([k, l]) => <button key={k} type="button" className={p.o.lay === k ? "on" : ""} aria-pressed={p.o.lay === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, lay: k } }))}>{T(l)}</button>)}</div>
             {p.o.look === "quote" && <p className="cp-note">{T("พิมพ์ภาษาไทย 1 บรรทัด แล้วใส่คำแปลอังกฤษบรรทัดถัดไป ไม่ใส่คำแปลก็ได้")}</p>}
             {ai !== "on" && aiBox}
             <div className="cps-act"><button type="button" className="btn-ink" onClick={auto} disabled={!!busy || ai === "load"}>{clips.length ? T("เรียงใหม่ (แทนที่ของเดิม)") : T("เรียงคลิป")}</button></div>
@@ -271,6 +282,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const [pick, setPick] = useState(""); // "" | swap | over
   const [ex, setEx] = useState(null);
   const [res, setRes] = useState(null);
+  const [cell, setCell] = useState(0);
   const cv = useRef(null), imgs = useRef(new Map()), vids = useRef(new Map()), ti = useRef(0), prev = useRef(null), ab = useRef(null), au = useRef(null), mus = useRef(null);
   const live = useRef({}); live.current = { clips, o };
   const i = Math.min(cur, clips.length - 1), c = clips[i], len = total(clips);
@@ -289,28 +301,31 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
 
   const paint = (time, playing) => {
     const { clips: cs, o: op } = live.current, k = at(cs, time), cx = cv.current; if (!k || !cx) return null;
-    const cl = cs[k.i], v = cl.kind === "video" ? getVideo(cl.m) : null;
-    let src = v ? (v.readyState >= 2 ? v : imgs.current.get(cl.m)) : imgs.current.get(cl.m);
-    if (!src) getImage(cl.m).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
+    const cl = cs[k.i];
+    const srcs = cells(cl).map((id0) => {
+      const id = map.has(id0) ? id0 : cl.m, v = map.get(id).kind === "video" ? getVideo(id) : null, src = v && v.readyState >= 2 ? v : imgs.current.get(id);
+      if (!src) getImage(id).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
+      return src;
+    });
     if (cl.over && !imgs.current.has(cl.over)) getImage(cl.over).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
-    drawFrame(cx.getContext("2d"), cx.width, cx.height, { src, over: cl.over && imgs.current.get(cl.over), c: cl, l: k.l, o: op, prev: playing ? prev.current : null });
+    drawFrame(cx.getContext("2d"), cx.width, cx.height, { srcs, still: !playing, over: cl.over && imgs.current.get(cl.over), c: cl, l: k.l, o: op, prev: playing ? prev.current : null });
     return k;
   };
   // หยุดอยู่: วาดช่วงที่เลือก
   useEffect(() => {
     if (play) return; let dead = false;
     const time = clips.slice(0, i).reduce((s, x) => s + x.dur, 0) + 0.01; ti.current = time; setT(time);
-    const v = c && c.kind === "video" ? getVideo(c.m) : null;
+    const vs = c ? cells(c).filter((id) => map.has(id) && map.get(id).kind === "video").map((id) => [getVideo(id), id === c.m ? c.from || 0 : 0]) : [];
     const go = () => { if (!dead) paint(time, false); };
-    if (v) { v.addEventListener("seeked", go); v.addEventListener("loadeddata", go); v.pause(); v.currentTime = (c.from || 0) + 0.01; }
+    vs.forEach(([v, from]) => { v.addEventListener("seeked", go); v.addEventListener("loadeddata", go); v.pause(); v.currentTime = from + 0.01; });
     capFont(c && c.text + (c.sub || "")).then(go); go();
-    return () => { dead = true; if (v) { v.removeEventListener("seeked", go); v.removeEventListener("loadeddata", go); } };
+    return () => { dead = true; vs.forEach(([v]) => { v.removeEventListener("seeked", go); v.removeEventListener("loadeddata", go); }); };
   }, [clips, i, o, play, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
   // เล่น
   useEffect(() => {
     if (!play) return;
     let id = 0, last = performance.now(), on = -1, shown = 0;
-    clips.forEach((x) => { if (x.kind === "image") getImage(x.m).catch(() => {}); if (x.over) getImage(x.over).catch(() => {}); });
+    clips.forEach((x) => { cells(x).forEach((id) => getImage(id).catch(() => {})); if (x.over) getImage(x.over).catch(() => {}); });
     prev.current = null; if (au.current) { au.current.currentTime = ti.current % (au.current.duration || 1e9); au.current.play().catch(() => {}); }
     const loop = (now) => {
       ti.current += Math.min(0.1, (now - last) / 1000); last = now;
@@ -321,7 +336,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
         if (on >= 0) { const b = document.createElement("canvas"); b.width = cv.current.width; b.height = cv.current.height; b.getContext("2d").drawImage(cv.current, 0, 0); prev.current = b; }
         vids.current.forEach((v) => v.pause());
         const cl = cs[k.i];
-        if (cl.kind === "video") { const v = getVideo(cl.m); v.volume = live.current.o.sound; v.currentTime = (cl.from || 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+        for (const id of new Set(cells(cl))) { if (!map.has(id) || map.get(id).kind !== "video") continue; const v = getVideo(id), main = id === cl.m; v.muted = !main; v.volume = live.current.o.sound; v.currentTime = (main ? cl.from || 0 : 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
         on = k.i; setCur(on);
       }
       paint(ti.current, true);
@@ -335,7 +350,10 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
 
   const move = (d) => { const j = i + d; if (j < 0 || j >= clips.length) return; setClips((a) => { const b = a.slice(); [b[i], b[j]] = [b[j], b[i]]; return b; }); setCur(j); setRes(null); };
   const drop = () => { setClips((a) => a.filter((_, n) => n !== i)); setCur(Math.max(0, i - 1)); setRes(null); };
-  const choose = (m) => { if (pick === "over") set({ over: m.id }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
+  const ci = Math.min(cell, LAYS[c.lay || ""] - 1), pos = { x: 0.5, y: 0.5, z: 1, ...(c.pos || {})[ci] };
+  const setPos = (v) => set({ pos: { ...c.pos, [ci]: { ...pos, ...v } } });
+  const setLay = async (k) => { const have = (c.ex || []).filter((id) => map.has(id)).slice(0, LAYS[k] - 1), more = have.length < LAYS[k] - 1 ? await partners(map.get(c.m), k, media, new Set([...have, ...clips.flatMap(cells)])) : []; setCell(0); set({ lay: k, ex: [...have, ...more.filter((id) => !have.includes(id)), ...more].slice(0, LAYS[k] - 1) }); };
+  const choose = (m) => { if (pick === "over") set({ over: m.id }); else if (ci > 0) set({ ex: Array.from({ length: LAYS[c.lay] - 1 }, (_, n) => (n === ci - 1 ? m.id : (c.ex || [])[n] || c.m)) }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
   const run = async () => {
     setPlay(false); setErr(""); setRes(null); setEx(0); const a = (ab.current = new AbortController());
     let lock = null; try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { /* ไม่เป็นไร */ }
@@ -358,7 +376,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   return (
     <>
       <div className="sm-strip" data-lenis-prevent>
-        {clips.map((x, n) => <button key={x.id} type="button" className={n === i ? "on" : ""} aria-label={T("ช่วงที่ {a}", { a: n + 1 })} onClick={() => { setPlay(false); setCur(n); setPick(""); }}><img src={url(map.get(x.m))} alt="" /><b>{x.dur}s</b></button>)}
+        {clips.map((x, n) => <button key={x.id} type="button" className={n === i ? "on" : ""} aria-label={T("ช่วงที่ {a}", { a: n + 1 })} onClick={() => { setPlay(false); setCur(n); setPick(""); setCell(0); }}><img src={url(map.get(x.m))} alt="" /><b>{x.dur}s</b></button>)}
         <button type="button" className="add" onClick={onAdd} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
       <div className="sm-main">
@@ -373,10 +391,17 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
             {o.look === "quote" && <label>{T("คำแปลอังกฤษ")}<textarea rows="2" value={c.sub || ""} onChange={(e) => set({ sub: e.target.value })} /></label>}
             <label>{T("ความยาว {a} วินาที", { a: c.dur })}<input type="range" min="0.5" max={Math.min(maxDur, 30)} step="0.1" value={c.dur} onChange={(e) => set({ dur: +e.target.value })} /></label>
             {c.kind === "video" && <label>{T("เริ่มที่วินาที {a}", { a: c.from || 0 })}<input type="range" min="0" max={Math.max(0, r1(src.dur - 0.5))} step="0.1" value={c.from || 0} onChange={(e) => { const f = +e.target.value; set({ from: f, dur: r1(Math.max(0.5, Math.min(c.dur, src.dur - f))) }); }} /></label>}
+            <div className="cl-chips" role="group" aria-label={T("จัดวางรูป")}>{LAY_T.map(([k, l]) => <button key={k} type="button" className={(c.lay || "") === k ? "on" : ""} aria-pressed={(c.lay || "") === k} onClick={() => setLay(k)}>{T(l)}</button>)}</div>
+            {c.lay && <div className="sm-strip cu-cells">{cells(c).map((id, n) => <button key={n} type="button" className={n === ci ? "on" : ""} aria-label={T("รูปที่ {a}", { a: n + 1 })} aria-pressed={n === ci} onClick={() => { setCell(n); setPick(""); }}><img src={url(map.get(id) || src)} alt="" /><b>{n + 1}</b></button>)}</div>}
+            {(c.lay || o.fit === "fill") && <details className="cu-pos"><summary>{c.lay ? T("ขยับ/ซูมรูปที่ {a}", { a: ci + 1 }) : T("ขยับ/ซูมรูป")}</summary>
+              <label>{T("ซูม")}<input type="range" min="1" max="3" step="0.05" value={pos.z} onChange={(e) => setPos({ z: +e.target.value })} /></label>
+              <label>{T("ซ้าย-ขวา")}<input type="range" min="0" max="1" step="0.01" value={pos.x} onChange={(e) => setPos({ x: +e.target.value })} /></label>
+              <label>{T("ขึ้น-ลง")}<input type="range" min="0" max="1" step="0.01" value={pos.y} onChange={(e) => setPos({ y: +e.target.value })} /></label>
+            </details>}
             <div className="cl-chips">
               <button type="button" onClick={() => move(-1)} disabled={i === 0}>{T("← เลื่อนไปก่อน")}</button>
               <button type="button" onClick={() => move(1)} disabled={i === clips.length - 1}>{T("เลื่อนไปหลัง →")}</button>
-              <button type="button" className={pick === "swap" ? "on" : ""} onClick={() => setPick(pick === "swap" ? "" : "swap")}>{T("เปลี่ยนรูป")}</button>
+              <button type="button" className={pick === "swap" ? "on" : ""} onClick={() => setPick(pick === "swap" ? "" : "swap")}>{c.lay ? T("เปลี่ยนรูปที่ {a}", { a: ci + 1 }) : T("เปลี่ยนรูป")}</button>
               <button type="button" className={pick === "over" ? "on" : ""} onClick={() => setPick(pick === "over" ? "" : "over")}>{T("แปะมีมทับ")}</button>
               <a className="cu-a" href={pinUrl((c.text ? c.text.slice(0, 40) + " " : "") + "มีม")} target="_blank" rel="noopener noreferrer">📌 {T("หามีมให้ช่วงนี้")}</a>
               <button type="button" onClick={drop}>{T("เอาช่วงนี้ออก")}</button>
@@ -404,7 +429,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
       ) : (
         <div className="cps-act sm-act">
           <button type="button" className={res ? "btn-pill" : "btn-ink"} onClick={run}>{res ? T("สร้างใหม่") : T("สร้างคลิป")}</button>
-          <button type="button" className="btn-pill" onClick={() => sendMedia([...new Set(clips.map((x) => x.m))])}>{T("ส่งรูปไปตัดต่อใน CapCut")}</button>
+          <button type="button" className="btn-pill" onClick={() => sendMedia([...new Set(clips.flatMap(cells))])}>{T("ส่งรูปไปตัดต่อใน CapCut")}</button>
           {clips.some((x) => x.text) && <button type="button" className="btn-pill" onClick={copy}>{T("คัดลอกข้อความทั้งหมด")}</button>}
         </div>
       )}
