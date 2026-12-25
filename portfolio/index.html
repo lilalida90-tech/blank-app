@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>แฟ้มผลงานอนา</title>
+<meta name="claude:search" content="เว็บพอร์ตโฟลิโอโทนชมพูนีออนบนพื้นมืด ส่วนบนเป็นรูปเจ้าของเว็บไดคัทลอยอยู่หน้าวงกลมชมพูเรืองแสง มีดาวกระพริบและรูปทรงเส้นลอย หัวข้อตัวทึบคู่ตัวโปร่ง มีส่วนผลงาน รับงาน และติดต่อทาง LINE Facebook TikTok Instagram คล้ายหน้า landing page สไตล์ Dribbble">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a personal portfolio with a neon game-poster feel, pink
+   IDEA a night poster: one glowing pink disc, the owner standing in front of it
+   PICTURE the cut-out photo over a big glowing pink circle, stars and outline shapes drifting, tilting with the mouse
+   COLOUR plum-black ground, hot pink circle and buttons, soft pink lines, white text
+   TYPE Prompt 800 solid + 500 outlined for titles, Prompt 300 for text
+   LAYOUT laptop: name left, photo-circle right, side chrome; then works, hire, contact bands; phone: photo on top, text under */
+:root{color-scheme:dark;--bg:#170410;--bg2:#2a0820;--card:#22081a;--line:#ff8cc833;--pink:#ff3d9a;--pink2:#ff8cc8;--hot:#ff1f7a;--ink:#fff;--mute:#dcb6ca}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.75 Prompt,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-family:Prompt,sans-serif;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(34px,5vw,56px);font-weight:800}
+h2 span,h1 span{color:transparent;-webkit-text-stroke:1.5px #fff;font-weight:500}
+h3{font-size:20px;font-weight:500}
+p{margin:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--pink2);outline-offset:3px}
+.kick{display:block;font:500 12px Prompt,sans-serif;letter-spacing:.4em;color:var(--pink2);text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:50px;padding:0 28px;border-radius:999px;border:0;background:linear-gradient(90deg,var(--pink),var(--hot));color:#fff;font:500 15px Prompt,sans-serif;letter-spacing:.06em;text-decoration:none;box-shadow:0 10px 34px -6px #ff3d9aaa;cursor:pointer;transition:translate .2s,box-shadow .2s;white-space:nowrap}
+.btn:hover{translate:0 -3px;box-shadow:0 16px 40px -6px #ff3d9acc}
+.btn.ghost{background:none;box-shadow:inset 0 0 0 1.5px #ffffff55}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1.5px var(--pink2)}
+.btn[aria-disabled=true]{opacity:.5;cursor:default;translate:none}
+.hero{position:relative;min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 70% 45%,var(--bg2),var(--bg) 65%);--mx:0;--my:0}
+.stars{position:absolute;inset:0;pointer-events:none}
+.stars i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#ffd6ea;opacity:.5}
+.shapes{position:absolute;inset:0;pointer-events:none;z-index:1}
+.shapes svg{position:absolute;width:var(--w);height:var(--w);stroke:var(--pink2);fill:none;stroke-width:2.5;opacity:.85}
+.chrome{position:fixed;z-index:20}
+.logo{top:calc(18px + env(safe-area-inset-top,0px));left:max(24px,env(safe-area-inset-left,0px));font:800 22px Prompt,sans-serif;text-decoration:none;display:flex;align-items:center;gap:8px}
+.logo i{width:10px;height:10px;border-radius:50%;background:var(--pink);box-shadow:0 0 12px var(--pink)}
+.menu{top:calc(14px + env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));display:flex;gap:4px;padding:5px;border-radius:999px;background:#17041099;backdrop-filter:blur(8px);border:1px solid var(--line)}
+.menu a{text-decoration:none;font-weight:400;font-size:15px;padding:7px 14px;border-radius:999px}
+.menu a:hover{background:#ff3d9a22}
+.dots{left:max(26px,env(safe-area-inset-left,0px));top:50%;translate:0 -50%;display:grid;gap:4px}
+.dots a{width:28px;height:28px;display:grid;place-items:center}
+.dots a::before{content:"";width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mute);transition:.25s}
+.dots a[aria-current=true]::before{background:var(--pink);box-shadow:0 0 10px var(--pink);scale:1.2}
+.count{left:max(30px,env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));font:500 13px Prompt,sans-serif;display:grid;gap:4px;color:var(--mute)}
+.count b{color:var(--ink);font-weight:500;border-bottom:2px solid var(--pink);padding-bottom:4px}
+.stage{position:relative;z-index:2;max-width:1240px;margin:0 auto;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:20px;padding:90px max(100px,8vw)}
+.text{position:relative;z-index:3}
+h1{margin:16px 0 18px;font-size:clamp(56px,8vw,104px);font-weight:800;line-height:1;letter-spacing:-.01em}
+h1 span{display:block;font-size:.62em;margin-top:.08em;-webkit-text-stroke-width:1.5px}
+.desc{max-width:29em;color:var(--mute)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.art{position:relative;aspect-ratio:1;width:100%;max-width:560px;justify-self:center}
+.circle{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ff9ccf,var(--pink) 45%,#d3146a);box-shadow:0 0 90px 10px #ff3d9a88,0 0 200px 40px #ff1f7a33;translate:calc(var(--mx)*-10px) calc(var(--my)*-10px)}
+.circle::after{content:"";position:absolute;inset:-14%;border-radius:50%;border:1.5px solid #ff8cc855}
+.me{position:absolute;left:-2%;bottom:-2%;width:104%;height:auto;translate:calc(var(--mx)*18px) calc(var(--my)*10px);filter:drop-shadow(0 24px 30px #000a);-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent);transition:translate .15s ease-out}
+.band{position:relative;padding:clamp(60px,8vw,110px) max(100px,8vw)}
+.wrap{max-width:1240px;margin:0 auto}
+.head{display:flex;flex-wrap:wrap;gap:16px 30px;align-items:end;justify-content:space-between;margin-bottom:34px}
+.head p{color:var(--mute);max-width:32em;margin-top:12px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.work{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:translate .2s,border-color .2s}
+.work:hover{translate:0 -4px;border-color:var(--pink)}
+.work img{aspect-ratio:4/3;width:100%;object-fit:cover;display:block}
+.work div{padding:14px 16px}
+.work b{display:block;font-weight:500;font-size:18px}
+.work small{color:var(--mute)}
+.soon{border:1.5px dashed var(--line);border-radius:22px;aspect-ratio:4/3;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;color:var(--mute);padding:20px}
+.soon svg{width:46px;height:46px;stroke:var(--pink2);fill:none;stroke-width:2.5}
+.soon b{color:var(--ink);font-weight:500;font-size:18px}
+.svc{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.svc article{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px}
+.svc svg{width:44px;height:44px;stroke:var(--pink2);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:14px}
+.svc p{color:var(--mute);margin-top:8px}
+.steps{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start}
+.steps li::before{content:"0" counter(s);flex:none;font:800 30px/1 Prompt,sans-serif;color:transparent;-webkit-text-stroke:1.2px var(--pink2)}
+.steps b{display:block;font-weight:500}
+.steps span{color:var(--mute);font-size:15px}
+.contact .wrap{display:grid;gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.linecard{border-radius:28px;padding:clamp(24px,3vw,38px);background:radial-gradient(circle at 85% 15%,#ff9ccf,var(--pink) 40%,#c7125f);box-shadow:0 20px 60px -20px #ff3d9a99;display:flex;flex-direction:column;gap:12px}
+.linecard p{color:#ffe3f0}
+.lid{font:800 clamp(26px,4vw,38px)/1.1 Prompt,sans-serif;overflow-wrap:anywhere;color:#fff!important}
+.linecard .btn{background:#fff;color:#c7125f;box-shadow:none}
+.linecard .btn.ghost{background:none;color:#fff;box-shadow:inset 0 0 0 1.5px #fff}
+.socs{display:grid;gap:12px;align-content:start}
+.soc{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;text-decoration:none;min-height:76px;transition:translate .2s,border-color .2s}
+a.soc:hover{translate:0 -2px;border-color:var(--pink)}
+.soc i{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#ff3d9a22;color:var(--pink2)}
+.soc i svg{width:20px;height:20px}
+.soc b{display:block;font-weight:500;font-size:18px}
+.soc small{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.soc.off{opacity:.6}
+footer{text-align:center;color:var(--mute);font-size:14px;padding:30px 16px calc(30px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));translate:-50% 0;background:#fff;color:var(--bg);padding:10px 18px;border-radius:999px;z-index:40}
+.toast[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+.stars i{animation:tw var(--d) ease-in-out infinite alternate;animation-delay:var(--dl)}
+@keyframes tw{from{opacity:.12}to{opacity:.9}}
+.shapes svg{animation:fl var(--d) ease-in-out infinite alternate}
+@keyframes fl{from{transform:translateY(0) rotate(0)}to{transform:translateY(-22px) rotate(var(--r))}}
+.circle{animation:glow 4s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 120px 18px #ff3d9aaa,0 0 240px 60px #ff1f7a40}}
+.rise{animation:rise .8s cubic-bezier(.2,.7,.3,1) both}
+.rise.d2{animation-delay:.12s}.rise.d3{animation-delay:.24s}
+@keyframes rise{from{opacity:0;translate:0 24px}}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:900px){
+.stage{grid-template-columns:minmax(0,1fr);padding:80px max(20px,6vw) 70px;gap:4px;align-content:start}
+.art{order:-1;max-width:400px}
+.text{text-align:center;justify-self:center}
+.desc{margin:0 auto}
+.cta{justify-content:center}
+.dots,.count{display:none}
+.band{padding-inline:max(20px,6vw)}
+.contact .wrap{grid-template-columns:minmax(0,1fr)}
+.shapes svg:nth-child(3),.shapes svg:nth-child(4){display:none}
+.menu a.hide-s{display:none}
+}
+@media(max-width:420px){.menu a{padding:7px 10px;font-size:14px}}
+</style>
+</head>
+<body>
+<a class="chrome logo" href="#home" id="logo"><i></i><span id="logoName">อนา</span></a>
+<nav class="chrome menu" aria-label="เมนู"><a href="#works">ผลงาน</a><a href="#hire" class="hide-s">รับงาน</a><a href="#contact">ติดต่อ</a></nav>
+<nav class="chrome dots" id="dots" aria-label="ส่วนของหน้า"><a href="#home" aria-label="หน้าแรก"></a><a href="#works" aria-label="ผลงาน"></a><a href="#hire" aria-label="รับงาน"></a><a href="#contact" aria-label="ติดต่อ"></a></nav>
+<p class="chrome count" aria-hidden="true"><b id="num">01</b><span>04</span></p>
+
+<header class="hero" id="home">
+<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="shapes" aria-hidden="true">
+<svg style="left:22%;top:16%;--w:34px;--d:6s;--r:40deg" viewBox="0 0 40 40"><path d="M20 5L36 33H4Z" stroke-linejoin="round"/></svg>
+<svg style="right:12%;top:15%;--w:30px;--d:7s;--r:-30deg" viewBox="0 0 40 40"><rect x="6" y="6" width="28" height="28" rx="5"/></svg>
+<svg style="left:44%;top:68%;--w:30px;--d:5s;--r:20deg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="14"/></svg>
+<svg style="left:30%;bottom:8%;--w:28px;--d:6.5s;--r:90deg" viewBox="0 0 40 40"><path d="M8 8L32 32M32 8L8 32" stroke-linecap="round"/></svg>
+<svg style="right:8%;bottom:16%;--w:20px;--d:5.5s;--r:-60deg" viewBox="0 0 40 40"><path d="M20 5L36 33H4Z" stroke-linejoin="round"/></svg>
+</div>
+<div class="stage">
+<div class="text">
+<span class="kick rise" id="role"></span>
+<h1 class="rise d2" id="name">อนา<span>Portfolio</span></h1>
+<p class="desc rise d3" id="bio"></p>
+<div class="cta rise d3"><a class="btn" href="#works">ดูผลงาน <span aria-hidden="true">→</span></a><a class="btn ghost" href="#contact">ติดต่องาน</a></div>
+</div>
+<div class="art">
+<div class="circle"></div>
+<img class="me" src="ana.webp" alt="รูปอนา ใส่หมวกแก๊ป สะพายเป้ ถือไม้เท้าเดินป่า" width="900" height="837">
+</div>
+</div>
+</header>
+
+<main>
+<section class="band" id="works"><div class="wrap">
+<div class="head"><div><span class="kick">Works</span><h2 style="margin-top:12px">ผลงาน<span> ล่าสุด</span></h2><p>ภาพวาด งานนิยาย และคอนเทนต์ที่ทำไว้</p></div></div>
+<div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band" id="hire"><div class="wrap">
+<div class="head"><div><span class="kick">Hire me</span><h2 style="margin-top:12px">รับ<span>งาน</span></h2><p>รับวาดและเขียนตามสั่ง คุยรายละเอียดและราคาทาง LINE ได้เลย</p></div><a class="btn" href="#contact">สอบถามราคา <span aria-hidden="true">→</span></a></div>
+<div class="svc" id="svc"></div>
+<ol class="steps">
+<li><p><b>ทักมาทาง LINE</b><span>บอกว่าอยากได้งานแบบไหน ใช้ทำอะไร</span></p></li>
+<li><p><b>คุยรายละเอียดและราคา</b><span>ส่งรูปตัวอย่างหรือแนวที่ชอบมาได้</span></p></li>
+<li><p><b>ส่งงานร่างให้ดู</b><span>แก้ไขได้ก่อนทำจริง</span></p></li>
+<li><p><b>ส่งไฟล์งาน</b><span>ไฟล์พร้อมใช้งาน</span></p></li>
+</ol>
+</div></section>
+
+<section class="band contact" id="contact"><div class="wrap">
+<div class="linecard">
+<span class="kick" style="color:#fff">Contact</span>
+<h2>ติดต่องานทาง LINE</h2>
+<p>เรื่องจ้างงาน สอบถามราคา หรือคุยรายละเอียด ทักไลน์ได้เลย</p>
+<p class="lid" id="lineId"></p>
+<div class="cta" id="lineBtns" style="margin-top:6px"></div>
+</div>
+<div class="socs"><h3 style="font-size:24px;margin:6px 0 4px">ติดตามผลงาน</h3><div class="socs" id="socs"></div></div>
+</div></section>
+</main>
+<footer id="foot"></footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+// ===== แก้ข้อมูลตรงนี้ =====
+const PROFILE={
+ name:"อนา",
+ role:"นักวาด · นักเขียน · ครีเอเตอร์",
+ bio:"วาดภาพประกอบ เขียนนิยาย และทำคอนเทนต์ ชอบเดินป่าและเก็บเรื่องราวระหว่างทางมาเล่าต่อ รับงานตามสั่ง ทักมาคุยกันได้",
+ lineId:"",          // ไอดีไลน์ เช่น ana.work
+ lineUrl:"",         // ลิงก์เพิ่มเพื่อน ถ้ามี (https://line.me/...)
+ facebook:{url:"",name:""},
+ tiktok:{url:"",name:""},
+ instagram:{url:"",name:""}
+};
+const SERVICES=[
+ {t:"ภาพประกอบ & ตัวละคร",d:"วาดตัวละคร ภาพเต็มตัว ครึ่งตัว หรือภาพฉากพร้อมพื้นหลัง",i:'<path d="M6 34l4-12 18-18 8 8-18 18z"/><path d="M24 8l8 8"/>'},
+ {t:"ปกนิยาย & งานเขียน",d:"ปกนิยาย ภาพประกอบในเล่ม และงานเขียนตามสั่ง",i:'<path d="M4 8c6-3 12-3 16 1v26c-4-4-10-4-16-1z"/><path d="M36 8c-6-3-12-3-16 1v26c4-4 10-4 16-1z"/>'},
+ {t:"คอนเทนต์ & คลิป",d:"ภาพปกคลิป สติกเกอร์ และภาพสำหรับโพสต์โซเชียล",i:'<rect x="9" y="4" width="22" height="32" rx="5"/><path d="M17 15l8 5-8 5z"/>'}
+];
+// ใส่ผลงานตรงนี้: {t:"ชื่อ", c:"หมวด", y:"ปี", img:"ไฟล์รูป.jpg"}
+const WORKS=[];
+// ===========================
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const okUrl=u=>typeof u==="string"&&/^https:\/\//.test(u);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ICO={fb:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8h3V4h-3c-2.8 0-4 1.8-4 4.5V11H7v4h3v9h4v-9h3l1-4h-4V9c0-.6.4-1 1-1z"/></svg>',
+ tt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 3c.4 2.6 2 4.2 4.6 4.4v3.4c-1.7 0-3.2-.5-4.5-1.4v6.3c0 3.6-2.6 5.8-5.7 5.8A5.5 5.5 0 0 1 4 16c0-3.4 3-6 6.6-5.4v3.5c-1.6-.5-3.1.5-3.1 2 0 1.2 1 2.2 2.2 2.2 1.4 0 2.2-1 2.2-2.6V3z"/></svg>',
+ ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>'};
+
+function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2400)}
+
+function paint(){const P=PROFILE;
+ $("#logoName").textContent=P.name;$("#role").textContent=P.role;$("#bio").textContent=P.bio;
+ const h=$("#name");h.textContent=P.name;const sp=document.createElement("span");sp.textContent="Portfolio";h.appendChild(sp);
+ $("#foot").textContent="© "+new Date().getFullYear()+" "+P.name+" · ติดต่องานทาง LINE";
+ $("#grid").innerHTML=WORKS.length?WORKS.map(w=>`<figure class="work" style="margin:0"><img src="${esc(w.img)}" alt="${esc(w.t)}" loading="lazy"><div><b>${esc(w.t)}</b><small>${esc([w.c,w.y].filter(Boolean).join(" · "))}</small></div></figure>`).join(""):
+  ["ภาพวาด","นิยาย","คอนเทนต์"].map((c,i)=>`<div class="soon"><svg viewBox="0 0 40 40">${['<path d="M20 5L36 33H4Z" stroke-linejoin="round"/>','<rect x="6" y="6" width="28" height="28" rx="5"/>','<circle cx="20" cy="20" r="14"/>'][i]}</svg><b>${c}</b><span>กำลังรวบรวมผลงาน</span></div>`).join("");
+ $("#svc").innerHTML=SERVICES.map(s=>`<article><svg viewBox="0 0 40 40" aria-hidden="true">${s.i}</svg><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p></article>`).join("");
+ const lurl=okUrl(P.lineUrl)?P.lineUrl:P.lineId?"https://line.me/ti/p/~"+encodeURIComponent(P.lineId.replace(/^@/,"")):"";
+ $("#lineId").textContent=P.lineId?"ไอดี: "+P.lineId:"ยังไม่ได้ใส่ไอดีไลน์";
+ $("#lineBtns").innerHTML=lurl?`<a class="btn" href="${esc(lurl)}" target="_blank" rel="noopener">เพิ่มเพื่อนใน LINE</a>${P.lineId?`<button type="button" class="btn ghost" id="copyLine">คัดลอกไอดี</button>`:""}`:`<span class="btn" aria-disabled="true">เพิ่มเพื่อนใน LINE</span>`;
+ $("#socs").innerHTML=[["Facebook","fb",P.facebook],["TikTok","tt",P.tiktok],["Instagram","ig",P.instagram]].map(([n,k,o])=>{const on=o&&okUrl(o.url);const inner=`<i>${ICO[k]}</i><span><b>${n}</b><small>${on?esc(o.name||o.url.replace(/^https:\/\/(www\.)?/,"")):"ยังไม่ได้ใส่ลิงก์"}</small></span>`;return on?`<a class="soc" href="${esc(o.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="soc off">${inner}</div>`}).join("")}
+
+$("#stars").innerHTML=Array.from({length:80},()=>`<i style="left:${(Math.random()*100).toFixed(2)}%;top:${(Math.random()*100).toFixed(2)}%;--s:${(Math.random()*2+1).toFixed(1)}px;--d:${(2+Math.random()*4).toFixed(1)}s;--dl:${(-Math.random()*5).toFixed(1)}s"></i>`).join("");
+
+const hero=$("#home");
+if(!reduce)hero.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;const r=hero.getBoundingClientRect();hero.style.setProperty("--mx",((e.clientX-r.left)/r.width-.5).toFixed(3));hero.style.setProperty("--my",((e.clientY-r.top)/r.height-.5).toFixed(3))});
+hero.addEventListener("pointerleave",()=>{hero.style.setProperty("--mx",0);hero.style.setProperty("--my",0)});
+
+const secs=["home","works","hire","contact"],dots=[...document.querySelectorAll("#dots a")];
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){const i=secs.indexOf(e.target.id);dots.forEach((d,j)=>d.setAttribute("aria-current",i===j?"true":"false"));$("#num").textContent="0"+(i+1)}})},{rootMargin:"-45% 0px -50% 0px"});
+secs.forEach(id=>io.observe(document.getElementById(id)));
+dots[0].setAttribute("aria-current","true");
+
+document.addEventListener("click",async e=>{if(e.target.id==="copyLine"){try{await navigator.clipboard.writeText(PROFILE.lineId);toast("คัดลอกไอดีไลน์แล้ว")}catch(err){toast("ไอดีไลน์: "+PROFILE.lineId)}}});
+paint();
+}
+</script>
+</body>
+</html>
