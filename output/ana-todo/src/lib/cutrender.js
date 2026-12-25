@@ -4,7 +4,13 @@ export const FPS = 30, FADE = 0.35;
 export const total = (cs) => cs.reduce((s, c) => s + c.dur, 0);
 export function at(cs, t) { let a = 0; for (let i = 0; i < cs.length; i++) { if (t < a + cs[i].dur || i === cs.length - 1) return { i, a, l: Math.min(cs[i].dur, t - a) }; a += cs[i].dur; } return null; }
 
+// แบ่งบรรทัดให้ยาวใกล้กัน ไม่ทิ้งคำเดียวไว้บรรทัดสุดท้าย
 function lines(g, text, max) {
+  let out = wrap(g, text, max);
+  if (out.length > text.split("\n").length) for (let m = max * 0.95; m > max * 0.4; m -= max * 0.05) { const t = wrap(g, text, m); if (t.length !== out.length || t.some((l) => g.measureText(l).width > max)) break; out = t; }
+  return out;
+}
+function wrap(g, text, max) {
   const seg = typeof Intl !== "undefined" && Intl.Segmenter ? (s) => [...new Intl.Segmenter("th", { granularity: "word" }).segment(s)].map((x) => x.segment) : (s) => s.split(/(\s+)/);
   const out = [];
   for (const para of text.split("\n")) {
@@ -22,6 +28,22 @@ function caption(g, W, H, text, pos) {
   const y0 = (pos === "top" ? H * 0.14 : pos === "mid" ? (H - h) / 2 : H * 0.8 - h) + lh / 2;
   g.strokeStyle = "rgba(0,0,0,.85)"; g.lineWidth = fs * 0.2; g.fillStyle = "#fff";
   ls.forEach((l, i) => { g.strokeText(l, W / 2, y0 + i * lh); g.fillText(l, W / 2, y0 + i * lh); });
+  g.restore();
+}
+// แบบ "ข้อคิด": ไทยตัวบางมีหัวสีขาว + อังกฤษสีครีมทองตัวเล็กใต้กัน บนเงาไล่สี
+const QTH = '"Noto Serif Thai", "Cormorant Garamond", serif', QEN = '"Cormorant Garamond", "Noto Serif Thai", serif';
+function quote(g, W, H, text, sub, pos) {
+  const u = Math.min(W, H), a = Math.round(u * 0.05), b = Math.round(u * 0.042), la = a * 1.6, lb = b * 1.3, al = g.globalAlpha;
+  g.save(); g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `400 ${a}px ${QTH}`; const th = text ? lines(g, text, W * 0.84) : [];
+  g.font = `600 ${b}px ${QEN}`; const en = sub ? lines(g, sub, W * 0.8) : [];
+  const h = th.length * la + en.length * lb, y = pos === "top" ? H * 0.14 : pos === "mid" ? (H - h) / 2 : H * 0.82 - h;
+  const top = Math.max(0, y - u * 0.25), bot = pos === "low" ? H : Math.min(H, y + h + u * 0.25), gr = g.createLinearGradient(0, top, 0, bot);
+  gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.45, "rgba(0,0,0,.42)"); gr.addColorStop(1, pos === "low" ? "rgba(0,0,0,.6)" : "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(0, top, W, bot - top);
+  g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = a * 0.3; g.shadowOffsetY = a * 0.04; g.globalAlpha = al;
+  g.font = `400 ${a}px ${QTH}`; g.fillStyle = "#fff"; th.forEach((l, i) => g.fillText(l, W / 2, y + la * (i + 0.5)));
+  g.font = `600 ${b}px ${QEN}`; g.fillStyle = "#ecdcae"; en.forEach((l, i) => g.fillText(l, W / 2, y + th.length * la + lb * (i + 0.5)));
   g.restore();
 }
 const size = (s) => [s.naturalWidth || s.videoWidth || s.width, s.naturalHeight || s.videoHeight || s.height];
@@ -51,10 +73,11 @@ export function drawFrame(g, W, H, { src, over, c, l, o, prev }) {
     const [w, h] = size(over), s = Math.min((W * 0.42) / w, (H * 0.3) / h), ow = w * s, oh = h * s, p = Math.min(W, H) * 0.06, pos = c.opos || "tr";
     g.drawImage(over, pos[1] === "l" ? p : W - ow - p, pos[0] === "t" ? H * 0.12 : H * 0.6 - oh / 2, ow, oh);
   }
-  if (c.text) caption(g, W, H, c.text, o.cap);
+  if (o.look === "quote") { if (c.text || c.sub) quote(g, W, H, c.text, c.sub, o.cap); }
+  else if (c.text) caption(g, W, H, c.text, o.cap);
   g.globalAlpha = 1;
 }
-export async function capFont(text) { try { await document.fonts.load("700 60px Prompt", text || "กA"); } catch (e) { /* ใช้ฟอนต์เครื่อง */ } }
+export async function capFont(text) { try { const s = (text || "") + "กA"; await Promise.all([document.fonts.load("700 60px Prompt", s), document.fonts.load('400 60px "Noto Serif Thai"', s), document.fonts.load('600 60px "Cormorant Garamond"', s)]); } catch (e) { /* ใช้ฟอนต์เครื่อง */ } }
 
 async function mixAudio(clips, media, o, music) {
   const len = total(clips), sr = 48000, off = new OfflineAudioContext(2, Math.ceil(len * sr), sr);
@@ -83,7 +106,7 @@ export async function exportClip({ clips, media, o, music, getImage, onP, signal
   const bitrate = o.small ? 4e6 : 8e6;
   const vc = typeof VideoEncoder === "undefined" ? null : await M.getFirstEncodableVideoCodec(["avc", "vp9", "vp8"], { width: W, height: H, bitrate });
   if (!vc) throw new Error("noenc");
-  await capFont(clips.map((c) => c.text).join(""));
+  await capFont(clips.map((c) => c.text + (c.sub || "")).join(""));
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
   const prev = document.createElement("canvas"); prev.width = W; prev.height = H; const pg = prev.getContext("2d");
   const { buf, miss } = await mixAudio(clips, media, o, music);
