@@ -4,6 +4,9 @@
 export const DICT = {
   // ---------- ตัดต่อคลิป ----------
   "แบบข้อความ": "Text style",
+  "เอาช่วงที่ {a} ออก": "Remove scene {a}",
+  "เอาช่วงที่ {a} ออกแล้ว": "Scene {a} removed",
+  "เลิกทำ": "Undo",
   "ซูม": "Zoom",
   "ซ้าย-ขวา": "Left-right",
   "ขึ้น-ลง": "Up-down",
