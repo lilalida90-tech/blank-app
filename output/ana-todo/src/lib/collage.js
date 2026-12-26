@@ -131,11 +131,21 @@ const noise = () => {
 export const fontOf = (f) => (typeof f === "string" && f.startsWith("my:") ? `"MyFont_${f.slice(3)}", "Prompt", sans-serif` : FONTS[f] || FONTS.prompt);
 export const FONTS = { prompt: '"Prompt", sans-serif', web: '"Mashmellow", "Itim", sans-serif', mine: '"MySlideFont", "Prompt", sans-serif' };
 
-const barBoxes = (W, H) => { const w = W * (H / W > 1.5 ? 0.76 : 0.64), h = w / 2.7, gap = h * 0.17, y0 = (H - h * 3 - gap * 2) / 2; return [0, 1, 2].map((i) => [(W - w) / 2, y0 + i * (h + gap), w, h]); };
+const barBoxes = (W, H) => { const w = W * (H / W > 1.5 ? 0.78 : 0.68), h = w / 2.96, gap = h * 0.084, y0 = H * 0.493 - (h * 3 + gap * 2) / 2; return [0, 1, 2].map((i) => [(W - w) / 2, y0 + i * (h + gap), w, h]); };
+// ช่องกลางของแบบ "สลับช่อง": q = ขนาด · y = จุดกลางช่องบน/ล่าง · ins = เลื่อนรูปในช่อง (สัดส่วนของครึ่งภาพ)
+export const SWAPS = { same: { q: 0.42, y: [0.48, 0.48], ins: [[0, 0], [0, 0]] }, demo: { q: 0.385, y: [0.576, 0.42], ins: [[0, -0.14], [0, 0.21]] } };
+const swapBox = (o, W, H) => { const v = o.sw || SWAPS.same, hh = H / 2, q = Math.min(W, hh) * v.q; return { v, hh, q, qx: (W - q) / 2, qy: v.y.map((c) => Math.min(hh - q, Math.max(0, hh * c - q / 2))) }; };
+// รูปในช่องกลาง n: ขนาดเท่ารูปใหญ่ เลื่อนได้ แต่ไม่ให้เห็นขอบรูป
+export function insetRect(o, img, f, n, W, H) {
+  const { v, hh, q, qx, qy } = swapBox(o, W, H), iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const k = Math.max(W / iw, (hh + 1) / ih) * (f.z || 1), w = iw * k, h = ih * k, x = -(w - W) * ((f.x ?? 50) / 100), y = -(h - hh - 1) * ((f.y ?? 50) / 100);
+  const lim = (d, a, len, b) => Math.min(b - a, Math.max(b + q - a - len, d));
+  return { x, y, w, h, dx: lim(v.ins[n][0] * W, x, w, qx), dy: lim(v.ins[n][1] * hh, y, h, qy[n]) };
+}
 // รูปที่อยู่ตรงจุด x,y ของแต่ละเลย์เอาต์ → { i, w, h } (ไว้ลากขยับรูปบนภาพ) · เลย์เอาต์ที่หมุนกรอบใช้กรอบประมาณ
 export function photoAt(o, n, x, y) {
   const [W, H] = SIZES[o.size] || SIZES.story, L = o.layout, r = (i, w, h) => (n ? { i: i % n, w, h } : null);
-  if (L === "swap") { const hh = H / 2, q = Math.min(W, hh) * 0.42, b = y >= hh ? 1 : 0, inQ = Math.abs(x - W / 2) < q / 2 && Math.abs((y % hh) - hh * 0.48) < q / 2; return r(inQ ? 1 - b : b, W, hh); }
+  if (L === "swap") { const { hh, q, qx, qy } = swapBox(o, W, H), b = y >= hh ? 1 : 0, yy = y - b * hh, inQ = x > qx && x < qx + q && yy > qy[b] && yy < qy[b] + q; return n ? { ...r(inQ ? 1 - b : b, W, hh), ...(inQ ? { win: b } : {}) } : null; }
   if (L === "bars") { const k = barBoxes(W, H).findIndex(([a, b, w, h]) => x >= a && x <= a + w && y >= b && y <= b + h); if (k < 0) return r(0, W, H); const b = barBoxes(W, H)[k]; return r(k + 1, b[2], b[3]); }
   if (L === "full") return r(0, W, H);
   if (L === "strip3") return r(Math.min(2, Math.floor((y / H) * 3)), W, H / 3);
@@ -183,10 +193,14 @@ export function drawCollage(canvas, o) {
     for (let i = 0; i < 3; i++) { const fy = o.imgs.length < 3 ? [15, 50, 85][i] : fo(i).y; if (im(i)) cover(g, im(i), 0, i * ph, W, ph + 1, fo(i).x, fy, fo(i).z); else { g.fillStyle = i % 2 ? o.ac : "rgba(0,0,0,.1)"; g.fillRect(0, i * ph, W, ph + 1); } }
   } else if (L === "swap") {
     // บน = รูป 1 · ล่าง = รูป 2 · ช่องกลางสลับกันตรงตำแหน่งเดิม เส้นในภาพจึงต่อกันได้
-    const hh = H / 2, q = Math.min(W, hh) * 0.42, qx = (W - q) / 2, qy = hh * 0.48 - q / 2, one = o.imgs.length < 2;
-    const put = (i, y) => { if (im(i)) cover(g, im(i), 0, y, W, hh + 1, fo(i).x, one ? [15, 85][i] : fo(i).y, fo(i).z); else { g.fillStyle = i ? "rgba(0,0,0,.24)" : "rgba(0,0,0,.1)"; g.fillRect(0, y, W, hh + 1); } };
+    const { hh, q, qx, qy } = swapBox(o, W, H), one = o.imgs.length < 2;
+    const put = (i, y, n) => {
+      const p = im(i); if (!p) { g.fillStyle = i ? "rgba(0,0,0,.24)" : "rgba(0,0,0,.1)"; g.fillRect(0, y, W, hh + 1); return; }
+      const f = one ? { ...fo(i), y: [15, 85][i] } : fo(i); if (n === undefined) { cover(g, p, 0, y, W, hh + 1, f.x, f.y, f.z); return; }
+      const r = insetRect(o, p, f, n, W, H); g.drawImage(p, r.x + r.dx, y + r.y + r.dy, r.w, r.h);
+    };
     put(0, 0); put(1, hh);
-    [[1, 0], [0, hh]].forEach(([i, y]) => { g.save(); g.beginPath(); g.rect(qx, y + qy, q, q); g.clip(); if (!im(i)) { g.fillStyle = o.bg; g.fillRect(qx, y + qy, q, q); } put(i, y); g.restore(); });
+    [[1, 0], [0, hh]].forEach(([i, y], n) => { g.save(); g.beginPath(); g.rect(qx, y + qy[n], q, q); g.clip(); if (!im(i)) { g.fillStyle = o.bg; g.fillRect(qx, y + qy[n], q, q); } put(i, y, n); g.restore(); });
   } else if (L === "bars") {
     if (im(0)) cover(g, im(0), 0, 0, W, H, fo(0).x, fo(0).y, fo(0).z);
     barBoxes(W, H).forEach(([x, y, w, h], n) => { const i = n + 1, few = o.imgs.length < 4; if (im(i)) cover(g, im(i), x, y, w, h, fo(i).x, few ? [20, 50, 80][n] : fo(i).y, fo(i).z); else { g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x, y, w, h); } });

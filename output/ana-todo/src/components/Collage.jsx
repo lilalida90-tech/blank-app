@@ -4,7 +4,9 @@ import "@fontsource/prompt/latin-700.css";
 import { toast, getCap } from "../lib/store.js";
 import { uid } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
-import { drawCollage, photoAt, LAYOUTS, PALETTES, STICKERS, SIZES } from "../lib/collage.js";
+import exSwap from "../assets/layouts/swap.webp";
+import exBars from "../assets/layouts/bars.webp";
+import { drawCollage, photoAt, insetRect, SWAPS, LAYOUTS, PALETTES, STICKERS, SIZES } from "../lib/collage.js";
 import { loadVideo } from "../lib/clips.js";
 import { fontList, loadMyFonts, addFont, delFont, stkList, stkImage, addStk, delStk, tplList, saveTpls } from "../lib/myassets.js";
 
@@ -53,7 +55,7 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   const paint = (canvas, exp) => {
     const c = canvas || cv.current; if (!c) return null;
     return document.fonts.load("700 80px Prompt", "กขคabc").catch(() => {}).then(() =>
-      drawCollage(c, { size: o.size, layout: o.layout, bg: pal.bg, ac: pal.ac, imgs: photos.map((p) => p.img), focus, grain: o.grain, bright: o.bright, items, sel, export: exp, stk }));
+      drawCollage(c, { size: o.size, layout: o.layout, sw: o.sw, bg: pal.bg, ac: pal.ac, imgs: photos.map((p) => p.img), focus, grain: o.grain, bright: o.bright, items, sel, export: exp, stk }));
   };
   useEffect(() => { paint(); }, [photos, o, items, sel, focus, pal, stk, fonts]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -94,8 +96,8 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   useEffect(() => { const k = (e) => { if (show && (e.key === "Delete" || e.key === "Backspace") && sel && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) { e.preventDefault(); delSel(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }); // eslint-disable-line
   const addMyFont = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { await addFont(f); setFonts(fontList()); toast(T("เพิ่มฟอนต์แล้ว")); } catch (x) { setErr(T("ใช้ไฟล์ฟอนต์นี้ไม่ได้ (รองรับ .ttf .otf .woff .woff2)")); } };
   const rmMyFont = async (id) => { await delFont(id); setFonts(fontList()); setItems((a) => a.map((i) => (i.font === "my:" + id ? { ...i, font: "prompt" } : i))); };
-  const snap = () => ({ size: o.size, layout: o.layout, pal: o.pal, grain: o.grain, bright: o.bright, items: items.map(({ id, r, rh, img, ...r2 }) => r2) });
-  const applyTpl = async (st) => { for (const i of st.items) if (i.sid) await loadStk(i.sid); setO((p) => ({ ...p, size: st.size, layout: st.layout, pal: st.pal, grain: st.grain, bright: st.bright })); setItems(st.items.map((i) => ({ ...i, id: uid() }))); setSel(null); };
+  const snap = () => ({ size: o.size, layout: o.layout, sw: o.sw, pal: o.pal, grain: o.grain, bright: o.bright, items: items.map(({ id, r, rh, img, ...r2 }) => r2) });
+  const applyTpl = async (st) => { for (const i of st.items) if (i.sid) await loadStk(i.sid); setO((p) => ({ ...p, size: st.size, layout: st.layout, sw: st.sw, pal: st.pal, grain: st.grain, bright: st.bright })); setItems(st.items.map((i) => ({ ...i, id: uid() }))); setSel(null); };
   const saveTpl = () => { const n = tname.trim() || T("แม่แบบของฉัน"); const l = [...tpls, { id: uid(), name: n, state: snap() }]; saveTpls(l); setTpls(l); setTname(""); toast(T("บันทึกแม่แบบแล้ว")); };
   const delTpl = (id) => { const l = tpls.filter((t) => t.id !== id); saveTpls(l); setTpls(l); };
 
@@ -112,12 +114,20 @@ export default function Collage({ feed, ask, onSave, show = true }) {
       setSel(null);
       // ลากที่ตัวรูป = ขยับรูปในช่อง
       const c = photoAt(o, photos.length, p.x, p.y); if (!c) return;
+      if (c.win !== undefined) { setPi(c.i); const r = insetRect(o, photos[c.i].img, focus[c.i] || {}, c.win, p.W, p.H); drag.current = { mode: "win", n: c.win, i: c.i, p, d0: [r.dx, r.dy] }; cv.current.setPointerCapture(e.pointerId); return; }
       const im = photos[c.i].img, f = { x: 50, y: 50, z: 1, ...focus[c.i] }, k = Math.max(c.w / im.naturalWidth, c.h / im.naturalHeight) * f.z;
       setPi(c.i); drag.current = { mode: "photo", i: c.i, p, f, sx: im.naturalWidth * k - c.w, sy: im.naturalHeight * k - c.h }; cv.current.setPointerCapture(e.pointerId);
     }
   };
   const setF = (i, v) => setFocus((a) => photos.map((_, j) => ({ x: 50, y: 50, z: 1, ...a[j], ...(j === i ? v : {}) })));
-  const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; if (d.mode === "photo") { const go = (v, m, s) => (s > 1 ? Math.min(100, Math.max(0, v - (m / s) * 100)) : v); setF(d.i, { x: go(d.f.x, p.x - d.p.x, d.sx), y: go(d.f.y, p.y - d.p.y, d.sy) }); return; } if (d.mode === "scale") { const k = Math.hypot(p.x - items.find((i) => i.id === d.id).x * p.W, p.y - items.find((i) => i.id === d.id).y * p.H) / d.d0; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, s: Math.round(Math.min(900, Math.max(30, d.s0 * k))) } : i))); return; } setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
+  const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current;
+    if (d.mode === "win") {
+      // ลากในช่องกลาง = ขยับรูปในช่อง (ใกล้แนวเดิมจะดูดให้เส้นตรงกัน)
+      let dx = d.d0[0] + p.x - d.p.x; if (Math.abs(dx) < 14) dx = 0;
+      const v = o.sw || SWAPS.same, put = (x, y) => ({ ...v, ins: v.ins.map((q, k) => (k === d.n ? [x / p.W, y / (p.H / 2)] : q)) });
+      const r = insetRect({ ...o, sw: put(dx, d.d0[1] + p.y - d.p.y) }, photos[d.i].img, focus[d.i] || {}, d.n, p.W, p.H); set("sw", put(r.dx, r.dy)); return;
+    }
+    if (d.mode === "photo") { const go = (v, m, s) => (s > 1 ? Math.min(100, Math.max(0, v - (m / s) * 100)) : v); setF(d.i, { x: go(d.f.x, p.x - d.p.x, d.sx), y: go(d.f.y, p.y - d.p.y, d.sy) }); return; } if (d.mode === "scale") { const k = Math.hypot(p.x - items.find((i) => i.id === d.id).x * p.W, p.y - items.find((i) => i.id === d.id).y * p.H) / d.d0; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, s: Math.round(Math.min(900, Math.max(30, d.s0 * k))) } : i))); return; } setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
   const up = () => { drag.current = null; };
 
   const render = async () => { const c = document.createElement("canvas"); await paint(c, true); return blobOf(c, o.layout === "clear"); };
@@ -169,8 +179,12 @@ export default function Collage({ feed, ask, onSave, show = true }) {
             {ed && (hide.l.length + hide.p.length + hide.t.length > 0) && <button type="button" onClick={resetHide}>{T("นำกลับทั้งหมด")}</button>}
           </div>
           {ed && <p className="cp-note" style={{ margin: 0 }}>{T("แตะตัวเลือกเพื่อซ่อน (✕) หรือนำกลับ (＋)")}</p>}
+          {!ed && <div className="cl-ex" role="group" aria-label={T("ตัวอย่างเลย์เอาต์")}>
+            {vis("l", "swap") && <button type="button" className={o.layout === "swap" ? "on" : ""} onClick={() => setO((p) => ({ ...p, layout: "swap", size: "p34", sw: SWAPS.demo, grain: 0 }))}><img src={exSwap} alt="" /><small>{T("สลับช่องกลาง 2 รูป")}</small></button>}
+            {vis("l", "bars") && <button type="button" className={o.layout === "bars" ? "on" : ""} onClick={() => setO((p) => ({ ...p, layout: "bars", size: "p34", grain: 0 }))}><img src={exBars} alt="" /><small>{T("3 แถบลอยบนภาพ")}</small></button>}
+          </div>}
           <div className="cl-chips" role="group" aria-label={T("เลย์เอาต์")}>
-            {LAYOUTS.filter((l) => vis("l", l.k) || o.layout === l.k).map((l) => <button key={l.k} type="button" className={(o.layout === l.k ? "on" : "") + (ed && hide.l.includes(l.k) ? " off" : "")} onClick={() => (ed ? flip("l", l.k, LAYOUTS.map((x) => x.k)) : set("layout", l.k))}>{ed ? (hide.l.includes(l.k) ? "＋ " : "✕ ") : ""}{T(l.t)}</button>)}
+            {LAYOUTS.filter((l) => (ed || (l.k !== "swap" && l.k !== "bars")) && (vis("l", l.k) || o.layout === l.k)).map((l) => <button key={l.k} type="button" className={(o.layout === l.k ? "on" : "") + (ed && hide.l.includes(l.k) ? " off" : "")} onClick={() => (ed ? flip("l", l.k, LAYOUTS.map((x) => x.k)) : set("layout", l.k))}>{ed ? (hide.l.includes(l.k) ? "＋ " : "✕ ") : ""}{T(l.t)}</button>)}
           </div>
           <div className="cl-chips" role="group" aria-label={T("สี")}>
             {PALETTES.filter((p) => vis("p", p.k) || o.pal === p.k).map((p) => <button key={p.k} type="button" className={"cl-sw" + (o.pal === p.k ? " on" : "") + (ed && hide.p.includes(p.k) ? " off" : "")} aria-label={T(p.t)} onClick={() => (ed ? flip("p", p.k, PALETTES.map((x) => x.k)) : set("pal", p.k))} style={{ background: `linear-gradient(135deg, ${p.bg} 50%, ${p.ac} 50%)` }} />)}
@@ -181,6 +195,14 @@ export default function Collage({ feed, ask, onSave, show = true }) {
           </div>
           <label>{T("เกรนฟิล์ม")}<input type="range" min="0" max="100" value={o.grain} onChange={(e) => set("grain", +e.target.value)} /></label>
           <label>{T("สว่าง / มืด")}<input type="range" min="-40" max="40" value={o.bright} onChange={(e) => set("bright", +e.target.value)} /></label>
+          {o.layout === "swap" && (() => { const v = o.sw || SWAPS.same, y = (n, c) => set("sw", { ...v, y: v.y.map((a, k) => (k === n ? c : a)) }); return (
+            <fieldset><legend>{T("ช่องกลาง")}</legend>
+              <div className="cl-chips"><button type="button" onClick={() => set("sw", SWAPS.demo)}>{T("เหมือนตัวอย่าง")}</button><button type="button" onClick={() => set("sw", SWAPS.same)}>{T("ตำแหน่งเดียวกัน (เส้นต่อกัน)")}</button></div>
+              <p className="cp-note" style={{ margin: 0 }}>{T("ลากในช่องกลางเพื่อขยับเฉพาะรูปในช่อง ลากนอกช่องเพื่อขยับรูปใหญ่")}</p>
+              <label>{T("ขนาดช่อง")}<input type="range" min="0.2" max="0.75" step="0.005" value={v.q} onChange={(e) => set("sw", { ...v, q: +e.target.value })} /></label>
+              <label>{T("ช่องบน ขึ้น-ลง")}<input type="range" min="0.1" max="0.9" step="0.005" value={v.y[0]} onChange={(e) => y(0, +e.target.value)} /></label>
+              <label>{T("ช่องล่าง ขึ้น-ลง")}<input type="range" min="0.1" max="0.9" step="0.005" value={v.y[1]} onChange={(e) => y(1, +e.target.value)} /></label>
+            </fieldset>); })()}
           {photos.length > 0 && o.layout !== "clear" && (
             <fieldset><legend>{T("ปรับรูปที่ {a}", { a: Math.min(pi, photos.length - 1) + 1 })}</legend>
               <p className="cp-note" style={{ margin: 0 }}>{T("แตะรูปบนภาพตัวอย่างเพื่อเลือก แล้วลากขยับได้ ถ้าลากไม่ไปให้ซูมก่อน")}</p>
