@@ -11,6 +11,9 @@ import { allMedia, putMedia, delMedia, allowed, allow, revoke, makeMedia, loadIm
 import { loadAI, readImage, rank, stopAI } from "../lib/cutai.js";
 import { RATIOS, LAYS, cells, total, at, drawFrame, capFont, exportClip } from "../lib/cutrender.js";
 import { partners } from "../lib/cutpair.js";
+import SlideMaker from "./SlideMaker.jsx";
+import Collage from "./Collage.jsx";
+import Cutout from "./Cutout.jsx";
 
 // ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
 const OPT = { look: "bold", lay: "", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
@@ -19,6 +22,8 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const mkClip = (m, text = "", dur) => ({ id: uid(), m: m.id, kind: m.kind, dur: r1(m.kind === "video" ? Math.max(0.5, Math.min(dur || 4, m.dur || 4)) : dur || 2.5), from: 0, text, over: "", opos: "tr" });
 const readTime = (s) => Math.min(6, Math.max(2, s.replace(/\s/g, "").length / 13));
+// เครื่องมือทั้งหมดใช้รูปจากคลังเดียวกัน
+const TOOLS = [["cut", "ตัดคลิป", "🎬"], ["slide", "ทำสไลด์", "🖼️"], ["collage", "ตกแต่งรูป", "🎀"], ["cutout", "ตัดพื้นหลัง", "✂️"]];
 const LAY_T = [["", "เต็มจอ"], ["swap", "สลับช่อง (2 รูป)"], ["strips", "ซ้อนแถบ (4 รูป)"]];
 const MIX = ["", "swap", "", "strips"];
 const LOOKS = [["bold", "ตัวหนา"], ["quote", "ข้อคิด (ไทย + อังกฤษ)"]];
@@ -52,6 +57,8 @@ export default function ClipStudio() {
   const [read, setRead] = useState(null); // { n, all }
   const [p, setP] = useState(rd);
   const [del, setDel] = useState("");
+  const [want, setWant] = useState("");    // เครื่องมือที่กำลังรอรูปจากคลัง
+  const [feed, setFeed] = useState({});    // { slide: { n, files } } · เปิดเครื่องมือแล้วคงไว้ สลับไปมางานไม่หาย
   const [undo, setUndo] = useState(null); // ช่วงที่เพิ่งเอาออก { c, n }
   const files = useRef(null), dir = useRef(null), stop = useRef(false), mref = useRef([]), alive = useRef(true);
   mref.current = media;
@@ -78,14 +85,15 @@ export default function ClipStudio() {
     const fl = [...(e.target.files || [])].filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|gif|mp4|mov|webm|m4v)$/i.test(f.name)); e.target.value = "";
     if (!fl.length) return;
     setErr(""); let n = 0, bad = 0, big = 0, full = false;
-    const have = new Set(mref.current.map((m) => m.fp));
+    const have = new Set(mref.current.map((m) => m.fp)), fresh = [];
     for (const f of fl) {
       setBusy(T("กำลังนำเข้า {a}/{b}", { a: ++n, b: fl.length }));
       if (have.has([f.name, f.size, f.lastModified].join("|"))) continue;
-      try { const m = await makeMedia(f); await putMedia(m); if (!alive.current) return; have.add(m.fp); setMedia((a) => [m, ...a]); }
+      try { const m = await makeMedia(f); await putMedia(m); if (!alive.current) return; have.add(m.fp); fresh.push(m); setMedia((a) => [m, ...a]); }
       catch (x) { if (x && x.message === "big") big++; else if (x && x.name === "QuotaExceededError") { full = true; break; } else bad++; }
     }
     setBusy(""); setFound(null); setCat("");
+    if (want) { const ids = fresh.filter((m) => want === "cut" || m.kind === "image").map((m) => m.id); setSel((s) => (want === "cutout" ? ids.slice(0, 1) : [...s, ...ids])); }
     const msg = [full && T("พื้นที่ในเครื่องเต็ม ลบรูปที่ไม่ใช้ออกก่อน"), big && T("ข้ามวิดีโอที่ใหญ่เกิน {a} MB {b} ไฟล์", { a: MAX_MB, b: big }), bad && T("เปิดไม่ได้ {a} ไฟล์ (เช่น HEIC หรือวิดีโอที่เบราว์เซอร์นี้ไม่รองรับ)", { a: bad })].filter(Boolean);
     if (msg.length) setErr(msg.join(" · "));
     if (ai === "on") readAll();
@@ -167,10 +175,22 @@ export default function ClipStudio() {
     setBusy("");
   };
 
-  const toCut = () => { const a = sel.map((id) => map.get(id)).filter(Boolean).map((m) => mkClip(m)); setClips((c) => [...c, ...a]); setSel([]); setView("cut"); };
+  const toCut = () => { const a = sel.map((id) => map.get(id)).filter(Boolean).map((m) => mkClip(m)); setClips((c) => [...c, ...a]); setSel([]); setWant(""); setView("cut"); };
+  // ส่งรูปที่เลือกไปเครื่องมืออื่น
+  const send = (k, ids = sel) => {
+    if (k === "cut") { toCut(); return; }
+    const all = ids.map((id) => map.get(id)).filter(Boolean), im = all.filter((m) => m.kind === "image").slice(0, k === "cutout" ? 1 : 20);
+    if (!im.length) { setErr(T("หน้านี้ใช้ได้เฉพาะรูป ยังใช้วิดีโอไม่ได้")); return; }
+    if (all.some((m) => m.kind === "video")) toast(T("ข้ามวิดีโอให้แล้ว หน้านี้ใช้ได้เฉพาะรูป"));
+    setErr(""); setFeed((f) => ({ ...f, [k]: { n: (f[k] ? f[k].n : 0) + 1, files: im.map((m) => new File([m.blob], m.name, { type: m.blob.type })) } }));
+    setSel([]); setWant(""); setView(k);
+  };
+  const ask = (k) => { setSel([]); setErr(""); setWant(k); setView("lib"); };
+  const go = (k) => { setWant(""); setErr(""); if (want) setSel([]); if (k !== "lib" && k !== "cut") setFeed((f) => (f[k] ? f : { ...f, [k]: { n: 0, files: [] } })); setView(k); };
+  const keepBlob = async (b, name) => { const m = await makeMedia(new File([b], name, { type: b.type, lastModified: Date.now() })); await putMedia(m); setMedia((a) => [m, ...a]); };
   const setCatOf = async (k) => { for (const id of sel) { const m = map.get(id); if (m) { const y = { ...m, cat: k, lock: true }; await putMedia(y); upd(y); } } toast(T("ย้ายหมวดแล้ว")); setSel([]); };
   const remove = async () => { if (del !== "sel") { setDel("sel"); return; } setDel(""); for (const id of sel) await delMedia(id); setMedia((a) => a.filter((m) => !sel.includes(m.id))); setSel([]); };
-  const wipe = async () => { if (del !== "all") { setDel("all"); return; } setDel(""); stop.current = true; stopAI(); setAi("off"); await revoke(); setMedia([]); setSel([]); setFound(null); setP({ clips: [], o: { ...OPT }, script: "" }); setOk(false); toast(T("ลบรูปในเว็บและถอนการอนุญาตแล้ว รูปในเครื่องยังอยู่ครบ")); };
+  const wipe = async () => { if (del !== "all") { setDel("all"); return; } setDel(""); stop.current = true; stopAI(); setAi("off"); await revoke(); setMedia([]); setSel([]); setFound(null); setP({ clips: [], o: { ...OPT }, script: "" }); setFeed({}); setWant(""); setOk(false); toast(T("ลบรูปในเว็บและถอนการอนุญาตแล้ว รูปในเครื่องยังอยู่ครบ")); };
   const sendMedia = async (ids) => {
     setErr("");
     const fs = ids.map((id) => map.get(id)).filter(Boolean).map((m, i) => new File([m.blob], String(i + 1).padStart(2, "0") + "-" + (m.name.replace(/\.[^.]+$/, "") || "media").slice(0, 40) + (m.kind === "video" ? (m.name.match(/\.[^.]+$/) || [".mp4"])[0] : m.blob.type === "image/jpeg" ? ".jpg" : "." + m.blob.type.split("/")[1]), { type: m.blob.type || "video/mp4" }));
@@ -207,14 +227,15 @@ export default function ClipStudio() {
       <input ref={files} type="file" accept="image/*,video/*" multiple hidden onChange={add} data-cut="files" />
       <input ref={dir} type="file" webkitdirectory="" multiple hidden onChange={add} />
       <div className="cl-chips cu-views" role="group" aria-label={T("ตัดต่อคลิป")}>
-        <button type="button" className={view === "lib" ? "on" : ""} aria-pressed={view === "lib"} onClick={() => setView("lib")}>{T("คลังรูป")} ({media.length})</button>
-        <button type="button" className={view === "cut" ? "on" : ""} aria-pressed={view === "cut"} onClick={() => setView("cut")}>{T("ตัดต่อ")} ({clips.length})</button>
+        <button type="button" className={view === "lib" ? "on" : ""} aria-pressed={view === "lib"} onClick={() => go("lib")}>📁 {T("คลังรูป")} ({media.length})</button>
+        {TOOLS.map(([k, l, ic]) => <button key={k} type="button" className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => go(k)}>{ic} {T(l)}{k === "cut" && clips.length ? " (" + clips.length + ")" : ""}</button>)}
       </div>
       {busy && <p className="cu-busy" role="status">{busy}</p>}
       {err && <p className="cps-err" role="alert">{err}</p>}
 
       {view === "lib" && (
         <>
+          {want && <p className="cu-undo" role="status"><span>{want === "cutout" ? T("แตะรูปที่จะตัดพื้นหลัง 1 รูป") : T("แตะเลือกรูปสำหรับ “{a}”", { a: T(TOOLS.find((x) => x[0] === want)[1]) })}</span><button type="button" className="btn-pill sm" onClick={() => go(want)}>{T("กลับ")}</button></p>}
           <form className="cp-link" onSubmit={(e) => { e.preventDefault(); search(); }}>
             <input value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setFound(null); }} placeholder={T("หารูป เช่น ขวดน้ำในห้อง")} aria-label={T("หารูป")} />
             <button type="submit" className="btn-pill sm" disabled={!!busy}>{T("📱 ในคลัง")}</button>
@@ -238,17 +259,21 @@ export default function ClipStudio() {
           {media.length ? (
             <div className="cu-grid">
               {shown.map((m) => { const i = sel.indexOf(m.id); return (
-                <button key={m.id} type="button" className={i >= 0 ? "on" : ""} aria-pressed={i >= 0} aria-label={m.name} onClick={() => setSel((s) => (i >= 0 ? s.filter((x) => x !== m.id) : [...s, m.id]))}>
+                <button key={m.id} type="button" className={i >= 0 ? "on" : ""} aria-pressed={i >= 0} aria-label={m.name} onClick={() => (want === "cutout" ? send("cutout", [m.id]) : setSel((s) => (i >= 0 ? s.filter((x) => x !== m.id) : [...s, m.id])))}>
                   <img src={url(m)} alt="" loading="lazy" />{m.kind === "video" && <em>▶ {fmt(m.dur)}</em>}{i >= 0 && <b>{i + 1}</b>}
                 </button>); })}
             </div>
           ) : <p className="cp-note">{T("เลือกรูปหรือวิดีโอได้ทีละหลายไฟล์ แล้วค่อยแตะเลือกตามลำดับที่อยากให้อยู่ในคลิป")}</p>}
           {sel.length > 0 && (
             <div className="cu-bar">
-              <button type="button" className="btn-ink" onClick={toCut}>{T("ตัดต่อ {a} รูปนี้", { a: sel.length })}</button>
+              {want ? <button type="button" className="btn-ink" onClick={() => send(want)}>{T("ใช้ {a} รูปนี้", { a: sel.length })}</button> : (
+                <div className="cu-to" role="group" aria-label={T("เอารูปที่เลือกไปทำ")}><span>{T("เลือกแล้ว {a} เอาไปทำ", { a: sel.length })}</span>{TOOLS.map(([k, l, ic]) => <button key={k} type="button" disabled={k === "cutout" && sel.length !== 1} onClick={() => send(k)}>{ic}<br />{T(l)}</button>)}</div>
+              )}
+              {!want && <>
               <button type="button" className="btn-pill sm" onClick={() => sendMedia(sel)}>{T("ส่งไป CapCut")}</button>
               <select value="" onChange={(e) => setCatOf(e.target.value)} aria-label={T("ย้ายหมวด")}><option value="" disabled>{T("ย้ายหมวด")}</option>{CATS.map(([k, l, ic]) => <option key={k} value={k}>{ic} {T(l)}</option>)}</select>
               <button type="button" className="btn-pill sm" onClick={remove}>{del === "sel" ? T("กดอีกครั้งเพื่อยืนยัน") : T("ลบจากเว็บ")}</button>
+              </>}
               <button type="button" className="btn-pill sm" onClick={() => setSel([])}>{T("ยกเลิก")}</button>
             </div>
           )}
@@ -269,10 +294,14 @@ export default function ClipStudio() {
             <p className="cp-note">{T("AI หารูปที่ตรงกับแต่ละบรรทัด ใส่ข้อความและตั้งเวลาให้ ถ้าไม่พิมพ์บทจะเรียงตามเวลาที่ถ่าย")}</p>
           </details>
           {undo && <p className="cu-undo" role="status"><span>{T("เอาช่วงที่ {a} ออกแล้ว", { a: undo.n + 1 })}</span><button type="button" className="btn-pill sm" onClick={() => { setClips((a) => [...a.slice(0, undo.n), undo.c, ...a.slice(undo.n)]); setUndo(null); }}>{T("เลิกทำ")}</button></p>}
-          {clips.length ? <Cutter key="c" {...{ clips, setClips, map, media, url, o: p.o, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), sendMedia, setErr, onDrop: setUndo, onAdd: () => setView("lib") }} />
-            : <p className="cp-note">{T("หรือไปที่ “คลังรูป” แตะเลือกรูปตามลำดับ แล้วกด “ตัดต่อ”")}</p>}
+          {clips.length ? <Cutter key="c" {...{ clips, setClips, map, media, url, o: p.o, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), sendMedia, setErr, onDrop: setUndo, onAdd: () => ask("cut") }} />
+            : <p className="cp-note">{T("หรือไปที่ “คลังรูป” แตะเลือกรูปตามลำดับ แล้วกด “ตัดคลิป”")}</p>}
         </>
       )}
+
+      {feed.slide && <div hidden={view !== "slide"}><SlideMaker feed={feed.slide} ask={() => ask("slide")} onSave={keepBlob} /></div>}
+      {feed.collage && <div hidden={view !== "collage"}><Collage feed={feed.collage} ask={() => ask("collage")} onSave={keepBlob} show={view === "collage"} /></div>}
+      {feed.cutout && <div hidden={view !== "cutout"}><Cutout feed={feed.cutout} ask={() => ask("cutout")} onSave={keepBlob} onGo={go} show={view === "cutout"} /></div>}
     </div>
   );
 }

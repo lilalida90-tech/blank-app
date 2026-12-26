@@ -61,7 +61,8 @@ function edge(cut, o, k) {
   return out;
 }
 
-export default function Cutout({ onGo }) {
+export default function Cutout({ onGo, feed, ask, onSave, show = true }) {
+  const pickNew = () => (ask ? ask() : fileIn.current.click());
   const [src, setSrc] = useState(null);       // { img, url, name }
   const [mode, setMode] = useState(STANDALONE ? "auto" : "lasso");  // auto | lasso | free | crop
   const [pts, setPts] = useState([]);
@@ -120,11 +121,22 @@ export default function Cutout({ onGo }) {
     const r = mode === "auto" ? makeMaskCut(src.img, mask.current, o) : makeCut(src.img, pts, o); if (!r) { p.width = 2; p.height = 2; return; } p.width = r.width; p.height = r.height; const g = p.getContext("2d"); g.clearRect(0, 0, p.width, p.height); g.drawImage(r, 0, 0);
   }, [src, pts, closed, o, mode, ver]);
 
-  const pick = async (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+  const pick = (e) => { const fl = [...(e.target.files || [])]; e.target.value = ""; addFiles(fl); };
+  const addFiles = async ([f]) => {
+    if (!f) return;
     setErr("");
     try { const r = await loadImg(f); if (src) URL.revokeObjectURL(src.url); const s = { ...r, name: f.name.replace(/\.[^.]+$/, "") }; job.current++; mask.current = null; hist.current = []; setAi(""); setSrc(s); setPts([]); setClosed(false); if (mode === "auto") auto(s); }
     catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
+  };
+  // รูปที่ส่งมาจากคลังรูปในหน้าตัดต่อ (ไม่ต้องเปิดไฟล์ซ้ำ)
+  const fed = useRef(0);
+  useEffect(() => { if (feed && feed.n !== fed.current) { fed.current = feed.n; addFiles(feed.files); } }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ออกจากหน้านี้แล้ว คืนหน่วยความจำของ AI (รูปและที่ตัดไว้ยังอยู่)
+  useEffect(() => { if (STANDALONE && !show && !ai) import("../lib/bgcut.js").then((m) => m.stopCut()); }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toLib = async () => {
+    setBusy(true); setErr("");
+    try { await onSave(await blob(), (src.name || "photo").slice(0, 40) + "-cut.png"); toast(T("เก็บเข้าคลังรูปแล้ว")); } catch (x) { setErr(T("เก็บไม่ได้ พื้นที่ในเครื่องอาจเต็ม")); }
+    setBusy(false);
   };
   const pos = (e) => { const r = cv.current.getBoundingClientRect(), iw = src.img.naturalWidth, ih = src.img.naturalHeight; return [Math.min(iw, Math.max(0, ((e.clientX - r.left) / r.width) * iw)), Math.min(ih, Math.max(0, ((e.clientY - r.top) / r.height) * ih))]; };
   const near = (a, b) => { const r = cv.current.getBoundingClientRect(); return Math.hypot((a[0] - b[0]) * r.width / src.img.naturalWidth, (a[1] - b[1]) * r.height / src.img.naturalHeight) < 20; };
@@ -167,7 +179,7 @@ export default function Cutout({ onGo }) {
       {!src ? (
         <div className="sm-empty">
           <p>{STANDALONE ? T("เลือกรูป แล้ว AI จะตัดพื้นหลังให้เลย ตัดได้ทั้งคน สัตว์ สิ่งของ และภาพวาด ใส่ขอบขาวแบบสติกเกอร์ได้ ทำทั้งหมดในเครื่องนี้") : T("เลือกรูปของเรา แล้วจิ้มหรือลากรอบตัวคน/วัตถุที่ต้องการเก็บไว้ เว็บจะตัดพื้นหลังออกเป็น PNG พื้นโปร่งใส ใส่ขอบขาวแบบสติกเกอร์ได้ ทำทั้งหมดในเครื่องนี้")}</p>
-          <button type="button" className="btn-ink" onClick={() => fileIn.current.click()}>{T("+ เลือกรูป")}</button>
+          <button type="button" className="btn-ink" onClick={pickNew}>{ask ? T("+ เลือกจากคลังรูป") : T("+ เลือกรูป")}</button>
           <p className="cp-note">{STANDALONE ? T("ครั้งแรกโหลด AI ราว 50 MB หลังจากนั้นใช้ได้เลย") : T("ตัดเองด้วยมือ ขอบจะไม่ละเอียดเท่าตัดอัตโนมัติด้วย AI ผมเส้นเล็ก ๆ ควรตัดในแอปอื่น")}</p>
         </div>
       ) : (
@@ -186,7 +198,7 @@ export default function Cutout({ onGo }) {
           <div className="cps-act">
             <button type="button" className="btn-pill sm" onClick={undo} disabled={mode === "auto" ? !hist.current.length : !pts.length}>{mode === "auto" ? T("ย้อนแปรง") : T("ย้อนจุดล่าสุด")}</button>
             <button type="button" className="btn-pill sm" onClick={() => (mode === "auto" ? auto() : reset())} disabled={mode === "auto" ? !!ai : !pts.length}>{mode === "auto" ? T("ให้ AI ตัดใหม่") : T("เริ่มรอบใหม่")}</button>
-            <button type="button" className="btn-pill sm" onClick={() => fileIn.current.click()}>{T("เปลี่ยนรูป")}</button>
+            <button type="button" className="btn-pill sm" onClick={pickNew}>{T("เปลี่ยนรูป")}</button>
           </div>
           <fieldset className="cl-sel"><legend>{T("ผลลัพธ์")}</legend>
             <div className="co-pv"><canvas ref={pv} /></div>
@@ -198,6 +210,7 @@ export default function Cutout({ onGo }) {
           </fieldset>
           <div className="cps-act sm-act">
             <button type="button" className="btn-ink" onClick={save} disabled={!ready || busy}>{T("บันทึก PNG")}</button>
+            {onSave && <button type="button" className="btn-pill" onClick={toLib} disabled={!ready || busy}>{T("เก็บเข้าคลังรูป")}</button>}
             <button type="button" className="btn-pill" onClick={() => keep(true)} disabled={!ready || busy}>{T("เก็บเป็นสติกเกอร์ แล้วไปตกแต่ง")}</button>
             <button type="button" className="btn-pill" onClick={() => keep(false)} disabled={!ready || busy}>{T("เก็บเป็นสติกเกอร์")}</button>
           </div>

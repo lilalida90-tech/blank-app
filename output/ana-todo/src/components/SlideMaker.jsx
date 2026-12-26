@@ -22,7 +22,8 @@ async function useMyFont(file) {
   await f.load(); document.fonts.add(f);
 }
 
-export default function SlideMaker() {
+export default function SlideMaker({ feed, ask, onSave }) {
+  const pickNew = () => (ask ? ask() : fileIn.current.click());
   const [o, setO] = useState(rd);
   const [slides, setSlides] = useState([]);
   const [cur, setCur] = useState(0);
@@ -46,8 +47,8 @@ export default function SlideMaker() {
     return () => { dead = true; };
   }, [s, o, hasFont]);
 
-  const add = async (e) => {
-    const fl = [...(e.target.files || [])]; e.target.value = "";
+  const add = (e) => { const fl = [...(e.target.files || [])]; e.target.value = ""; addFiles(fl); };
+  const addFiles = async (fl) => {
     if (!fl.length) return;
     setBusy(true); setErr("");
     try {
@@ -55,6 +56,14 @@ export default function SlideMaker() {
       for (const f of fl.slice(0, 20)) { const { img, url } = await loadImg(f); out.push({ id: uid(), name: f.name, img, url, title: "", pill: "", focus: 50, big: slides.length + out.length === 0 }); }
       setSlides((a) => [...a, ...out]); if (!slides.length) setCur(0); else setCur(slides.length);
     } catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
+    setBusy(false);
+  };
+  // รูปที่ส่งมาจากคลังรูปในหน้าตัดต่อ (ไม่ต้องเปิดไฟล์ซ้ำ)
+  const fed = useRef(0);
+  useEffect(() => { if (feed && feed.n !== fed.current) { fed.current = feed.n; addFiles(feed.files); } }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toLib = async () => {
+    setBusy(true); setErr("");
+    try { for (let i = 0; i < slides.length; i++) await onSave(await render(slides[i]), fname(slides[i], i)); toast(T("เก็บเข้าคลังรูปแล้ว")); } catch (x) { setErr(T("เก็บไม่ได้ พื้นที่ในเครื่องอาจเต็ม")); }
     setBusy(false);
   };
   const del = () => { URL.revokeObjectURL(s.url); const a = slides.filter((_, i) => i !== cur); setSlides(a); setCur(Math.max(0, cur - 1)); };
@@ -113,14 +122,14 @@ export default function SlideMaker() {
       {!slides.length ? (
         <div className="sm-empty">
           <p>{T("เลือกรูปท่องเที่ยวของเรา (เลือกได้หลายรูป) เว็บจะทำปกและสไลด์สไตล์ชื่อสถานที่ตัวใหญ่ + แคปซูล + เครดิตท้ายภาพ ให้บันทึกเป็นรูป 1080×1440")}</p>
-          <button type="button" className="btn-ink" onClick={() => fileIn.current.click()} disabled={busy}>{busy ? T("กำลังเปิดรูป…") : T("+ เลือกรูป")}</button>
+          <button type="button" className="btn-ink" onClick={pickNew} disabled={busy}>{busy ? T("กำลังเปิดรูป…") : ask ? T("+ เลือกจากคลังรูป") : T("+ เลือกรูป")}</button>
           <p className="cp-note">{T("รูปไม่ถูกอัปโหลด ทำทั้งหมดในเครื่องนี้")}</p>
         </div>
       ) : (
         <>
           <div className="sm-strip" data-lenis-prevent>
             {slides.map((x, i) => <button key={x.id} type="button" className={i === cur ? "on" : ""} aria-label={T("สไลด์ {a}", { a: i + 1 })} onClick={() => setCur(i)}><img src={x.url} alt="" /><b>{i + 1}</b></button>)}
-            <button type="button" className="add" onClick={() => fileIn.current.click()} aria-label={T("เพิ่มรูป")}>＋</button>
+            <button type="button" className="add" onClick={pickNew} aria-label={T("เพิ่มรูป")}>＋</button>
           </div>
           <div className="sm-main">
             <canvas ref={cv} className="sm-cv" role="img" aria-label={T("ตัวอย่างสไลด์")} />
@@ -147,6 +156,7 @@ export default function SlideMaker() {
           <div className="cps-act sm-act">
             <button type="button" className="btn-ink" onClick={() => save(false)} disabled={busy}>{T("บันทึกรูปนี้")}</button>
             {slides.length > 1 && <button type="button" className="btn-pill" onClick={() => save(true)} disabled={busy}>{T("บันทึกทั้งชุด ({a} รูป)", { a: slides.length })}</button>}
+            {onSave && <button type="button" className="btn-pill" onClick={toLib} disabled={busy}>{T("เก็บเข้าคลังรูป")}</button>}
             {typeof navigator !== "undefined" && navigator.canShare && <button type="button" className="btn-pill" onClick={() => share(slides.length > 1)} disabled={busy}>{T("แชร์ลงมือถือ")}</button>}
           </div>
         </>
