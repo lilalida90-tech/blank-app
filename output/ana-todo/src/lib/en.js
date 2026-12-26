@@ -2,6 +2,22 @@
 // DICT: ข้อความไทยตรงตัว -> อังกฤษ (รวมแม่แบบที่ใช้กับ T("... {a}", { a }))
 // PATTERNS: แม่แบบสำหรับข้อความที่สร้างในหมวดเดิม {n…} = ตัวเลข, ชื่ออื่น = ข้อความอะไรก็ได้
 export const DICT = {
+  "สลับ: เก็บพื้นหลัง ลบตัวแบบ": "Swap: keep the background, remove the subject",
+  "ให้ AI ตัดใหม่": "Run AI again",
+  "ย้อนแปรง": "Undo brush",
+  "ขนาดแปรง": "Brush size",
+  "เอากลับ": "Bring back",
+  "ลบเพิ่ม": "Erase more",
+  "แปรง": "Brush",
+  "กด “ให้ AI ตัดใหม่” เพื่อเริ่ม": "Press “Run AI again” to start",
+  "สีชมพูคือส่วนที่ตัดออก ใช้นิ้วระบายบนรูปเพื่อแก้ได้": "Pink is what gets removed. Paint on the photo to fix it",
+  "ครั้งแรกโหลด AI ราว 50 MB หลังจากนั้นใช้ได้เลย": "The first time downloads about 50 MB of AI. After that it's ready",
+  "เลือกรูป แล้ว AI จะตัดพื้นหลังให้เลย ตัดได้ทั้งคน สัตว์ สิ่งของ และภาพวาด ใส่ขอบขาวแบบสติกเกอร์ได้ ทำทั้งหมดในเครื่องนี้": "Pick a photo and AI removes the background. Works on people, animals, objects and drawings. Add a white sticker border too. All on this device",
+  "AI ตัดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่ หรือใช้จิ้มทีละจุดแทน": "AI cutout failed. Check your internet and retry, or tap points by hand",
+  "กำลังโหลด AI ครั้งแรก {a} / {b} MB": "First-time AI download {a} / {b} MB",
+  "AI กำลังตัดพื้นหลัง…": "AI is removing the background…",
+  "กำลังเตรียม AI…": "Getting AI ready…",
+  "✨ AI ตัดให้": "✨ AI cutout",
   // ---------- ตัดต่อคลิป ----------
   "แบบข้อความ": "Text style",
   "เอาช่วงที่ {a} ออก": "Remove scene {a}",
