@@ -2,6 +2,19 @@
 // DICT: ข้อความไทยตรงตัว -> อังกฤษ (รวมแม่แบบที่ใช้กับ T("... {a}", { a }))
 // PATTERNS: แม่แบบสำหรับข้อความที่สร้างในหมวดเดิม {n…} = ตัวเลข, ชื่ออื่น = ข้อความอะไรก็ได้
 export const DICT = {
+  "เลือกแล้ว {a} เอาไปทำ": "{a} selected. Use in",
+  "เอารูปที่เลือกไปทำ": "Use selected photos in",
+  "ใช้ {a} รูปนี้": "Use these {a}",
+  "กลับ": "Back",
+  "แตะเลือกรูปสำหรับ “{a}”": "Tap photos for “{a}”",
+  "แตะรูปที่จะตัดพื้นหลัง 1 รูป": "Tap one photo to cut out",
+  "ข้ามวิดีโอให้แล้ว หน้านี้ใช้ได้เฉพาะรูป": "Videos skipped. This tool works with photos only",
+  "หน้านี้ใช้ได้เฉพาะรูป ยังใช้วิดีโอไม่ได้": "This tool works with photos only, not video",
+  "ใส่ได้ไม่เกิน 12 รูป": "Up to 12 photos",
+  "เก็บเข้าคลังรูปแล้ว": "Kept in library",
+  "เก็บเข้าคลังรูป": "Keep in library",
+  "+ เลือกจากคลังรูป": "+ Pick from library",
+  "ตัดคลิป": "Cut clip",
   "สลับ: เก็บพื้นหลัง ลบตัวแบบ": "Swap: keep the background, remove the subject",
   "ให้ AI ตัดใหม่": "Run AI again",
   "ย้อนแปรง": "Undo brush",
@@ -110,7 +123,7 @@ export const DICT = {
   "ส่งรูปไปตัดต่อใน CapCut": "Send photos to CapCut",
   "ส่งไป CapCut": "Send to CapCut",
   "หยุดก่อน": "Pause",
-  "หรือไปที่ “คลังรูป” แตะเลือกรูปตามลำดับ แล้วกด “ตัดต่อ”": "Or open “Library”, tap photos in order, then press “Edit”",
+  "หรือไปที่ “คลังรูป” แตะเลือกรูปตามลำดับ แล้วกด “ตัดคลิป”": "Or open “Library”, tap photos in order, then press “Edit”",
   "หามีมใน Pinterest": "Find memes on Pinterest",
   "หามีมให้ช่วงนี้": "Find a meme for this scene",
   "หารูป": "Find photos",

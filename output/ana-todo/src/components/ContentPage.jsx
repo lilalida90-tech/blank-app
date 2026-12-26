@@ -47,7 +47,7 @@ export default function ContentPage() {
       </PageHead>
       <div className="lg-panel cp">
         <div className="cp-tabs" role="tablist">
-          {[["gallery", "คลังของฉัน"], ...(STANDALONE ? [["cut", "ตัดต่อคลิป"]] : []), ["slide", "ทำสไลด์"], ["collage", "ตกแต่งรูป"], ["cutout", "ตัดพื้นหลัง"], ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
+          {[["gallery", "คลังของฉัน"], ...(STANDALONE ? [["cut", "ตัดต่อคลิป"]] : [["slide", "ทำสไลด์"], ["collage", "ตกแต่งรูป"], ["cutout", "ตัดพื้นหลัง"]]), ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{T(l)}</button>
           ))}
         </div>

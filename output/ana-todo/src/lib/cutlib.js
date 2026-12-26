@@ -41,6 +41,9 @@ function videoInfo(blob) {
   });
 }
 
+// มีส่วนโปร่งใสไหม (รูปที่ตัดพื้นหลังแล้ว ห้ามแปลงเป็น JPG)
+function clear(img) { const g = fit(img, img.naturalWidth, img.naturalHeight, 96).getContext("2d"), c = g.canvas, d = g.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true; return false; }
+
 export async function makeMedia(file) {
   const fp = [file.name, file.size, file.lastModified].join("|");
   const base = { id: uid(), fp, name: file.name, added: Date.now(), taken: file.lastModified || 0, cat: "", lock: false, emb: null };
@@ -53,5 +56,5 @@ export async function makeMedia(file) {
   const thumb = await toBlob(fit(img, w, h, 360), "image/webp");
   // PNG/WebP เล็ก ๆ เก็บต้นฉบับ (มีมพื้นโปร่งใส) นอกนั้นย่อให้พอดีคลิป จะได้ไม่กินที่
   const keep = file.size < 3e6 && /png|webp|gif/.test(file.type);
-  return { ...base, kind: "image", blob: keep ? file : await toBlob(fit(img, w, h, 1920), "image/jpeg", 0.88), thumb, w, h, dur: 0 };
+  return { ...base, kind: "image", blob: keep ? file : await toBlob(fit(img, w, h, 1920), !/jpe?g/.test(file.type) && clear(img) ? "image/png" : "image/jpeg", 0.88), thumb, w, h, dur: 0 };
 }

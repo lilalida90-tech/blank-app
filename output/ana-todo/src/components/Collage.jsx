@@ -20,7 +20,7 @@ const loadImg = (file) => new Promise((res, rej) => { const u = URL.createObject
 const blobOf = (c, png) => new Promise((res) => c.toBlob((b) => res(b), png ? "image/png" : "image/jpeg", 0.92));
 const WHITE_LINE = ["sun", "star", "heart", "leaf", "spark", "cloud", "wave"];
 
-export default function Collage() {
+export default function Collage({ feed, ask, onSave, show = true }) {
   const [photos, setPhotos] = useState([]);
   const [o, setO] = useState({ size: "story", layout: "stack2", pal: "sky", grain: 25, bright: 0 });
   const [items, setItems] = useState([]);
@@ -56,13 +56,20 @@ export default function Collage() {
   };
   useEffect(() => { paint(); }, [photos, o, items, sel, focus, pal, stk, fonts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = async (e) => {
-    const fl = [...(e.target.files || [])]; e.target.value = ""; if (!fl.length) return;
+  const add = (e) => { const fl = [...(e.target.files || [])]; e.target.value = ""; addFiles(fl); };
+  const addFiles = async (fl) => {
+    if (!fl.length) return;
+    if (photos.length + fl.length > 12) toast(T("ใส่ได้ไม่เกิน 12 รูป"));
     setBusy(true); setErr("");
     try { const out = []; for (const f of fl.slice(0, 12 - photos.length)) { const { img, url } = await loadImg(f); out.push({ id: uid(), img, url }); } setPhotos((a) => [...a, ...out]); setFocus((a) => [...a, ...out.map(() => ({ x: 50, y: 50 }))]); }
     catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
     setBusy(false);
   };
+  // รูปที่ส่งมาจากคลังรูปในหน้าตัดต่อ (ไม่ต้องเปิดไฟล์ซ้ำ)
+  const fed = useRef(0);
+  useEffect(() => { if (feed && feed.n !== fed.current) { fed.current = feed.n; addFiles(feed.files); } }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // กลับมาหน้านี้: โหลดสติกเกอร์ที่เพิ่งตัดพื้นหลังไว้
+  useEffect(() => { if (!show) return; const l = stkList(); setMine(l); l.forEach((m) => { if (!stk[m.id]) loadStk(m.id); }); }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
   const rmPhoto = (i) => { URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
   const addSt = (kind) => { const it = { id: uid(), type: "st", kind, x: 0.5, y: 0.5, s: 150, rot: 0, color: pal.ac }; setItems((a) => [...a, it]); setSel(it.id); };
   const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45, cols: 3, rows: 3, asp: 1, gap: 2.5, rad: 18, frame: true, seed: 0 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
@@ -83,7 +90,7 @@ export default function Collage() {
   const undoAdd = () => { setItems((a) => a.slice(0, -1)); setSel(null); };
   const [clr, setClr] = useState(false);
   const clearAll = () => { if (!clr) { setClr(true); setTimeout(() => setClr(false), 3000); return; } setItems([]); setSel(null); setClr(false); };
-  useEffect(() => { const k = (e) => { if ((e.key === "Delete" || e.key === "Backspace") && sel && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) { e.preventDefault(); delSel(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }); // eslint-disable-line
+  useEffect(() => { const k = (e) => { if (show && (e.key === "Delete" || e.key === "Backspace") && sel && !/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) { e.preventDefault(); delSel(); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }); // eslint-disable-line
   const addMyFont = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; try { await addFont(f); setFonts(fontList()); toast(T("เพิ่มฟอนต์แล้ว")); } catch (x) { setErr(T("ใช้ไฟล์ฟอนต์นี้ไม่ได้ (รองรับ .ttf .otf .woff .woff2)")); } };
   const rmMyFont = async (id) => { await delFont(id); setFonts(fontList()); setItems((a) => a.map((i) => (i.font === "my:" + id ? { ...i, font: "prompt" } : i))); };
   const snap = () => ({ size: o.size, layout: o.layout, pal: o.pal, grain: o.grain, bright: o.bright, items: items.map(({ id, r, rh, img, ...r2 }) => r2) });
@@ -114,6 +121,11 @@ export default function Collage() {
     } catch (x) { setErr(T("บันทึกไม่ได้ในหน้านี้ ลองแชร์ หรือกดค้างที่รูปตัวอย่างแล้วเลือกบันทึกรูป")); }
     setBusy(false);
   };
+  const toLib = async () => {
+    setBusy(true); setErr("");
+    try { await onSave(await render(), fname()); toast(T("เก็บเข้าคลังรูปแล้ว")); } catch (x) { setErr(T("เก็บไม่ได้ พื้นที่ในเครื่องอาจเต็ม")); }
+    setBusy(false);
+  };
   const share = async () => {
     setBusy(true); setErr("");
     try { const f = new File([await render()], fname(), { type: o.layout === "clear" ? "image/png" : "image/jpeg" }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else setErr(T("เครื่องนี้แชร์ไฟล์ตรง ๆ ไม่ได้ ใช้ปุ่ม “บันทึกรูป” แทน")); }
@@ -129,7 +141,7 @@ export default function Collage() {
       <input ref={fontFile} type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={addMyFont} />
       <div className="sm-strip" data-lenis-prevent>
         {photos.map((x, i) => <button key={x.id} type="button" aria-label={T("เอารูปที่ {a} ออก", { a: i + 1 })} onClick={() => rmPhoto(i)}><img src={x.url} alt="" /><b>✕</b></button>)}
-        <button type="button" className="add" onClick={() => fileIn.current.click()} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
+        <button type="button" className="add" onClick={() => (ask ? ask() : fileIn.current.click())} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
       <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
       <div className="cl-tools" role="toolbar" aria-label={T("เครื่องมือจัดการชิ้นส่วน")}>
@@ -213,6 +225,7 @@ export default function Collage() {
       )}
       <div className="cps-act sm-act">
         <button type="button" className="btn-ink" onClick={save} disabled={busy}>{T("บันทึกรูปนี้")}</button>
+        {onSave && <button type="button" className="btn-pill" onClick={toLib} disabled={busy}>{T("เก็บเข้าคลังรูป")}</button>}
         {typeof navigator !== "undefined" && navigator.canShare && <button type="button" className="btn-pill" onClick={share} disabled={busy}>{T("แชร์ลงมือถือ")}</button>}
       </div>
       <p className="cp-note">{T("ตัดพื้นหลังรูป (สติกเกอร์ขอบขาว) และเอฟเฟกต์บิดภาพ ต้องใช้แอปอื่นช่วย แล้วนำรูปที่ได้มาใส่ที่นี่ได้")}</p>
