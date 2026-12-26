@@ -6,7 +6,7 @@ import "@fontsource/prompt/latin-700.css";
 import { toast, getCap } from "../lib/store.js";
 import { uid } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
-import { drawSlide, loadFonts, W, H } from "../lib/slide.js";
+import { drawSlide, knobs, loadFonts, W, H } from "../lib/slide.js";
 import { saveVideo, loadVideo, delVideo } from "../lib/clips.js";
 
 // เครื่องมือทำปกและสไลด์ท่องเที่ยว: เลือกรูป → พิมพ์หัวข้อ แคปซูล เครดิต → บันทึกเป็นภาพ 1080×1440
@@ -30,6 +30,10 @@ export default function SlideMaker({ feed, ask, onSave }) {
   const [hasFont, setHasFont] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [sel, setSel] = useState("");   // ข้อความที่จับอยู่: title | pill | credit
+  const [guide, setGuide] = useState(false);
+  const [undo, setUndo] = useState(null); // ข้อความที่เพิ่งลบ
+  const box = useRef({}), drag = useRef(null), hitRef = useRef(null);
   const cv = useRef(null), fileIn = useRef(null), fontIn = useRef(null);
   const s = slides[cur];
   const setS = (k, v) => setSlides((a) => a.map((x, i) => (i === cur ? { ...x, [k]: v } : x)));
@@ -38,14 +42,55 @@ export default function SlideMaker({ feed, ask, onSave }) {
   useEffect(() => { loadVideo("font:slide").then((b) => b && useMyFont(b).then(() => setHasFont(true)).catch(() => {})).catch(() => {}); }, []);
   useEffect(() => () => slides.forEach((x) => URL.revokeObjectURL(x.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const mk = (x) => ({ ...o, img: x.img, title: x.title, pill: x.pill, focus: x.focus, big: x.big, credit: x.noCredit ? "" : o.credit, at: { ...x.at, credit: o.atCredit } });
   // วาดใหม่ทุกครั้งที่ตัวเลือกเปลี่ยน
   useEffect(() => {
     if (!s || !cv.current) return;
     let dead = false;
-    const opt = { ...o, img: s.img, title: s.title, pill: s.pill, focus: s.focus, big: s.big };
-    loadFonts(opt).then(() => { if (!dead && cv.current) drawSlide(cv.current, opt); });
+    const opt = { ...mk(s), sel, guide };
+    if (drag.current) { box.current = drawSlide(cv.current, opt); return; } // ลากอยู่: วาดทันที ไม่รอฟอนต์
+    loadFonts(opt).then(() => { if (!dead && cv.current) box.current = drawSlide(cv.current, opt); });
     return () => { dead = true; };
-  }, [s, o, hasFont]);
+  }, [s, o, hasFont, sel, guide]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSel(""); }, [cur]);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 8000); return () => clearTimeout(t); }, [undo]);
+
+  // ---------- ลากข้อความบนภาพ ----------
+  const NAMES = { title: "หัวข้อ", pill: "แคปซูล", credit: "เครดิต" };
+  const place = (k, v) => (k === "credit" ? setG("atCredit", v) : setSlides((a) => a.map((x, i) => (i === cur ? { ...x, at: { ...x.at, [k]: v } } : x))));
+  const pt = (e) => { const r = cv.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
+  const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const hit = (p) => {
+    const b = box.current, on = sel && b[sel];
+    if (on) { const n = knobs(on), dx = far(p, n.x), dz = far(p, n.z); if (Math.min(dx, dz) < 74) return [sel, dx < dz ? "x" : "z"]; }
+    const k = [sel, "title", "pill", "credit"].find((n) => n && b[n] && Math.abs(p[0] - b[n].x) < b[n].w / 2 + 24 && Math.abs(p[1] - b[n].y) < Math.max(b[n].h / 2, 50) + 14);
+    return k ? [k, "move"] : null;
+  };
+  hitRef.current = (t) => hit(pt(t));
+  // แตะโดนข้อความ = ลากข้อความ · แตะที่ว่าง = เลื่อนหน้าได้ตามปกติ
+  const has = !!s;
+  useEffect(() => { const c = cv.current; if (!c) return; const f = (e) => { if (e.touches.length === 1 && hitRef.current(e.touches[0])) e.preventDefault(); }; c.addEventListener("touchstart", f, { passive: false }); return () => c.removeEventListener("touchstart", f); }, [has]);
+  const wipe = (k) => {
+    setUndo({ k, id: s.id, v: k === "credit" ? s.noCredit : s[k] }); setSel("");
+    if (k === "credit") setS("noCredit", true); else setS(k, "");
+  };
+  const down = (e) => {
+    const p = pt(e), h = hit(p); if (!h) { setSel(""); return; }
+    const [k, how] = h; if (how === "x") { wipe(k); return; }
+    const b = box.current[k], now = (k === "credit" ? o.atCredit : (s.at || {})[k]) || { x: b.x / W, y: b.y / H, k: 1 };
+    setSel(k); drag.current = { k, how, p, now, d: Math.max(30, far(p, [b.x, b.y])) }; cv.current.setPointerCapture(e.pointerId);
+  };
+  const move = (e) => {
+    const d = drag.current; if (!d) return; const p = pt(e);
+    if (d.how === "z") { place(d.k, { ...d.now, k: Math.min(4, Math.max(0.35, (d.now.k * far(p, [d.now.x * W, d.now.y * H])) / d.d)) }); return; }
+    if (!d.on && far(p, d.p) < 8) return; d.on = true;
+    let x = Math.min(1, Math.max(0, d.now.x + (p[0] - d.p[0]) / W)); const mid = Math.abs(x - 0.5) < 0.018; if (mid) x = 0.5;
+    setGuide(mid); place(d.k, { ...d.now, x, y: Math.min(0.98, Math.max(0.02, d.now.y + (p[1] - d.p[1]) / H)) });
+  };
+  const up = () => { drag.current = null; setGuide(false); };
+  const moved = s && (o.atCredit || Object.values(s.at || {}).some(Boolean));
+  const resetAt = () => { setS("at", {}); setG("atCredit", null); setSel(""); };
+  const atAll = () => { setSlides((a) => a.map((x) => ({ ...x, at: { ...s.at } }))); toast(T("ใช้ตำแหน่งนี้ทุกสไลด์แล้ว")); };
 
   const add = (e) => { const fl = [...(e.target.files || [])]; e.target.value = ""; addFiles(fl); };
   const addFiles = async (fl) => {
@@ -76,7 +121,7 @@ export default function SlideMaker({ feed, ask, onSave }) {
 
   const render = async (x) => {
     const c = document.createElement("canvas");
-    const opt = { ...o, img: x.img, title: x.title, pill: x.pill, focus: x.focus, big: x.big };
+    const opt = mk(x);
     await loadFonts(opt); drawSlide(c, opt);
     return blobOf(c);
   };
@@ -107,7 +152,7 @@ export default function SlideMaker({ feed, ask, onSave }) {
     setBusy(false);
   };
 
-  const sel = (k) => (
+  const fontSel = (k) => (
     <select value={o[k]} onChange={(e) => setG(k, e.target.value)}>
       <option value="prompt">{T("ฟอนต์หนาเรียบ (Prompt)")}</option>
       <option value="web">{T("ฟอนต์ลายมือของเว็บ")}</option>
@@ -132,19 +177,25 @@ export default function SlideMaker({ feed, ask, onSave }) {
             <button type="button" className="add" onClick={pickNew} aria-label={T("เพิ่มรูป")}>＋</button>
           </div>
           <div className="sm-main">
-            <canvas ref={cv} className="sm-cv" role="img" aria-label={T("ตัวอย่างสไลด์")} />
+            <div className="sl-pv">
+              <canvas ref={cv} className="sm-cv" role="img" aria-label={T("ตัวอย่างสไลด์")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+              {undo && undo.id === s.id ? <p className="cu-undo" role="status"><span>{T("ลบ{a}แล้ว", { a: T(NAMES[undo.k]) })}</span><button type="button" className="btn-pill sm" onClick={() => { setS(undo.k === "credit" ? "noCredit" : undo.k, undo.v); setUndo(null); }}>{T("เลิกทำ")}</button></p>
+                : <p className="cp-note">{sel ? T("ลากเพื่อย้าย · จุดเขียวย่อ/ขยาย · กด ✕ เพื่อลบ") : T("แตะข้อความบนภาพเพื่อย้าย ย่อ/ขยาย หรือลบ")}</p>}
+              {moved && <div className="cl-chips"><button type="button" onClick={resetAt}>{T("กลับตำแหน่งเดิม")}</button>{slides.length > 1 && <button type="button" onClick={atAll}>{T("ใช้ตำแหน่งนี้ทุกสไลด์")}</button>}</div>}
+            </div>
             <div className="sm-f">
               <label>{T("หัวข้อ (ชื่อสถานที่)")}<input value={s.title} onChange={(e) => setS("title", e.target.value)} placeholder={T("เช่น น้ำตกเขาชะเมา")} /></label>
               <label>{T("แคปซูลข้อความ")}<input value={s.pill} onChange={(e) => setS("pill", e.target.value)} placeholder={T("เช่น ตำบล · อำเภอ · จังหวัด")} /></label>
               <label>{T("เลื่อนตำแหน่งภาพขึ้น-ลง")}<input type="range" min="0" max="100" value={s.focus} onChange={(e) => setS("focus", +e.target.value)} /></label>
               <label className="ck"><input type="checkbox" checked={s.big} onChange={(e) => setS("big", e.target.checked)} /> {T("หัวข้อใหญ่พิเศษ (สำหรับปก)")}</label>
+              <label className="ck"><input type="checkbox" checked={!s.noCredit} onChange={(e) => setS("noCredit", !e.target.checked)} /> {T("แสดงเครดิตในสไลด์นี้")}</label>
               <button type="button" className="btn-pill sm" onClick={del}>{T("เอาสไลด์นี้ออก")}</button>
               <fieldset><legend>{T("ใช้กับทุกสไลด์")}</legend>
                 <label>{T("เครดิตท้ายภาพ")}<input value={o.credit} onChange={(e) => setG("credit", e.target.value)} /></label>
                 <label>{T("ระยะห่างตัวอักษรเครดิต")}<input type="range" min="0" max="40" value={o.gap} onChange={(e) => setG("gap", +e.target.value)} /></label>
                 <label>{T("ตำแหน่งข้อความ")}<select value={o.pos} onChange={(e) => setG("pos", e.target.value)}><option value="top">{T("บนภาพ")}</option><option value="bottom">{T("ล่างภาพ")}</option></select></label>
-                <label>{T("ฟอนต์หัวข้อ")}{sel("fontT")}</label>
-                <label>{T("ฟอนต์เครดิต")}{sel("fontC")}</label>
+                <label>{T("ฟอนต์หัวข้อ")}{fontSel("fontT")}</label>
+                <label>{T("ฟอนต์เครดิต")}{fontSel("fontC")}</label>
                 <label className="ck"><input type="checkbox" checked={o.pin} onChange={(e) => setG("pin", e.target.checked)} /> {T("แสดงไอคอนหมุดในแคปซูล")}</label>
                 <div className="cps-act">
                   <button type="button" className="btn-pill sm" onClick={() => fontIn.current.click()}>{T("+ นำเข้าฟอนต์ของฉัน")}</button>

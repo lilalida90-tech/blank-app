@@ -2,6 +2,21 @@
 // DICT: ข้อความไทยตรงตัว -> อังกฤษ (รวมแม่แบบที่ใช้กับ T("... {a}", { a }))
 // PATTERNS: แม่แบบสำหรับข้อความที่สร้างในหมวดเดิม {n…} = ตัวเลข, ชื่ออื่น = ข้อความอะไรก็ได้
 export const DICT = {
+  "สลับตำแหน่งรูป": "Swap photo order",
+  "แตะรูปบนภาพตัวอย่างเพื่อเลือก แล้วลากขยับได้ ถ้าลากไม่ไปให้ซูมก่อน": "Tap a photo in the preview to pick it, then drag to move it. If it won't move, zoom in first",
+  "ปรับรูปที่ {a}": "Adjust photo {a}",
+  "3 แถบลอยบนภาพ": "3 floating strips",
+  "สลับช่องกลาง 2 รูป": "Swapped squares (2)",
+  "แสดงเครดิตในสไลด์นี้": "Show credit on this slide",
+  "ใช้ตำแหน่งนี้ทุกสไลด์แล้ว": "Position applied to all slides",
+  "ใช้ตำแหน่งนี้ทุกสไลด์": "Use this position on all slides",
+  "กลับตำแหน่งเดิม": "Reset position",
+  "แตะข้อความบนภาพเพื่อย้าย ย่อ/ขยาย หรือลบ": "Tap text on the photo to move, resize or remove it",
+  "ลากเพื่อย้าย · จุดเขียวย่อ/ขยาย · กด ✕ เพื่อลบ": "Drag to move · green dot resizes · ✕ removes",
+  "ลบ{a}แล้ว": "Removed the {a}",
+  "เครดิต": "credit",
+  "แคปซูล": "capsule",
+  "หัวข้อ": "title",
   "เลือกแล้ว {a} เอาไปทำ": "{a} selected. Use in",
   "เอารูปที่เลือกไปทำ": "Use selected photos in",
   "ใช้ {a} รูปนี้": "Use these {a}",

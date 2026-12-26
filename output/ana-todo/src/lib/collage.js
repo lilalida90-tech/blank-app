@@ -8,6 +8,8 @@ export const LAYOUTS = [
   { k: "circle", t: "วงกลม + ข้อความสตอรี่", n: 1 },
   { k: "tiles", t: "สลับช่องหมากรุก (ฟ้า/พื้นน้ำ)", n: 2 },
   { k: "strip3", t: "3 ช่องตั้งต่อกัน (ไม่มีขอบ)", n: 3 },
+  { k: "swap", t: "สลับช่องกลาง 2 รูป", n: 2 },
+  { k: "bars", t: "3 แถบลอยบนภาพ", n: 4 },
   { k: "clear", t: "เฉพาะข้อความ (พื้นโปร่งใส)", n: 0 }
 ];
 export const PALETTES = [
@@ -95,8 +97,8 @@ export function drawSticker(g, kind, s, color) {
   g.restore();
 }
 
-const cover = (g, img, x, y, w, h, fx = 50, fy = 50) => {
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+const cover = (g, img, x, y, w, h, fx = 50, fy = 50, fz = 1) => {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(w / iw, h / ih) * fz, dw = iw * k, dh = ih * k;
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
   g.drawImage(img, x - (dw - w) * (fx / 100), y - (dh - h) * (fy / 100), dw, dh); g.restore();
 };
@@ -109,11 +111,11 @@ function frame(g, img, cx, cy, w, h, rot, o) {
   g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 36; g.shadowOffsetY = 14;
   if (o.polaroid) {
     const pad = w * 0.05, bot = h * 0.2; g.fillStyle = "#fffdf8"; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = "transparent";
-    if (img) cover(g, img, -w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad - bot, o.fx, o.fy);
+    if (img) cover(g, img, -w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad - bot, o.fx, o.fy, o.fz);
     else { g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(-w / 2 + pad, -h / 2 + pad, w - pad * 2, h - pad - bot); }
   } else {
     g.fillStyle = "#fff"; g.fillRect(-w / 2 - (o.border || 0), -h / 2 - (o.border || 0), w + (o.border || 0) * 2, h + (o.border || 0) * 2); g.shadowColor = "transparent";
-    if (img) cover(g, img, -w / 2, -h / 2, w, h, o.fx, o.fy); else { g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(-w / 2, -h / 2, w, h); }
+    if (img) cover(g, img, -w / 2, -h / 2, w, h, o.fx, o.fy, o.fz); else { g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(-w / 2, -h / 2, w, h); }
   }
   g.restore();
 }
@@ -129,6 +131,22 @@ const noise = () => {
 export const fontOf = (f) => (typeof f === "string" && f.startsWith("my:") ? `"MyFont_${f.slice(3)}", "Prompt", sans-serif` : FONTS[f] || FONTS.prompt);
 export const FONTS = { prompt: '"Prompt", sans-serif', web: '"Mashmellow", "Itim", sans-serif', mine: '"MySlideFont", "Prompt", sans-serif' };
 
+const barBoxes = (W, H) => { const w = W * (H / W > 1.5 ? 0.76 : 0.64), h = w / 2.7, gap = h * 0.17, y0 = (H - h * 3 - gap * 2) / 2; return [0, 1, 2].map((i) => [(W - w) / 2, y0 + i * (h + gap), w, h]); };
+// รูปที่อยู่ตรงจุด x,y ของแต่ละเลย์เอาต์ → { i, w, h } (ไว้ลากขยับรูปบนภาพ) · เลย์เอาต์ที่หมุนกรอบใช้กรอบประมาณ
+export function photoAt(o, n, x, y) {
+  const [W, H] = SIZES[o.size] || SIZES.story, L = o.layout, r = (i, w, h) => (n ? { i: i % n, w, h } : null);
+  if (L === "swap") { const hh = H / 2, q = Math.min(W, hh) * 0.42, b = y >= hh ? 1 : 0, inQ = Math.abs(x - W / 2) < q / 2 && Math.abs((y % hh) - hh * 0.48) < q / 2; return r(inQ ? 1 - b : b, W, hh); }
+  if (L === "bars") { const k = barBoxes(W, H).findIndex(([a, b, w, h]) => x >= a && x <= a + w && y >= b && y <= b + h); if (k < 0) return r(0, W, H); const b = barBoxes(W, H)[k]; return r(k + 1, b[2], b[3]); }
+  if (L === "full") return r(0, W, H);
+  if (L === "strip3") return r(Math.min(2, Math.floor((y / H) * 3)), W, H / 3);
+  if (L === "tiles") return r(y >= H / 2 ? 1 : 0, W, H / 2);
+  if (L === "stack2") return r(y >= H / 2 ? 1 : 0, W * 0.78, H * 0.395);
+  if (L === "stack3") return r(Math.min(2, Math.floor((y / H) * 3)), W * 0.76, H * 0.3);
+  if (L === "polaroid") { const w = Math.min(W * 0.54, (H * 0.34) / 1.18); return r(Math.min(2, Math.floor((y / H) * 3)), w * 0.9, w * 0.89); }
+  if (L === "circle") return r(0, W * 0.8, W * 0.8);
+  return null;
+}
+
 // o: { size, layout, bg, ac, imgs:[Image], focus:[{x,y}], grain, bright, items:[{id,type:'st'|'tx',kind,text,x,y,s,rot,color,font}] }
 export function drawCollage(canvas, o) {
   const [W, H] = SIZES[o.size] || SIZES.story;
@@ -142,31 +160,40 @@ export function drawCollage(canvas, o) {
   const s = H / 1920, u = W / 1080;
   const L = o.layout;
   if (L === "full") {
-    if (im(0)) cover(g, im(0), 0, 0, W, H, fo(0).x, fo(0).y);
+    if (im(0)) cover(g, im(0), 0, 0, W, H, fo(0).x, fo(0).y, fo(0).z);
   } else if (L === "stack2") {
     const m = H * 0.07, h = (H - m * 3) / 2, w = W * 0.78;
-    frame(g, im(0), W * 0.46, m + h / 2, w, h, -2, { fx: fo(0).x, fy: fo(0).y, back: { c: o.ac, dx: 34 * u, dy: 34 * s, rot: 0 } });
-    frame(g, im(1), W * 0.54, m * 2 + h * 1.5, w, h, 2, { fx: fo(1).x, fy: fo(1).y, back: { c: o.ac, dx: -34 * u, dy: 34 * s, rot: 0 } });
+    frame(g, im(0), W * 0.46, m + h / 2, w, h, -2, { fx: fo(0).x, fy: fo(0).y, fz: fo(0).z, back: { c: o.ac, dx: 34 * u, dy: 34 * s, rot: 0 } });
+    frame(g, im(1), W * 0.54, m * 2 + h * 1.5, w, h, 2, { fx: fo(1).x, fy: fo(1).y, fz: fo(1).z, back: { c: o.ac, dx: -34 * u, dy: 34 * s, rot: 0 } });
   } else if (L === "stack3") {
     const h = H * 0.3, w = W * 0.76;
-    [[0.4, -2, 0.17], [0.6, 2, 0.5], [0.42, -1.5, 0.83]].forEach(([x, r, y], i) => frame(g, im(i), W * x, H * y, w, h, r, { fx: fo(i).x, fy: fo(i).y, border: 10, back: i === 1 ? { c: o.ac, dx: 28 * u, dy: 28 * s, rot: 0 } : null }));
+    [[0.4, -2, 0.17], [0.6, 2, 0.5], [0.42, -1.5, 0.83]].forEach(([x, r, y], i) => frame(g, im(i), W * x, H * y, w, h, r, { fx: fo(i).x, fy: fo(i).y, fz: fo(i).z, border: 10, back: i === 1 ? { c: o.ac, dx: 28 * u, dy: 28 * s, rot: 0 } : null }));
   } else if (L === "polaroid") {
     const w = Math.min(W * 0.54, (H * 0.34) / 1.18), h = w * 1.18;
-    [[0.37, 0.21, -6], [0.63, 0.5, 5], [0.39, 0.79, -3]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { polaroid: true, fx: fo(i).x, fy: fo(i).y }));
+    [[0.37, 0.21, -6], [0.63, 0.5, 5], [0.39, 0.79, -3]].forEach(([x, y, r], i) => frame(g, im(i), W * x, H * y, w, h, r, { polaroid: true, fx: fo(i).x, fy: fo(i).y, fz: fo(i).z }));
   } else if (L === "circle") {
     const r = W * 0.4, cx = W / 2, cy = H * 0.4;
     g.strokeStyle = o.ac; g.lineWidth = 6 * u; g.beginPath(); g.arc(cx, cy, r + 40 * u, 0, 7); g.stroke();
     g.fillStyle = o.ac; g.beginPath(); g.arc(cx + 26 * u, cy + 26 * u, r + 8 * u, 0, 7); g.fill();
     g.save(); g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 36; g.shadowOffsetY = 12; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore();
-    g.save(); g.beginPath(); g.arc(cx, cy, r - 12 * u, 0, 7); g.clip(); if (im(0)) cover(g, im(0), cx - r, cy - r, r * 2, r * 2, fo(0).x, fo(0).y); g.restore();
-    if (o.imgs.length > 1) { const r2 = W * 0.17, x2 = cx + W * 0.27, y2 = cy + r * 0.92; g.save(); g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 24; g.beginPath(); g.arc(x2, y2, r2 + 9 * u, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore(); g.save(); g.beginPath(); g.arc(x2, y2, r2, 0, 7); g.clip(); cover(g, im(1), x2 - r2, y2 - r2, r2 * 2, r2 * 2, fo(1).x, fo(1).y); g.restore(); }
+    g.save(); g.beginPath(); g.arc(cx, cy, r - 12 * u, 0, 7); g.clip(); if (im(0)) cover(g, im(0), cx - r, cy - r, r * 2, r * 2, fo(0).x, fo(0).y, fo(0).z); g.restore();
+    if (o.imgs.length > 1) { const r2 = W * 0.17, x2 = cx + W * 0.27, y2 = cy + r * 0.92; g.save(); g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 24; g.beginPath(); g.arc(x2, y2, r2 + 9 * u, 0, 7); g.fillStyle = "#fff"; g.fill(); g.restore(); g.save(); g.beginPath(); g.arc(x2, y2, r2, 0, 7); g.clip(); cover(g, im(1), x2 - r2, y2 - r2, r2 * 2, r2 * 2, fo(1).x, fo(1).y, fo(1).z); g.restore(); }
   } else if (L === "strip3") {
     const ph = H / 3;
-    for (let i = 0; i < 3; i++) { const fy = o.imgs.length < 3 ? [15, 50, 85][i] : fo(i).y; if (im(i)) cover(g, im(i), 0, i * ph, W, ph + 1, fo(i).x, fy); else { g.fillStyle = i % 2 ? o.ac : "rgba(0,0,0,.1)"; g.fillRect(0, i * ph, W, ph + 1); } }
+    for (let i = 0; i < 3; i++) { const fy = o.imgs.length < 3 ? [15, 50, 85][i] : fo(i).y; if (im(i)) cover(g, im(i), 0, i * ph, W, ph + 1, fo(i).x, fy, fo(i).z); else { g.fillStyle = i % 2 ? o.ac : "rgba(0,0,0,.1)"; g.fillRect(0, i * ph, W, ph + 1); } }
+  } else if (L === "swap") {
+    // บน = รูป 1 · ล่าง = รูป 2 · ช่องกลางสลับกันตรงตำแหน่งเดิม เส้นในภาพจึงต่อกันได้
+    const hh = H / 2, q = Math.min(W, hh) * 0.42, qx = (W - q) / 2, qy = hh * 0.48 - q / 2, one = o.imgs.length < 2;
+    const put = (i, y) => { if (im(i)) cover(g, im(i), 0, y, W, hh + 1, fo(i).x, one ? [15, 85][i] : fo(i).y, fo(i).z); else { g.fillStyle = i ? "rgba(0,0,0,.24)" : "rgba(0,0,0,.1)"; g.fillRect(0, y, W, hh + 1); } };
+    put(0, 0); put(1, hh);
+    [[1, 0], [0, hh]].forEach(([i, y]) => { g.save(); g.beginPath(); g.rect(qx, y + qy, q, q); g.clip(); if (!im(i)) { g.fillStyle = o.bg; g.fillRect(qx, y + qy, q, q); } put(i, y); g.restore(); });
+  } else if (L === "bars") {
+    if (im(0)) cover(g, im(0), 0, 0, W, H, fo(0).x, fo(0).y, fo(0).z);
+    barBoxes(W, H).forEach(([x, y, w, h], n) => { const i = n + 1, few = o.imgs.length < 4; if (im(i)) cover(g, im(i), x, y, w, h, fo(i).x, few ? [20, 50, 80][n] : fo(i).y, fo(i).z); else { g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x, y, w, h); } });
   } else if (L === "tiles") {
     const hh = H / 2, sd = W * 0.62, t = sd / 2, x0 = (W - sd) / 2, y0 = (H - sd) / 2, two = o.imgs.length < 2;
-    const A = (x, y, w2, h2) => { if (im(0)) cover(g, im(0), x, y, w2, h2, fo(0).x, two ? 20 : fo(0).y); else { g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x, y, w2, h2); } };
-    const B = (x, y, w2, h2) => { const k = two ? 0 : 1; if (im(k)) cover(g, im(k), x, y, w2, h2, fo(k).x, two ? 80 : fo(k).y); else { g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(x, y, w2, h2); } };
+    const A = (x, y, w2, h2) => { if (im(0)) cover(g, im(0), x, y, w2, h2, fo(0).x, two ? 20 : fo(0).y, fo(0).z); else { g.fillStyle = "rgba(0,0,0,.12)"; g.fillRect(x, y, w2, h2); } };
+    const B = (x, y, w2, h2) => { const k = two ? 0 : 1; if (im(k)) cover(g, im(k), x, y, w2, h2, fo(k).x, two ? 80 : fo(k).y, fo(k).z); else { g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(x, y, w2, h2); } };
     A(0, 0, W, hh); B(0, hh, W, hh + 1);
     for (let r2 = 0; r2 < 2; r2++) for (let c2 = 0; c2 < 2; c2++) {
       if ((r2 + c2) % 2) continue;

@@ -4,7 +4,7 @@ import "@fontsource/prompt/latin-700.css";
 import { toast, getCap } from "../lib/store.js";
 import { uid } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
-import { drawCollage, LAYOUTS, PALETTES, STICKERS, SIZES } from "../lib/collage.js";
+import { drawCollage, photoAt, LAYOUTS, PALETTES, STICKERS, SIZES } from "../lib/collage.js";
 import { loadVideo } from "../lib/clips.js";
 import { fontList, loadMyFonts, addFont, delFont, stkList, stkImage, addStk, delStk, tplList, saveTpls } from "../lib/myassets.js";
 
@@ -26,6 +26,7 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   const [items, setItems] = useState([]);
   const [sel, setSel] = useState(null);
   const [focus, setFocus] = useState([]);
+  const [pi, setPi] = useState(0); // รูปที่กำลังปรับ
   const [hasFont, setHasFont] = useState(false);
   const [fonts, setFonts] = useState(fontList);
   const [mine, setMine] = useState(stkList);
@@ -70,7 +71,7 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   useEffect(() => { if (feed && feed.n !== fed.current) { fed.current = feed.n; addFiles(feed.files); } }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
   // กลับมาหน้านี้: โหลดสติกเกอร์ที่เพิ่งตัดพื้นหลังไว้
   useEffect(() => { if (!show) return; const l = stkList(); setMine(l); l.forEach((m) => { if (!stk[m.id]) loadStk(m.id); }); }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rmPhoto = (i) => { URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
+  const rmPhoto = (i) => { setPi(0); URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
   const addSt = (kind) => { const it = { id: uid(), type: "st", kind, x: 0.5, y: 0.5, s: 150, rot: 0, color: pal.ac }; setItems((a) => [...a, it]); setSel(it.id); };
   const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45, cols: 3, rows: 3, asp: 1, gap: 2.5, rad: 18, frame: true, seed: 0 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
   const addTx = () => { const it = { id: uid(), type: "tx", text: T("พิมพ์ข้อความ"), x: 0.5, y: 0.82, s: 160, rot: 0, color: "#ffffff", stroke: "#1c2a22", font: "prompt" }; setItems((a) => [...a, it]); setSel(it.id); };
@@ -106,9 +107,17 @@ export default function Collage({ feed, ask, onSave, show = true }) {
       const sx = cur.x * p.W - rw * Math.sin(-a) * 0 + (rw * Math.cos(a) - rh * Math.sin(a)), sy = cur.y * p.H + (rw * Math.sin(a) + rh * Math.cos(a));
       if (Math.hypot(p.x - sx, p.y - sy) < 60 * (p.W / 1080)) { drag.current = { id: cur.id, mode: "scale", d0: Math.max(20, Math.hypot(p.x - cur.x * p.W, p.y - cur.y * p.H)), s0: cur.s }; cv.current.setPointerCapture(e.pointerId); return; } }
     const hit = [...items].reverse().find((i) => { const dx = p.x - i.x * p.W, dy = p.y - i.y * p.H; return Math.abs(dx) <= (i.r || 80) && Math.abs(dy) <= (i.type !== "st" ? (i.rh || 80) + 20 : i.r || 80); });
-    if (hit) { setSel(hit.id); drag.current = { id: hit.id, dx: hit.x - p.x / p.W, dy: hit.y - p.y / p.H }; cv.current.setPointerCapture(e.pointerId); } else setSel(null);
+    if (hit) { setSel(hit.id); drag.current = { id: hit.id, dx: hit.x - p.x / p.W, dy: hit.y - p.y / p.H }; cv.current.setPointerCapture(e.pointerId); }
+    else {
+      setSel(null);
+      // ลากที่ตัวรูป = ขยับรูปในช่อง
+      const c = photoAt(o, photos.length, p.x, p.y); if (!c) return;
+      const im = photos[c.i].img, f = { x: 50, y: 50, z: 1, ...focus[c.i] }, k = Math.max(c.w / im.naturalWidth, c.h / im.naturalHeight) * f.z;
+      setPi(c.i); drag.current = { mode: "photo", i: c.i, p, f, sx: im.naturalWidth * k - c.w, sy: im.naturalHeight * k - c.h }; cv.current.setPointerCapture(e.pointerId);
+    }
   };
-  const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; if (d.mode === "scale") { const k = Math.hypot(p.x - items.find((i) => i.id === d.id).x * p.W, p.y - items.find((i) => i.id === d.id).y * p.H) / d.d0; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, s: Math.round(Math.min(900, Math.max(30, d.s0 * k))) } : i))); return; } setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
+  const setF = (i, v) => setFocus((a) => photos.map((_, j) => ({ x: 50, y: 50, z: 1, ...a[j], ...(j === i ? v : {}) })));
+  const move = (e) => { if (!drag.current) return; const p = pt(e), d = drag.current; if (d.mode === "photo") { const go = (v, m, s) => (s > 1 ? Math.min(100, Math.max(0, v - (m / s) * 100)) : v); setF(d.i, { x: go(d.f.x, p.x - d.p.x, d.sx), y: go(d.f.y, p.y - d.p.y, d.sy) }); return; } if (d.mode === "scale") { const k = Math.hypot(p.x - items.find((i) => i.id === d.id).x * p.W, p.y - items.find((i) => i.id === d.id).y * p.H) / d.d0; setItems((a) => a.map((i) => (i.id === d.id ? { ...i, s: Math.round(Math.min(900, Math.max(30, d.s0 * k))) } : i))); return; } setItems((a) => a.map((i) => (i.id === d.id ? { ...i, x: Math.min(1, Math.max(0, p.x / p.W + d.dx)), y: Math.min(1, Math.max(0, p.y / p.H + d.dy)) } : i))); };
   const up = () => { drag.current = null; };
 
   const render = async () => { const c = document.createElement("canvas"); await paint(c, true); return blobOf(c, o.layout === "clear"); };
@@ -172,7 +181,13 @@ export default function Collage({ feed, ask, onSave, show = true }) {
           </div>
           <label>{T("เกรนฟิล์ม")}<input type="range" min="0" max="100" value={o.grain} onChange={(e) => set("grain", +e.target.value)} /></label>
           <label>{T("สว่าง / มืด")}<input type="range" min="-40" max="40" value={o.bright} onChange={(e) => set("bright", +e.target.value)} /></label>
-          {photos.length > 0 && <label>{T("เลื่อนรูปที่ 1 ซ้าย-ขวา")}<input type="range" min="0" max="100" value={(focus[0] || { x: 50 }).x} onChange={(e) => setFocus((a) => a.map((f, i) => (i === 0 ? { ...f, x: +e.target.value } : f)))} /></label>}
+          {photos.length > 0 && o.layout !== "clear" && (
+            <fieldset><legend>{T("ปรับรูปที่ {a}", { a: Math.min(pi, photos.length - 1) + 1 })}</legend>
+              <p className="cp-note" style={{ margin: 0 }}>{T("แตะรูปบนภาพตัวอย่างเพื่อเลือก แล้วลากขยับได้ ถ้าลากไม่ไปให้ซูมก่อน")}</p>
+              <label>{T("ซูม")}<input type="range" min="1" max="3" step="0.05" value={(focus[pi] && focus[pi].z) || 1} onChange={(e) => setF(pi, { z: +e.target.value })} /></label>
+              {photos.length > 1 && <button type="button" className="btn-pill sm" onClick={() => { setPhotos((a) => [...a.slice(1), a[0]]); setFocus((a) => [...a.slice(1), a[0]]); }}>{T("สลับตำแหน่งรูป")}</button>}
+            </fieldset>
+          )}
         </div>
       </div>
       <h4>{T("สติกเกอร์และข้อความ")}</h4>
