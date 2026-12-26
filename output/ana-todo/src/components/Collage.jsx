@@ -73,6 +73,17 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   useEffect(() => { if (feed && feed.n !== fed.current) { fed.current = feed.n; addFiles(feed.files); } }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
   // กลับมาหน้านี้: โหลดสติกเกอร์ที่เพิ่งตัดพื้นหลังไว้
   useEffect(() => { if (!show) return; const l = stkList(); setMine(l); l.forEach((m) => { if (!stk[m.id]) loadStk(m.id); }); }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
+  // แทนที่รูปช่องที่เลือก (รูปเดียว) ตำแหน่ง/ซูมเริ่มใหม่
+  const repIn = useRef(null);
+  const askReplace = (i) => { setPi(i); repIn.current.click(); };
+  const replace = async (e) => {
+    const f = (e.target.files || [])[0]; e.target.value = ""; if (!f) return;
+    const i = Math.min(pi, photos.length - 1); if (i < 0) return;
+    setBusy(true); setErr("");
+    try { const { img, url } = await loadImg(f); URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.map((x, j) => (j === i ? { id: uid(), img, url } : x))); setFocus((a) => a.map((x, j) => (j === i ? { x: 50, y: 50 } : x))); toast(T("แทนที่รูปที่ {a} แล้ว", { a: i + 1 })); }
+    catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
+    setBusy(false);
+  };
   const rmPhoto = (i) => { setPi(0); URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
   const addSt = (kind) => { const it = { id: uid(), type: "st", kind, x: 0.5, y: 0.5, s: 150, rot: 0, color: pal.ac }; setItems((a) => [...a, it]); setSel(it.id); };
   const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45, cols: 3, rows: 3, asp: 1, gap: 2.5, rad: 18, frame: true, seed: 0 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
@@ -156,13 +167,14 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   return (
     <div className="sm cl">
       <input ref={fileIn} type="file" accept="image/*" multiple hidden onChange={add} />
+      <input ref={repIn} type="file" accept="image/*" hidden onChange={replace} />
       <input ref={stIn} type="file" accept="image/*" multiple hidden onChange={myStickers} />
       <input ref={fontFile} type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={addMyFont} />
       <div className="sm-strip" data-lenis-prevent>
-        {photos.map((x, i) => <button key={x.id} type="button" aria-label={T("เอารูปที่ {a} ออก", { a: i + 1 })} onClick={() => rmPhoto(i)}><img src={x.url} alt="" /><b>✕</b></button>)}
+        {photos.map((x, i) => <span key={x.id} className="cl-ph"><button type="button" className={i === pi ? "on" : ""} aria-label={T("เลือกรูปที่ {a}", { a: i + 1 })} aria-pressed={i === pi} onClick={() => setPi(i)}><img src={x.url} alt="" /><b>{i + 1}</b></button><button type="button" className="x" aria-label={T("เอารูปที่ {a} ออก", { a: i + 1 })} onClick={() => rmPhoto(i)}>✕</button></span>)}
         <button type="button" className="add" onClick={() => (ask ? ask() : fileIn.current.click())} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
-      <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
+      <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะรูปเพื่อเลือก แตะ ✕ เพื่อเอาออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
       <div className="cl-tools" role="toolbar" aria-label={T("เครื่องมือจัดการชิ้นส่วน")}>
         <button type="button" className="del" onClick={delSel} disabled={!cur}>🗑 {T("ลบชิ้นที่เลือก")}</button>
         <button type="button" onClick={() => zoomSel(1.2)} disabled={!cur} aria-label={T("ขยาย")}>＋ {T("ขยาย")}</button>
@@ -207,6 +219,7 @@ export default function Collage({ feed, ask, onSave, show = true }) {
             <fieldset><legend>{T("ปรับรูปที่ {a}", { a: Math.min(pi, photos.length - 1) + 1 })}</legend>
               <p className="cp-note" style={{ margin: 0 }}>{T("แตะรูปบนภาพตัวอย่างเพื่อเลือก แล้วลากขยับได้ ถ้าลากไม่ไปให้ซูมก่อน")}</p>
               <label>{T("ซูม")}<input type="range" min="1" max="3" step="0.05" value={(focus[pi] && focus[pi].z) || 1} onChange={(e) => setF(pi, { z: +e.target.value })} /></label>
+              <div className="cl-chips"><button type="button" onClick={() => askReplace(Math.min(pi, photos.length - 1))} disabled={busy}>{T("🔄 แทนที่รูปนี้")}</button><button type="button" onClick={() => rmPhoto(Math.min(pi, photos.length - 1))}>{T("✕ เอารูปนี้ออก")}</button></div>
               {photos.length > 1 && <button type="button" className="btn-pill sm" onClick={() => { setPhotos((a) => [...a.slice(1), a[0]]); setFocus((a) => [...a.slice(1), a[0]]); }}>{T("สลับตำแหน่งรูป")}</button>}
             </fieldset>
           )}
