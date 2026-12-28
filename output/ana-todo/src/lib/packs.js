@@ -21,9 +21,9 @@ export const packSt = (x) => (posted(x) ? "posted" : x.status === "พร้อ�
 export const packLabel = (x) => PACK_ST.find((s) => s[0] === packSt(x))[1];
 export const packs = () => S.content.items.filter((x) => x.pack);
 export const packOf = (id) => (id ? packs().find((x) => x.id === id) : null) || null;
-export const clipIds = (cs) => [...new Set((cs || []).flatMap((c) => [c.m, ...(c.ex || []), c.over]).filter(Boolean))];
+export const clipIds = (cs) => [...new Set((cs || []).flatMap((c) => [c.m, ...(c.ex || []), c.over, ...(c.items || []).filter((i) => i.t === "im").map((i) => i.m)]).filter(Boolean))];
 export const packIds = (x) => [...new Set([...(x.pack.m || []), ...clipIds(x.pack.proj && x.pack.proj.clips)])];
 // ชุดที่ยังไม่ลง และใช้รูปเหล่านี้อยู่
 export const packsUsing = (ids) => packs().filter((x) => packSt(x) !== "posted" && packIds(x).some((i) => ids.includes(i)));
 // ลายเซ็นของงานตัด ไว้ดูว่ามีอะไรยังไม่บันทึก
-export function sigOf(p) { const s = JSON.stringify([p.clips, p.o, p.script || "", p.mu || ""]); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length; }
+export function sigOf(p) { const s = JSON.stringify([p.clips, p.o, p.script || "", p.mu || ""].concat(p.voices && p.voices.length ? [p.voices] : [])); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length; }

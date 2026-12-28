@@ -27,7 +27,7 @@ export function drawSlide(canvas, o) {
   if (o.img) {
     const iw = o.img.naturalWidth || o.img.width, ih = o.img.naturalHeight || o.img.height;
     const k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k;
-    g.drawImage(o.img, (W - dw) / 2, -(dh - H) * ((o.focus ?? 50) / 100), dw, dh);
+    g.drawImage(o.img, -(dw - W) * ((o.fx ?? 50) / 100), -(dh - H) * ((o.focus ?? 50) / 100), dw, dh);
   }
   const top = o.pos !== "bottom", title = o.title || "", pill = o.pill || "", credit = (o.credit || "").trim();
   // ชั้นมืดบาง ๆ ใต้ตัวอักษร (ลากไปไหน เงาตามไปด้วย)

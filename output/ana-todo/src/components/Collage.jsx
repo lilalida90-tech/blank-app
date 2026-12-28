@@ -8,6 +8,7 @@ import exSwap from "../assets/layouts/swap.webp";
 import exBars from "../assets/layouts/bars.webp";
 import { drawCollage, photoAt, insetRect, SWAPS, LAYOUTS, PALETTES, STICKERS, SIZES } from "../lib/collage.js";
 import { loadVideo } from "../lib/clips.js";
+import { look, collagePlan } from "../lib/photoai.js";
 import { fontList, loadMyFonts, addFont, delFont, stkList, stkImage, addStk, delStk, tplList, saveTpls } from "../lib/myassets.js";
 
 const PRESETS = [
@@ -64,7 +65,7 @@ export default function Collage({ feed, ask, onSave, show = true }) {
     if (!fl.length) return;
     if (photos.length + fl.length > 12) toast(T("ใส่ได้ไม่เกิน 12 รูป"));
     setBusy(true); setErr("");
-    try { const out = []; for (const f of fl.slice(0, 12 - photos.length)) { const { img, url } = await loadImg(f); out.push({ id: uid(), img, url }); } setPhotos((a) => [...a, ...out]); setFocus((a) => [...a, ...out.map(() => ({ x: 50, y: 50 }))]); }
+    try { const out = []; for (const f of fl.slice(0, 12 - photos.length)) { const { img, url } = await loadImg(f); out.push({ id: uid(), img, url }); } setBack(null); setPhotos((a) => [...a, ...out]); setFocus((a) => [...a, ...out.map(() => ({ x: 50, y: 50 }))]); }
     catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
     setBusy(false);
   };
@@ -73,7 +74,19 @@ export default function Collage({ feed, ask, onSave, show = true }) {
   useEffect(() => { if (feed && feed.n !== fed.current) { fed.current = feed.n; addFiles(feed.files); } }, [feed]); // eslint-disable-line react-hooks/exhaustive-deps
   // กลับมาหน้านี้: โหลดสติกเกอร์ที่เพิ่งตัดพื้นหลังไว้
   useEffect(() => { if (!show) return; const l = stkList(); setMine(l); l.forEach((m) => { if (!stk[m.id]) loadStk(m.id); }); }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rmPhoto = (i) => { setPi(0); URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
+  // ✨ AI แต่งให้: เลือกแบบ สี ลำดับรูป และสติกเกอร์จากรูปที่ใส่ (กดซ้ำ = แบบถัดไป) ของที่วางเองไม่หาย
+  const [ai, setAi] = useState(""), [back, setBack] = useState(null), turn = useRef(0);
+  const aiGo = async () => {
+    const old = { photos, o, items, focus }; setErr(""); setSel(null); setPi(0);
+    try {
+      const rs = []; for (const [n, x] of photos.entries()) { setAi(T("AI กำลังดูรูป {a}/{b}", { a: n + 1, b: photos.length })); rs.push(await look(x.img, (e) => setAi(e.ev === "load" ? T("กำลังโหลด AI ครั้งแรก… {a} MB", { a: Math.round(e.mb) }) : T("AI กำลังดูรูป {a}/{b}", { a: n + 1, b: photos.length })))); }
+      const r = collagePlan(rs, turn.current++, hide.l);
+      setPhotos(r.order.map((i) => photos[i])); setFocus(r.focus); setO((p) => ({ ...p, layout: r.layout, pal: r.pal, bright: r.bright, ...(r.layout === "swap" ? { sw: SWAPS.same } : {}) }));
+      setItems((a) => [...a.filter((i) => !i.ai), ...r.items.map((i) => ({ ...i, id: uid() }))]); setBack(old); toast(T("AI จัดให้แล้ว กดอีกครั้งเพื่อดูแบบอื่น"));
+    } catch (e) { setErr(T("AI จัดไม่สำเร็จ ลองอีกครั้ง")); }
+    setAi("");
+  };
+  const rmPhoto = (i) => { setBack(null); setPi(0); URL.revokeObjectURL(photos[i].url); setPhotos((a) => a.filter((_, j) => j !== i)); setFocus((a) => a.filter((_, j) => j !== i)); };
   const addSt = (kind) => { const it = { id: uid(), type: "st", kind, x: 0.5, y: 0.5, s: 150, rot: 0, color: pal.ac }; setItems((a) => [...a, it]); setSel(it.id); };
   const addBlk = (type) => { const d = { sb: { text: T("ชื่อสถานที่"), y: 0.25 }, grid: { y: 0.45, cols: 3, rows: 3, asp: 1, gap: 2.5, rad: 18, frame: true, seed: 0 }, card: { title: T("ชื่อสถานที่"), sub: "4.5 ★ (12) · " + T("ประเภทสถานที่"), chips: T("ข้อมูลทั่วไป,รูปภาพ,รีวิว,เกี่ยวกับ"), y: 0.7 } }[type]; const it = { id: uid(), type, x: 0.5, s: 150, rot: 0, color: "#fff", font: "prompt", ...d }; setItems((a) => [...a, it]); setSel(it.id); };
   const addTx = () => { const it = { id: uid(), type: "tx", text: T("พิมพ์ข้อความ"), x: 0.5, y: 0.82, s: 160, rot: 0, color: "#ffffff", stroke: "#1c2a22", font: "prompt" }; setItems((a) => [...a, it]); setSel(it.id); };
@@ -163,6 +176,9 @@ export default function Collage({ feed, ask, onSave, show = true }) {
         <button type="button" className="add" onClick={() => (ask ? ask() : fileIn.current.click())} disabled={busy} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
       <p className="cp-note">{o.layout === "clear" ? T("โหมดนี้ไม่ใช้รูป ใส่ข้อความและสติกเกอร์ แล้วบันทึกเป็น PNG พื้นโปร่งใส เอาไปวางทับรูปอื่นในแอปอื่นได้") : photos.length ? T("เลย์เอาต์นี้ใช้ {a} รูป ถ้ามีรูปไม่ครบช่องจะวนใช้รูปเดิม แตะ ✕ เพื่อเอารูปออก", { a: lay.n }) : T("เลือกรูปของเรา เว็บจะจัดเป็นคอลลาจให้ ลากสติกเกอร์และข้อความย้ายได้ ทำทั้งหมดในเครื่องนี้ ไม่อัปโหลดรูป")}</p>
+      {photos.length > 0 && <div className="cu-smart"><b>{T("✨ AI ช่วยแต่งรูป")}</b>
+        {ai ? <span role="status">{ai}</span> : <><div className="cl-chips"><button type="button" className="on" onClick={aiGo} disabled={busy}>{back ? T("ลองแบบอื่น") : T("แต่งให้เลย")}</button>{back && <button type="button" onClick={() => { setPhotos(back.photos); setO(back.o); setItems(back.items); setFocus(back.focus); setSel(null); setBack(null); }}>{T("↩ เลิกทำ")}</button>}</div><small>{T("เลือกแบบ สี ลำดับรูป และสติกเกอร์ให้เข้ากับรูป ของที่วางเองไม่หาย")}</small></>}
+      </div>}
       <div className="cl-tools" role="toolbar" aria-label={T("เครื่องมือจัดการชิ้นส่วน")}>
         <button type="button" className="del" onClick={delSel} disabled={!cur}>🗑 {T("ลบชิ้นที่เลือก")}</button>
         <button type="button" onClick={() => zoomSel(1.2)} disabled={!cur} aria-label={T("ขยาย")}>＋ {T("ขยาย")}</button>
@@ -273,7 +289,7 @@ export default function Collage({ feed, ask, onSave, show = true }) {
 
 // ตัวอย่างสติกเกอร์ปุ่มเล็ก
 import { drawSticker } from "../lib/collage.js";
-function Pv({ kind }) {
+export function Pv({ kind }) {
   const r = useRef(null);
   useEffect(() => { const c = r.current; c.width = c.height = 96; const g = c.getContext("2d"); g.clearRect(0, 0, 96, 96); g.translate(48, 48); drawSticker(g, kind, 36, WHITE_LINE.includes(kind) ? "#1f6b55" : "#fff"); }, [kind]);
   return <canvas ref={r} width="96" height="96" />;

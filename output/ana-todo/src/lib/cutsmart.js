@@ -63,12 +63,32 @@ export async function beats(file) {
   return { bpm: Math.round(60 / T), T, at, len: buf0.duration };
 }
 // ปรับความยาวแต่ละช่วงให้จุดตัดตกบนจังหวะ (ยาวใกล้เดิม)
-export function toBeat(clips, b, maxOf) {
-  const all = []; for (let k = 0; k < 40 && k * b.len < 600; k++) b.at.forEach((t) => all.push(t + k * b.len));
+export function toBeat(clips, b, maxOf, shift = 0) {
+  const all = []; for (let k = 0; k < 40 && k * b.len < 600; k++) b.at.forEach((t) => { const x = t + k * b.len - shift; if (x >= 0) all.push(x); });
   let t = 0, want = 0;
   return clips.map((c) => {
     want += c.dur; const max = t + maxOf(c), opt = all.filter((x) => x > t + 0.55 && x <= max + 0.001);
     if (!opt.length) { const d = Math.min(c.dur, maxOf(c)); t += d; return { ...c, dur: d }; }
     const to = opt.reduce((p, x) => (Math.abs(x - want) < Math.abs(p - want) ? x : p)), dur = Math.round((to - t) * 1000) / 1000; t = to; return { ...c, dur };
   });
+}
+
+// ช่วงที่มีเสียงพูดในไฟล์ → [[เริ่ม, จบ]…] วินาที
+export async function speech(blob) {
+  const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer()), x = b.getChannelData(0), hop = Math.round(b.sampleRate * 0.03), e = [];
+  for (let i = 0; i + hop <= x.length; i += hop) { let s = 0; for (let k = i; k < i + hop; k++) s += x[k] * x[k]; e.push(Math.sqrt(s / hop)); }
+  const so = e.slice().sort((p, q) => p - q), lo = so[Math.floor(so.length * 0.15)] || 0, hi = so[Math.floor(so.length * 0.92)] || 0, th = Math.max(0.006, lo + (hi - lo) * 0.18), out = []; let s = -1, q = 0;
+  e.forEach((v, i) => { if (v > th) { if (s < 0) s = i; q = 0; } else if (s >= 0 && ++q > 9) { out.push([s * 0.03, (i - q) * 0.03]); s = -1; q = 0; } }); if (s >= 0) out.push([s * 0.03, b.duration]);
+  return { dur: b.duration, at: out.filter(([p, r]) => r - p > 0.15) };
+}
+// แบ่งบรรทัดคำบรรยายลงเวลา: ตามเสียงพูดถ้ามี ไม่งั้นแบ่งตามความยาวข้อความ
+export function timeSubs(ls, len, segs) {
+  const w = ls.map((l) => Math.max(4, l.replace(/\s/g, "").length)), W = w.reduce((a, b) => a + b, 0), r = (x) => Math.round(x * 100) / 100;
+  if (!segs || !segs.length) { let t = 0; return ls.map((t0, i) => { const a = t; t += (len * w[i]) / W; return { a: r(a), b: r(t), t: t0 }; }); }
+  const talk = segs.reduce((s, [a, b]) => s + b - a, 0), at = (p) => { let q = p * talk; for (const [a, b] of segs) { if (q <= b - a + 1e-6) return a + q; q -= b - a; } return segs[segs.length - 1][1]; };
+  let c = 0; const st = ls.map((_, i) => { const a = at(c / W + (i ? 1e-4 : 0)); c += w[i]; const b = at(c / W); return [a, b]; });
+  // จุดเริ่มบรรทัดดูดเข้าหาจุดเริ่มพูดที่ใกล้ที่สุด
+  const s2 = st.map(([a]) => { const n = segs.map((q) => q[0]).reduce((p, q) => (Math.abs(q - a) < Math.abs(p - a) ? q : p)); return Math.abs(n - a) < 0.9 ? n : a; });
+  for (let i = 1; i < s2.length; i++) if (s2[i] <= s2[i - 1] + 0.3) s2[i] = Math.max(st[i][0], s2[i - 1] + 0.3);
+  return ls.map((t, i) => ({ a: r(s2[i]), b: r(Math.min(len, i < ls.length - 1 ? s2[i + 1] : Math.max(st[i][1] + 0.4, s2[i] + 1))), t }));
 }
