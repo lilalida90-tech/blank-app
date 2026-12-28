@@ -8,6 +8,7 @@ import { uid } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { drawSlide, knobs, loadFonts, W, H } from "../lib/slide.js";
 import { saveVideo, loadVideo, delVideo } from "../lib/clips.js";
+import { look, slidePlan, coverScore } from "../lib/photoai.js";
 
 // เครื่องมือทำปกและสไลด์ท่องเที่ยว: เลือกรูป → พิมพ์หัวข้อ แคปซูล เครดิต → บันทึกเป็นภาพ 1080×1440
 const KEY = "todo-slide";
@@ -42,7 +43,7 @@ export default function SlideMaker({ feed, ask, onSave }) {
   useEffect(() => { loadVideo("font:slide").then((b) => b && useMyFont(b).then(() => setHasFont(true)).catch(() => {})).catch(() => {}); }, []);
   useEffect(() => () => slides.forEach((x) => URL.revokeObjectURL(x.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mk = (x) => ({ ...o, img: x.img, title: x.title, pill: x.pill, focus: x.focus, big: x.big, credit: x.noCredit ? "" : o.credit, at: { ...x.at, credit: o.atCredit } });
+  const mk = (x) => ({ ...o, img: x.img, title: x.title, pill: x.pill, focus: x.focus, fx: x.fx, big: x.big, credit: x.noCredit ? "" : o.credit, at: { ...x.at, credit: o.atCredit } });
   // วาดใหม่ทุกครั้งที่ตัวเลือกเปลี่ยน
   useEffect(() => {
     if (!s || !cv.current) return;
@@ -99,7 +100,7 @@ export default function SlideMaker({ feed, ask, onSave }) {
     try {
       const out = [];
       for (const f of fl.slice(0, 20)) { const { img, url } = await loadImg(f); out.push({ id: uid(), name: f.name, img, url, title: "", pill: "", focus: 50, big: slides.length + out.length === 0 }); }
-      setSlides((a) => [...a, ...out]); if (!slides.length) setCur(0); else setCur(slides.length);
+      setBack(null); setSlides((a) => [...a, ...out]); if (!slides.length) setCur(0); else setCur(slides.length);
     } catch (x) { setErr(T("เปิดรูปนี้ไม่ได้ ลองรูป JPG หรือ PNG")); }
     setBusy(false);
   };
@@ -111,7 +112,19 @@ export default function SlideMaker({ feed, ask, onSave }) {
     try { for (let i = 0; i < slides.length; i++) await onSave(await render(slides[i]), fname(slides[i], i)); toast(T("เก็บเข้าคลังรูปแล้ว")); } catch (x) { setErr(T("เก็บไม่ได้ พื้นที่ในเครื่องอาจเต็ม")); }
     setBusy(false);
   };
-  const del = () => { URL.revokeObjectURL(s.url); const a = slides.filter((_, i) => i !== cur); setSlides(a); setCur(Math.max(0, cur - 1)); };
+  // ✨ AI จัดให้: หาตัวเด่น จัดครอป วางข้อความในที่โล่ง เลือกรูปปก (กดซ้ำ = แบบถัดไป)
+  const [ai, setAi] = useState(""), [back, setBack] = useState(null), turn = useRef(0);
+  const aiGo = async () => {
+    const old = { slides, cur }; setErr(""); setSel("");
+    try {
+      const rs = []; for (const [n, x] of slides.entries()) { setAi(T("AI กำลังดูรูป {a}/{b}", { a: n + 1, b: slides.length })); rs.push(await look(x.img, (e) => setAi(e.ev === "load" ? T("กำลังโหลด AI ครั้งแรก… {a} MB", { a: Math.round(e.mb) }) : T("AI กำลังดูรูป {a}/{b}", { a: n + 1, b: slides.length })))); }
+      const v = turn.current++; let out = slides.map((x, n) => ({ x: { ...x, ...slidePlan(x.img, rs[n], v) }, s: coverScore(rs[n]) }));
+      if (!slides.some((x) => x.title || x.pill)) { const m = out.reduce((a, b) => (b.s > a.s ? b : a)); out = [m, ...out.filter((q) => q !== m)]; }
+      setSlides(out.map((q, n) => ({ ...q.x, big: n === 0 }))); setCur(0); setBack(old); toast(T("AI จัดให้แล้ว กดอีกครั้งเพื่อดูแบบอื่น"));
+    } catch (e) { setErr(T("AI จัดไม่สำเร็จ ลองอีกครั้ง")); }
+    setAi("");
+  };
+  const del = () => { setBack(null); URL.revokeObjectURL(s.url); const a = slides.filter((_, i) => i !== cur); setSlides(a); setCur(Math.max(0, cur - 1)); };
   const font = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = "";
     if (!f) return;
@@ -176,6 +189,9 @@ export default function SlideMaker({ feed, ask, onSave }) {
             {slides.map((x, i) => <button key={x.id} type="button" className={i === cur ? "on" : ""} aria-label={T("สไลด์ {a}", { a: i + 1 })} onClick={() => setCur(i)}><img src={x.url} alt="" /><b>{i + 1}</b></button>)}
             <button type="button" className="add" onClick={pickNew} aria-label={T("เพิ่มรูป")}>＋</button>
           </div>
+          <div className="cu-smart"><b>{T("✨ AI ช่วยจัดสไลด์")}</b>
+            {ai ? <span role="status">{ai}</span> : <><div className="cl-chips"><button type="button" className="on" onClick={aiGo} disabled={busy}>{back ? T("ลองแบบอื่น") : T("จัดให้เลย")}</button>{back && <button type="button" onClick={() => { setSlides(back.slides); setCur(back.cur); setBack(null); }}>{T("↩ เลิกทำ")}</button>}</div><small>{T("จัดภาพให้เห็นตัวเด่น วางข้อความตรงที่โล่ง และเลือกรูปปกให้")}</small></>}
+          </div>
           <div className="sm-main">
             <div className="sl-pv">
               <canvas ref={cv} className="sm-cv" role="img" aria-label={T("ตัวอย่างสไลด์")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
@@ -187,6 +203,7 @@ export default function SlideMaker({ feed, ask, onSave }) {
               <label>{T("หัวข้อ (ชื่อสถานที่)")}<input value={s.title} onChange={(e) => setS("title", e.target.value)} placeholder={T("เช่น น้ำตกเขาชะเมา")} /></label>
               <label>{T("แคปซูลข้อความ")}<input value={s.pill} onChange={(e) => setS("pill", e.target.value)} placeholder={T("เช่น ตำบล · อำเภอ · จังหวัด")} /></label>
               <label>{T("เลื่อนตำแหน่งภาพขึ้น-ลง")}<input type="range" min="0" max="100" value={s.focus} onChange={(e) => setS("focus", +e.target.value)} /></label>
+              {s.img.naturalWidth / s.img.naturalHeight > 0.76 && <label>{T("เลื่อนตำแหน่งภาพซ้าย-ขวา")}<input type="range" min="0" max="100" value={s.fx ?? 50} onChange={(e) => setS("fx", +e.target.value)} /></label>}
               <label className="ck"><input type="checkbox" checked={s.big} onChange={(e) => setS("big", e.target.checked)} /> {T("หัวข้อใหญ่พิเศษ (สำหรับปก)")}</label>
               <label className="ck"><input type="checkbox" checked={!s.noCredit} onChange={(e) => setS("noCredit", !e.target.checked)} /> {T("แสดงเครดิตในสไลด์นี้")}</label>
               <button type="button" className="btn-pill sm" onClick={del}>{T("เอาสไลด์นี้ออก")}</button>

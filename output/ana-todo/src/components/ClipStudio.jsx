@@ -9,23 +9,33 @@ import { T } from "../lib/i18n.js";
 import { CATS, toQuery } from "../lib/cutwords.js";
 import { allMedia, putMedia, delMedia, allowed, allow, revoke, makeMedia, loadImage, PROJ_KEY, MAX_MB } from "../lib/cutlib.js";
 import { loadAI, readImage, rank, stopAI, dot, textVec } from "../lib/cutai.js";
-import { RATIOS, LAYS, cells, total, at, drawFrame, capFont, exportClip } from "../lib/cutrender.js";
+import { RATIOS, LAYS, cells, total, at, drawFrame, grips, capFont, exportClip, FILTERS, EFFECTS, TRANS } from "../lib/cutrender.js";
 import { partners } from "../lib/cutpair.js";
 import { PACK_ST, packs, packOf, packSt, packIds, packsUsing, clipIds, sigOf, putFile, getFile, delFile, delPackFiles } from "../lib/packs.js";
-import { scan, best, frameAt, beats, toBeat } from "../lib/cutsmart.js";
+import { scan, best, frameAt, beats, toBeat, speech, timeSubs } from "../lib/cutsmart.js";
+import { bus } from "../lib/store.js";
+import { STICKERS } from "../lib/collage.js";
+import { stkList, stkImage } from "../lib/myassets.js";
+import { toMp3 } from "../lib/songs.js";
+import { look, autoAdj, clipPos } from "../lib/photoai.js";
+import { SoundPanel, MicPanel } from "./CutAudio.jsx";
 import { Ask, PackForm, PackList } from "./Packs.jsx";
 import SlideMaker from "./SlideMaker.jsx";
-import Collage from "./Collage.jsx";
+import Collage, { Pv } from "./Collage.jsx";
 import Cutout from "./Cutout.jsx";
 
 // ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
 const OPT = { look: "bold", lay: "", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
-const blank = () => ({ clips: [], o: { ...OPT }, script: "", mu: "", pack: "", saved: "" });
-const rd = () => { try { const p = JSON.parse(localStorage.getItem(PROJ_KEY) || "{}"); return { clips: p.clips || [], o: { ...OPT, ...p.o }, script: p.script || "", mu: p.mu || "", pack: p.pack || "", saved: p.saved || "" }; } catch (e) { return blank(); } };
+const blank = () => ({ clips: [], o: { ...OPT }, script: "", mu: "", voices: [], pack: "", saved: "" });
+const rd = () => { try { const p = JSON.parse(localStorage.getItem(PROJ_KEY) || "{}"); return { clips: p.clips || [], o: { ...OPT, ...p.o }, script: p.script || "", mu: p.mu || "", voices: p.voices || [], pack: p.pack || "", saved: p.saved || "" }; } catch (e) { return blank(); } };
 const r1 = (x) => Math.round(x * 10) / 10;
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const mkClip = (m, text = "", dur) => ({ id: uid(), m: m.id, kind: m.kind, dur: r1(m.kind === "video" ? Math.max(0.5, Math.min(dur || 4, m.dur || 4)) : dur || 2.5), from: 0, text, over: "", opos: "tr" });
 const readTime = (s) => Math.min(6, Math.max(2, s.replace(/\s/g, "").length / 13));
+// แถบเครื่องมือในหน้าตัดคลิป
+const BAR = [["edit", "แก้ไข", "✂️"], ["audio", "ระบบเสียง", "🎵"], ["mic", "ไมค์", "🎙️"], ["text", "ข้อความ", "🔤"], ["fx", "เอฟเฟกต์", "🪄"], ["over", "ภาพซ้อน", "🖼️"], ["subs", "คำบรรยาย", "💬"], ["filter", "ฟิลเตอร์", "🎨"], ["adj", "ปรับแก้", "🎚️"], ["st", "สติกเกอร์", "🌸"], ["ratio", "อัตราส่วนภาพ", "📐"], ["bg", "พื้นหลัง", "🟩"]];
+const BGS = [["", "เบลอจากรูป"], ["#000000", "ดำ"], ["#ffffff", "ขาว"], ["#f2e6d0", "ทราย"], ["#dfe8d6", "เขียวเสจ"], ["#cfe3f1", "ฟ้า"], ["#f6dde0", "ชมพู"], ["#1c2a22", "เขียวเข้ม"]];
+const canFilter = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
 // เครื่องมือทั้งหมดใช้รูปจากคลังเดียวกัน
 const TOOLS = [["cut", "ตัดคลิป", "🎬"], ["slide", "ทำสไลด์", "🖼️"], ["collage", "ตกแต่งรูป", "🎀"], ["cutout", "ตัดพื้นหลัง", "✂️"]];
 const LAY_T = [["", "เต็มจอ"], ["swap", "สลับช่อง (2 รูป)"], ["strips", "ซ้อนแถบ (4 รูป)"]];
@@ -91,13 +101,25 @@ export default function ClipStudio({ start = "lib", onStat }) {
   // เพลงเก็บในเครื่อง เปิดใหม่แล้วยังอยู่
   useEffect(() => { if (ok && p.mu) getFile("draft:music").then((f) => alive.current && f && setMusicF(f)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setMusic = (f) => { setMusicF(f); setP((x) => ({ ...x, mu: f ? f.name + "|" + f.size : "" })); if (f) putFile("draft:music", f).catch(() => {}); else delFile("draft:music"); };
+  // เสียงพูด: ไฟล์อยู่ในเครื่อง ออนไลน์มีแค่ตำแหน่งเวลา
+  const [vb, setVb] = useState({});
+  const vids = (p.voices || []).map((v) => v.id).join();
+  useEffect(() => { (p.voices || []).filter((v) => vb[v.id] === undefined).forEach((v) => getFile("v:" + v.id).then((b) => alive.current && setVb((x) => (x[v.id] ? x : { ...x, [v.id]: b || false })))); }, [vids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const voices = useMemo(() => (p.voices || []).map((v) => ({ ...v, blob: vb[v.id] })), [p.voices, vb]);
+  const pRef = useRef(p); pRef.current = p;
+  // ลบไฟล์เสียงที่ไม่มีงานไหนใช้แล้ว
+  const dropVoices = (ids, cur = pRef.current.voices || []) => ids.forEach((id) => { if (!cur.some((v) => v.id === id) && !packs().some((x) => x.pack.proj && (x.pack.proj.voices || []).some((v) => v.id === id))) delFile("v:" + id); });
+  const addVoice = async (blob, t, dur) => { const id = uid(); await putFile("v:" + id, blob); if (!alive.current) return; setVb((x) => ({ ...x, [id]: blob })); setP((x) => ({ ...x, voices: [...(x.voices || []), { id, t, dur }] })); };
+  const updVoice = (id, v) => setP((x) => ({ ...x, voices: x.voices.map((y) => (y.id === id ? { ...y, ...v } : y)) }));
+  const rmVoice = (id) => { const nx = p.voices.filter((v) => v.id !== id); setP((x) => ({ ...x, voices: x.voices.filter((v) => v.id !== id) })); dropVoices([id], nx); };
   const pack = packOf(p.pack), sig = sigOf(p), dirty = p.clips.length > 0 && (!pack || sig !== p.saved);
   const touch = (x) => { x.updated = Date.now(); save("content"); };
   const fail = (e) => setErr(e && e.name === "QuotaExceededError" ? T("พื้นที่ในเครื่องเต็ม ลบรูปที่ไม่ใช้ออกก่อน") : T("บันทึกชุดไม่สำเร็จ ลองอีกครั้ง"));
   const cover = async (x) => { const m = map.get(packIds(x)[0]); if (m) await putFile(x.id + ":cov", m.thumb); };
   // งานตัดปัจจุบัน → ชุด (ไฟล์อยู่ในเครื่อง ออนไลน์มีแค่ข้อมูล)
   const cutInto = async (x) => {
-    x.pack.proj = JSON.parse(JSON.stringify({ clips, o: p.o, script: p.script, mu: p.mu })); x.pack.sig = sig;
+    const oldV = ((x.pack.proj && x.pack.proj.voices) || []).map((v) => v.id);
+    x.pack.proj = JSON.parse(JSON.stringify({ clips, o: p.o, script: p.script, mu: p.mu, ...(p.voices && p.voices.length ? { voices: p.voices } : {}) })); x.pack.sig = sig; dropVoices(oldV);
     x.pack.m = [...new Set([...(x.pack.m || []), ...clipIds(clips)])];
     if (music) await putFile(x.id + ":music", music); else await delFile(x.id + ":music");
     if (made.current && made.current.sig === sig) await keepOut(x, made.current);
@@ -128,7 +150,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
         if (!x) { x = { id: uid(), subs: [], text: "", time: "", tags: [], views: "", likes: "", comments: "", shares: "", link: "", pack: { m: f.ids || [], proj: null, out: null, sig: "" } }; S.content.items.push(x); }
         else if (v.m && v.m.length < (x.pack.m || []).length) {
           const gone = x.pack.m.filter((i) => !v.m.includes(i)); x.pack.m = v.m;
-          if (x.pack.proj) { x.pack.proj.clips = x.pack.proj.clips.filter((c) => !gone.includes(c.m)).map((c) => ({ ...c, ex: (c.ex || []).map((i) => (gone.includes(i) ? c.m : i)), over: gone.includes(c.over) ? "" : c.over })); x.pack.sig = sigOf({ ...x.pack.proj, o: { ...OPT, ...x.pack.proj.o } }); }
+          if (x.pack.proj) { x.pack.proj.clips = x.pack.proj.clips.filter((c) => !gone.includes(c.m)).map((c) => ({ ...c, ex: (c.ex || []).map((i) => (gone.includes(i) ? c.m : i)), over: gone.includes(c.over) ? "" : c.over, ...(c.items ? { items: c.items.filter((q) => !gone.includes(q.m)) } : {}) })); x.pack.sig = sigOf({ ...x.pack.proj, o: { ...OPT, ...x.pack.proj.o } }); }
         }
         Object.assign(x, { text: v.text, platform: v.platform, date: v.date, note: v.note }); setSt(x, v.st); if (v.st === "posted" && !x.date) x.date = today();
         if (f.mode === "cut") await cutInto(x); else { await cover(x); touch(x); }
@@ -143,12 +165,12 @@ export default function ClipStudio({ start = "lib", onStat }) {
     if (!dirty) { f(); return; }
     setQ2({ t: T("งานตัดนี้ยังไม่ได้บันทึก"), d: T("ถ้าไปต่อ งานที่ตัดค้างไว้ {a} ช่วงจะถูกแทนที่", { a: clips.length }), acts: [[T("📦 บันทึกก่อน"), async () => { if (pack) { if (await quickSave()) f(); } else setForm({ mode: "cut", then: f }); }, "btn-ink"], [T("แทนที่เลย"), f]] });
   };
-  const openCut = async (n) => { setErr(""); made.current = null; const f = n.mu && n.pack ? await getFile(n.pack + ":music") : null; if (f) putFile("draft:music", f).catch(() => {}); else delFile("draft:music"); setMusicF(f || null); const nx = { ...blank(), ...n, mu: f ? n.mu : "" }; if (nx.pack) nx.saved = nx.saved === "" ? sigOf(nx) : nx.saved; setP(nx); setUndo(null); setView("cut"); };
+  const openCut = async (n) => { setErr(""); made.current = null; const oldV = (p.voices || []).map((v) => v.id); const f = n.mu && n.pack ? await getFile(n.pack + ":music") : null; if (f) putFile("draft:music", f).catch(() => {}); else delFile("draft:music"); setMusicF(f || null); const nx = { ...blank(), ...n, mu: f ? n.mu : "" }; if (nx.pack) nx.saved = nx.saved === "" ? sigOf(nx) : nx.saved; setP(nx); dropVoices(oldV, nx.voices); setUndo(null); setView("cut"); };
   const contPack = (x) => {
     if (p.pack === x.id && p.clips.length) { setView("cut"); return; } // แต่งชุดนี้ค้างอยู่แล้ว
     const here = packIds(x).filter((i) => map.has(i));
     if (!here.length) { setErr(T("รูปของชุดนี้ไม่ได้อยู่ในเครื่องนี้ เปิดในเครื่องที่สร้างชุด หรือนำเข้ารูปใหม่")); return; }
-    if (x.pack.proj && x.pack.proj.clips.some((c) => map.has(c.m))) { const pr = JSON.parse(JSON.stringify(x.pack.proj)); guard(() => openCut({ clips: pr.clips, o: { ...OPT, ...pr.o }, script: pr.script || "", mu: pr.mu || "", pack: x.id })); return; }
+    if (x.pack.proj && x.pack.proj.clips.some((c) => map.has(c.m))) { const pr = JSON.parse(JSON.stringify(x.pack.proj)); guard(() => openCut({ clips: pr.clips, o: { ...OPT, ...pr.o }, script: pr.script || "", mu: pr.mu || "", voices: pr.voices || [], pack: x.id })); return; }
     setErr(""); setWant(""); setCat(""); setFound(null); setLink(x.id); setSel(here); setView("lib");
   };
   const sendPack = async (x) => {
@@ -169,7 +191,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
     if (k === "edit") setForm({ mode: "edit", id: x.id });
     if (k === "stat" && onStat) onStat(x.id);
     if (k === "posted") { setSt(x, "posted"); if (!x.date || x.date > today()) x.date = today(); if (!x.time && x.date === today()) x.time = new Date().toTimeString().slice(0, 5); touch(x); toast(T("ย้ายไป “ลงแล้ว” แล้ว ใส่ลิงก์กับยอดวิวได้เลย")); }
-    if (k === "del") setQ2({ t: T("ลบชุด “{a}”?", { a: x.text }), d: T("ข้อมูลชุด งานตัด และคลิปที่เก็บในชุดจะหายไป รวมถึงลิงก์และยอดวิวในคลังของฉัน ส่วนรูปและวิดีโอในคลังรูปยังอยู่ครบ"), acts: [[T("ลบชุด"), async () => { S.content.items = S.content.items.filter((i) => i.id !== x.id); save("content"); await delPackFiles(x.id); setP((o) => (o.pack === x.id ? { ...o, pack: "", saved: "" } : o)); toast(T("ลบชุดแล้ว รูปในคลังยังอยู่")); }, "btn-pill danger"]] });
+    if (k === "del") setQ2({ t: T("ลบชุด “{a}”?", { a: x.text }), d: T("ข้อมูลชุด งานตัด และคลิปที่เก็บในชุดจะหายไป รวมถึงลิงก์และยอดวิวในคลังของฉัน ส่วนรูปและวิดีโอในคลังรูปยังอยู่ครบ"), acts: [[T("ลบชุด"), async () => { S.content.items = S.content.items.filter((i) => i.id !== x.id); save("content"); await delPackFiles(x.id); dropVoices(((x.pack.proj && x.pack.proj.voices) || []).map((v) => v.id)); setP((o) => (o.pack === x.id ? { ...o, pack: "", saved: "" } : o)); toast(T("ลบชุดแล้ว รูปในคลังยังอยู่")); }, "btn-pill danger"]] });
   };
 
   // ---------- AI ช่วยตัด ----------
@@ -184,7 +206,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
     return c.sort((a, b) => b.s - a.s)[0].from;
   };
   const cutBest = async (cs) => { const out = []; let bad = 0; for (const [i, c] of cs.entries()) { const m = map.get(c.m); if (!m || m.kind !== "video") { out.push(c); continue; } setSmart(T("AI กำลังดูวิดีโอ {a}/{b}", { a: i + 1, b: cs.length })); try { const dur = Math.min(c.dur, m.dur); out.push({ ...c, dur: r1(dur), from: await bestFrom(m, dur, [c.text, c.sub].filter(Boolean).join(" ")) }); } catch (e) { bad++; out.push(c); } } return { out, bad }; };
-  const doBeat = async (cs) => { setSmart(T("AI กำลังฟังจังหวะเพลง…")); const b = await beats(music); if (!b) return null; return { bpm: b.bpm, out: toBeat(cs, b, (c) => { const m = map.get(c.m); return m && m.kind === "video" ? Math.max(0.5, m.dur - (c.from || 0)) : 10; }) }; };
+  const doBeat = async (cs) => { setSmart(T("AI กำลังฟังจังหวะเพลง…")); const b = await beats(music); if (!b) return null; return { bpm: b.bpm, out: toBeat(cs, b, (c) => { const m = map.get(c.m); return m && m.kind === "video" ? Math.max(0.5, m.dur - (c.from || 0)) : 10; }, p.o.mst || 0) }; };
   const aiCut = async (k, i) => {
     setErr(""); const old = clips; let out = clips, msg = "";
     try {
@@ -192,7 +214,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
       if (k === "split") {
         const c = clips[i], m = map.get(c.m); setSmart(T("AI กำลังดูวิดีโอ {a}/{b}", { a: 1, b: 1 }));
         const n = Math.min(6, Math.max(2, Math.floor(m.dur / 5))), dur = r1(Math.min(3, m.dur / n)), parts = best(await scan(m), dur, n).sort((a, b) => a.from - b.from);
-        out = [...clips.slice(0, i), ...parts.map((x, j) => ({ ...mkClip(m, j ? "" : c.text, dur), from: x.from, sub: j ? "" : c.sub || "" })), ...clips.slice(i + 1)]; msg = T("แบ่งเป็นช่วงเด็ด {a} ช่วงแล้ว", { a: parts.length });
+        out = [...clips.slice(0, i), ...parts.map((x, j) => ({ ...mkClip(m, j ? "" : c.text, dur), fl: c.fl, adj: c.adj, fx: c.fx, from: x.from, sub: j ? "" : c.sub || "" })), ...clips.slice(i + 1)]; msg = T("แบ่งเป็นช่วงเด็ด {a} ช่วงแล้ว", { a: parts.length });
       }
       if (k === "beat" || (k === "all" && music)) { const r = await doBeat(out); if (r) { out = r.out; msg = k === "all" ? T("AI ตัดให้แล้ว ตรงจังหวะเพลงราว {a} BPM", { a: r.bpm }) : T("ตัดให้ตรงจังหวะแล้ว ราว {a} BPM", { a: r.bpm }); } else setErr(T("เพลงนี้จับจังหวะไม่ชัด ลองเพลงที่มีเสียงกลองหรือเบสชัดกว่านี้")); }
       if (out !== old) { setBack(old); setP((x) => ({ ...x, clips: out })); toast(msg); }
@@ -443,7 +465,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
                   <button type="button" onClick={() => aiCut("best")} disabled={!clips.some((c) => c.kind === "video")}>{T("หาช่วงเด็ดในวิดีโอ")}</button>
                   <button type="button" onClick={() => aiCut("beat")} disabled={!music}>{T("ตัดตามจังหวะเพลง")}</button>
                 </div>
-                <small>{!music && !clips.some((c) => c.kind === "video") ? T("ใส่วิดีโอหรือเพลงก่อน แล้ว AI จะช่วยตัดให้") : !music ? T("ใส่เพลงด้านล่างก่อน ถ้าอยากให้ตัดตามจังหวะ") : T("เลือกช่วงที่ภาพคม ไม่สั่น แสงพอดี และให้จุดตัดตรงจังหวะเพลง")}</small>
+                <small>{!music && !clips.some((c) => c.kind === "video") ? T("ใส่วิดีโอหรือเพลงก่อน แล้ว AI จะช่วยตัดให้") : !music ? T("ใส่เพลงที่ “ระบบเสียง” ก่อน ถ้าอยากให้ตัดตามจังหวะ") : T("เลือกช่วงที่ภาพคม ไม่สั่น แสงพอดี และให้จุดตัดตรงจังหวะเพลง")}</small>
               </>}
               {back && !smart && <button type="button" className="btn-pill sm" onClick={() => { setP((x) => ({ ...x, clips: back })); setBack(null); }}>{T("↩ เลิกทำที่ AI ตัด")}</button>}
             </div>
@@ -459,7 +481,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
             <p className="cp-note">{T("AI หารูปที่ตรงกับแต่ละบรรทัด ใส่ข้อความและตั้งเวลาให้ ถ้าไม่พิมพ์บทจะเรียงตามเวลาที่ถ่าย")}</p>
           </details>
           {undo && <p className="cu-undo" role="status"><span>{T("เอาช่วงที่ {a} ออกแล้ว", { a: undo.n + 1 })}</span><button type="button" className="btn-pill sm" onClick={() => { setClips((a) => [...a.slice(0, undo.n), undo.c, ...a.slice(undo.n)]); setUndo(null); }}>{T("เลิกทำ")}</button></p>}
-          {clips.length ? <Cutter key="c" {...{ clips, setClips, map, media, url, o: p.o, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), sendMedia, setErr, music, setMusic, sig, onMade, onSplit: (n) => aiCut("split", n), busy: !!smart, onKeep: pack ? null : () => setForm({ mode: "cut" }), onDrop: setUndo, onAdd: () => ask("cut") }} />
+          {clips.length ? <Cutter key="c" {...{ clips, setClips, map, media, url, o: p.o, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), sendMedia, setErr, music, setMusic, voices, addVoice, updVoice, rmVoice, sig, onMade, onSplit: (n) => aiCut("split", n), busy: !!smart, onKeep: pack ? null : () => setForm({ mode: "cut" }), onDrop: setUndo, onAdd: () => ask("cut") }} />
             : <p className="cp-note">{T("หรือไปที่ “คลังรูป” แตะเลือกรูปตามลำดับ แล้วกด “ตัดคลิป”")}</p>}
         </>
       )}
@@ -472,9 +494,10 @@ export default function ClipStudio({ start = "lib", onStat }) {
     </div>
   );
 }
+function MyStk({ m, onClick }) { const [u, setU] = useState(""); useEffect(() => { let on = true; stkImage(m.id).then((im) => on && im && setU(im.__url)); return () => { on = false; }; }, [m.id]); return <button type="button" aria-label={m.name} onClick={onClick}>{u ? <img src={u} alt="" /> : "…"}</button>; }
 const catName = (k) => (CATS.find((c) => c[0] === k) || ["", ""])[1];
 
-function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, onAdd, onDrop, music, setMusic, sig, onMade, onSplit, busy, onKeep }) {
+function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, onAdd, onDrop, music, setMusic, voices, addVoice, updVoice, rmVoice, sig, onMade, onSplit, busy, onKeep }) {
   const [cur, setCur] = useState(0);
   const [play, setPlay] = useState(false);
   const [t, setT] = useState(0);
@@ -482,8 +505,15 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const [ex, setEx] = useState(null);
   const [res, setRes] = useState(null);
   const [cell, setCell] = useState(0);
+  const [tl, setTl] = useState("edit");      // เครื่องมือที่เปิดอยู่
+  const [sel, setSel] = useState("");        // ชิ้นที่จับอยู่บนภาพ: text | id ของภาพซ้อน/สติกเกอร์
+  const [rec, setRec] = useState(null);      // null | wait | { s }
+  const [mine] = useState(stkList);
+  const [sub, setSub] = useState(() => (o.subs || []).map((x) => x.t).join("\n"));
+  const [note, setNote] = useState("");
+  const mr = useRef(null), vEl = useRef(new Map()), box = useRef({}), drag = useRef(null), hitRef = useRef(null), stk = useRef(new Map());
   const cv = useRef(null), imgs = useRef(new Map()), vids = useRef(new Map()), ti = useRef(0), prev = useRef(null), ab = useRef(null), au = useRef(null), mus = useRef(null);
-  const live = useRef({}); live.current = { clips, o };
+  const live = useRef({}); live.current = { clips, o, voices, sel, rec };
   const i = Math.min(cur, clips.length - 1), c = clips[i], len = total(clips);
   const [W0, H0] = RATIOS[o.ratio], W = W0 / 2, H = H0 / 2;
   const set = (v) => { setClips((a) => a.map((x, n) => (n === i ? { ...x, ...v } : x))); setRes(null); };
@@ -491,7 +521,12 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
 
   const getImage = async (id) => { if (!imgs.current.has(id)) { const m = map.get(id); if (!m) return null; imgs.current.set(id, await loadImage(m.kind === "video" ? m.thumb : m.blob)); } return imgs.current.get(id); };
   const getVideo = (id) => { if (!vids.current.has(id)) { const m = map.get(id); if (!m) return null; const v = document.createElement("video"); v.src = URL.createObjectURL(m.blob); v.playsInline = true; v.preload = "auto"; vids.current.set(id, v); } return vids.current.get(id); };
-  useEffect(() => { const v = vids.current; return () => { v.forEach((x) => { x.pause(); URL.revokeObjectURL(x.src); }); v.clear(); if (ab.current) ab.current.abort(); }; }, []);
+  useEffect(() => { const v = vids.current; return () => { v.forEach((x) => { x.pause(); URL.revokeObjectURL(x.src); }); v.clear(); if (ab.current) ab.current.abort(); vEl.current.forEach((a) => { a.pause(); URL.revokeObjectURL(a.src); }); vEl.current.clear(); if (mr.current) { mr.current.drop = true; mr.current.stop(); } }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setRes(null); }, [sig]);
+  useEffect(() => { setSel(""); }, [i]);
+  const getItem = async (it) => { if (it.t === "my") { if (!stk.current.has(it.sid)) stk.current.set(it.sid, await stkImage(it.sid)); return stk.current.get(it.sid); } return getImage(it.m); };
+  const pic = (it) => (it.t === "my" ? stk.current.get(it.sid) : imgs.current.get(it.m));
+  const voiceEl = (v) => { if (!v.blob) return null; if (!vEl.current.has(v.id)) { const a = new Audio(URL.createObjectURL(v.blob)); a.preload = "auto"; vEl.current.set(v.id, a); } return vEl.current.get(v.id); };
   useEffect(() => { const a = au.current; if (a) a.volume = o.music; }, [o.music, music]);
   const mUrl = useMemo(() => (music ? URL.createObjectURL(music) : ""), [music]);
   useEffect(() => () => { if (mUrl) URL.revokeObjectURL(mUrl); }, [mUrl]);
@@ -507,7 +542,8 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
       return src;
     });
     if (cl.over && !imgs.current.has(cl.over)) getImage(cl.over).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
-    drawFrame(cx.getContext("2d"), cx.width, cx.height, { srcs, still: !playing, over: cl.over && imgs.current.get(cl.over), c: cl, l: k.l, o: op, prev: playing ? prev.current : null });
+    (cl.items || []).forEach((it) => { if (it.t !== "st" && !pic(it)) getItem(it).then((im) => { if (im && !playing && cv.current) paint(ti.current, false); }).catch(() => {}); });
+    box.current = drawFrame(cx.getContext("2d"), cx.width, cx.height, { srcs, still: !playing, gt: time, pic, sel: playing ? "" : live.current.sel, over: cl.over && imgs.current.get(cl.over), c: cl, l: k.l, o: op, prev: playing ? prev.current : null });
     return k;
   };
   // หยุดอยู่: วาดช่วงที่เลือก
@@ -517,15 +553,15 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
     const vs = c ? cells(c).filter((id) => map.has(id) && map.get(id).kind === "video").map((id) => [getVideo(id), id === c.m ? c.from || 0 : 0]) : [];
     const go = () => { if (!dead) paint(time, false); };
     vs.forEach(([v, from]) => { v.addEventListener("seeked", go); v.addEventListener("loadeddata", go); v.pause(); v.currentTime = from + 0.01; });
-    capFont(c && c.text + (c.sub || "")).then(go); go();
+    capFont((c ? c.text + (c.sub || "") : "") + (o.subs || []).map((x) => x.t).join("")).then(go); go();
     return () => { dead = true; vs.forEach(([v]) => { v.removeEventListener("seeked", go); v.removeEventListener("loadeddata", go); }); };
-  }, [clips, i, o, play, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clips, i, o, play, W, H, sel]); // eslint-disable-line react-hooks/exhaustive-deps
   // เล่น
   useEffect(() => {
     if (!play) return;
-    let id = 0, last = performance.now(), on = -1, shown = 0;
+    let id = 0, last = performance.now(), on = -1, shown = 0; setSel(""); bus.emit("hush");
     clips.forEach((x) => { cells(x).forEach((id) => getImage(id).catch(() => {})); if (x.over) getImage(x.over).catch(() => {}); });
-    prev.current = null; if (au.current) { au.current.currentTime = ti.current % (au.current.duration || 1e9); au.current.play().catch(() => {}); }
+    prev.current = null; if (au.current) { au.current.currentTime = (ti.current + (live.current.o.mst || 0)) % (au.current.duration || 1e9); au.current.muted = !!live.current.rec; au.current.play().catch(() => {}); }
     const loop = (now) => {
       ti.current += Math.min(0.1, (now - last) / 1000); last = now;
       const cs = live.current.clips;
@@ -535,16 +571,22 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
         if (on >= 0) { const b = document.createElement("canvas"); b.width = cv.current.width; b.height = cv.current.height; b.getContext("2d").drawImage(cv.current, 0, 0); prev.current = b; }
         vids.current.forEach((v) => v.pause());
         const cl = cs[k.i];
-        for (const id of new Set(cells(cl))) { if (!map.has(id) || map.get(id).kind !== "video") continue; const v = getVideo(id), main = id === cl.m; v.muted = !main; v.volume = live.current.o.sound; v.currentTime = (main ? cl.from || 0 : 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+        for (const id of new Set(cells(cl))) { if (!map.has(id) || map.get(id).kind !== "video") continue; const v = getVideo(id), main = id === cl.m; v.muted = !main || !!live.current.rec; v.volume = live.current.o.sound; v.currentTime = (main ? cl.from || 0 : 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
         on = k.i; setCur(on);
       }
+      let talk = false;
+      if (!live.current.rec) for (const v of live.current.voices) {
+        const a = voiceEl(v), l = ti.current - v.t; if (!a) continue;
+        if (l >= 0 && l < v.dur) { talk = true; if (a.paused && !a.ended) { a.currentTime = l; a.volume = Math.min(1, live.current.o.voice ?? 1); a.play().catch(() => {}); } } else if (!a.paused) a.pause();
+      }
+      if (au.current) au.current.volume = live.current.o.music * (talk && live.current.o.duck !== false ? 0.28 : 1);
       paint(ti.current, true);
       if (now - shown > 200) { shown = now; setT(ti.current); }
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
     const vs = vids.current, a = au.current;
-    return () => { cancelAnimationFrame(id); vs.forEach((v) => v.pause()); if (a) a.pause(); };
+    return () => { cancelAnimationFrame(id); vs.forEach((v) => v.pause()); if (a) { a.pause(); a.muted = false; } vEl.current.forEach((x) => { x.pause(); x.currentTime = 0; }); };
   }, [play]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const move = (d) => { const j = i + d; if (j < 0 || j >= clips.length) return; setClips((a) => { const b = a.slice(); [b[i], b[j]] = [b[j], b[i]]; return b; }); setCur(j); setRes(null); };
@@ -552,11 +594,11 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const ci = Math.min(cell, LAYS[c.lay || ""] - 1), pos = { x: 0.5, y: 0.5, z: 1, ...(c.pos || {})[ci] };
   const setPos = (v) => set({ pos: { ...c.pos, [ci]: { ...pos, ...v } } });
   const setLay = async (k) => { const have = (c.ex || []).filter((id) => map.has(id)).slice(0, LAYS[k] - 1), more = have.length < LAYS[k] - 1 ? await partners(map.get(c.m), k, media, new Set([...have, ...clips.flatMap(cells)])) : []; setCell(0); set({ lay: k, ex: [...have, ...more.filter((id) => !have.includes(id)), ...more].slice(0, LAYS[k] - 1) }); };
-  const choose = (m) => { if (pick === "over") set({ over: m.id }); else if (ci > 0) set({ ex: Array.from({ length: LAYS[c.lay] - 1 }, (_, n) => (n === ci - 1 ? m.id : (c.ex || [])[n] || c.m)) }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
+  const choose = (m) => { if (pick === "over") addItem({ t: "im", m: m.id, s: 0.45, y: 0.3 }); else if (ci > 0) set({ ex: Array.from({ length: LAYS[c.lay] - 1 }, (_, n) => (n === ci - 1 ? m.id : (c.ex || [])[n] || c.m)) }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
   const run = async () => {
     setPlay(false); setErr(""); setRes(null); setEx(0); const a = (ab.current = new AbortController());
     let lock = null; try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { /* ไม่เป็นไร */ }
-    try { const r = await exportClip({ clips, media: map, o, music, getImage, onP: setEx, signal: a.signal }); setRes(r); onMade({ blob: r.blob, ext: r.ext, W: r.W, H: r.H, sig }); if (r.noAudio) setErr(T("คลิปนี้ส่งออกแบบไม่มีเสียงบางส่วน เพราะเบราว์เซอร์เปิดเสียงไฟล์นั้นไม่ได้ ใส่เพลงต่อใน CapCut ได้")); }
+    try { const r = await exportClip({ clips, media: map, o, music, voices: voices.filter((v) => v.blob), getImage, getItem, onP: setEx, signal: a.signal }); setRes(r); onMade({ blob: r.blob, ext: r.ext, W: r.W, H: r.H, sig }); if (r.noAudio) setErr(T("คลิปนี้ส่งออกแบบไม่มีเสียงบางส่วน เพราะเบราว์เซอร์เปิดเสียงไฟล์นั้นไม่ได้ ใส่เพลงต่อใน CapCut ได้")); }
     catch (e) {
       const m = String((e && e.message) || "");
       if (m === "stop") { /* ผู้ใช้กดยกเลิก */ }
@@ -570,6 +612,78 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const file = () => new File([res.blob], "clip-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + "." + res.ext, { type: res.blob.type });
   const share = async () => { const f = file(); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }); else down(f, f.name); } catch (x) { if (x && x.name !== "AbortError") down(f, f.name); } };
   const copy = async () => { const s = clips.flatMap((x) => [x.text, o.look === "quote" ? x.sub : ""]).filter(Boolean).join("\n"); try { await navigator.clipboard.writeText(s); toast(T("คัดลอกข้อความแล้ว")); } catch (e) { setErr(T("คัดลอกไม่ได้ในหน้านี้")); } };
+  // ---------- ไมค์ ----------
+  const startRec = async () => {
+    setErr(""); setPlay(false); setSel(""); setRec("wait"); bus.emit("hush"); let st;
+    try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { setRec(null); setErr(e && e.name === "NotAllowedError" ? T("ยังไม่ได้อนุญาตให้ใช้ไมค์ กดรูปแม่กุญแจข้างที่อยู่เว็บ แล้วเปิดไมโครโฟน") : T("เปิดไมค์ไม่ได้ในเครื่องนี้")); return; }
+    if (!cv.current || !window.MediaRecorder) { st.getTracks().forEach((x) => x.stop()); setRec(null); if (cv.current) setErr(T("เปิดไมค์ไม่ได้ในเครื่องนี้")); return; }
+    const r = new MediaRecorder(st), ch = [], t0 = r1(ti.current), at0 = Date.now(); mr.current = r;
+    const tm = setInterval(() => setRec({ s: (Date.now() - at0) / 1000 }), 250);
+    r.ondataavailable = (e) => { if (e.data.size) ch.push(e.data); };
+    r.onstop = async () => {
+      clearInterval(tm); st.getTracks().forEach((x) => x.stop()); mr.current = null; if (r.drop) return; setPlay(false); setRec("wait");
+      try {
+        const raw = new File([new Blob(ch, { type: r.mimeType })], "voice", { type: r.mimeType }), b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await raw.arrayBuffer());
+        if (b.duration < 0.3) throw new Error("short");
+        const out = await toMp3(raw).catch(() => raw); await addVoice(out, t0, Math.round(b.duration * 100) / 100); toast(T("เก็บเสียงพูดแล้ว กด ▶ ฟังได้เลย"));
+      } catch (e) { setErr(e && e.name === "QuotaExceededError" ? T("พื้นที่ในเครื่องเต็ม ลบรูปที่ไม่ใช้ออกก่อน") : T("อัดเสียงไม่สำเร็จ ลองอีกครั้ง")); }
+      setRec(null);
+    };
+    live.current.rec = { s: 0 }; setRec({ s: 0 }); r.start(); setPlay(true);
+  };
+  const onRec = () => { if (mr.current) mr.current.stop(); else startRec(); };
+  // ยืดช่วงที่เป็นรูปให้คลิปยาวเท่าเสียงพูด
+  const fitTo = (end) => { const im = clips.filter((x) => x.kind === "image"); if (!im.length) { setErr(T("ช่วงทั้งหมดเป็นวิดีโอ ยืดให้ไม่ได้ เพิ่มรูปหรือวิดีโออีกช่วงแทน")); return; } const more = (end - len) / im.length; setClips((a) => a.map((x) => (x.kind === "image" ? { ...x, dur: Math.ceil((x.dur + more) * 10) / 10 } : x))); };
+  // ---------- ลากข้อความ ภาพซ้อน สติกเกอร์ บนภาพตัวอย่าง ----------
+  const items = c.items || [], one = sel && sel !== "text" ? items.find((x) => x.id === sel) : null;
+  const pt = (e) => { const q = cv.current.getBoundingClientRect(); return [((e.clientX - q.left) / q.width) * W, ((e.clientY - q.top) / q.height) * H]; };
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const hit = (q) => {
+    if (play || rec || ex !== null) return null; const b = box.current, on = sel && b[sel];
+    if (on) { const n = grips(on, W, H), dx = far(q, n.x), dz = far(q, n.z); if (Math.min(dx, dz) < n.R * 1.7) return [sel, dx < dz ? "x" : "z"]; }
+    const pad = Math.min(W, H) * 0.02, k = [sel, "text", ...items.map((x) => x.id).reverse()].find((n) => n && b[n] && Math.abs(q[0] - b[n].x) < b[n].w / 2 + pad && Math.abs(q[1] - b[n].y) < b[n].h / 2 + pad); return k ? [k, "move"] : null;
+  };
+  hitRef.current = (e) => hit(pt(e));
+  useEffect(() => { const k = cv.current, f = (e) => { if (e.touches.length === 1 && hitRef.current(e.touches[0])) e.preventDefault(); }; k.addEventListener("touchstart", f, { passive: false }); return () => k.removeEventListener("touchstart", f); }, []);
+  const put = (k, v) => (k === "text" ? set({ tp: v }) : set({ items: items.map((x) => (x.id === k ? { ...x, x: v.x, y: v.y, s: v.k } : x)) }));
+  const wipe = (k) => { setSel(""); if (k === "text") set({ text: "", sub: "", tp: undefined }); else set({ items: items.filter((x) => x.id !== k) }); };
+  const grab = (e) => {
+    const q = pt(e), h = hit(q); if (!h) { setSel(""); return; } const [k, how] = h; if (how === "x") { wipe(k); return; }
+    const b = box.current[k], it = items.find((x) => x.id === k), now = k === "text" ? c.tp || { x: b.x / W, y: b.y / H, k: 1 } : { x: it.x, y: it.y, k: it.s };
+    setSel(k); setTl(k === "text" ? "text" : it.t === "im" ? "over" : "st"); drag.current = { k, how, q, now, d: Math.max(12, far(q, [b.x, b.y])) }; cv.current.setPointerCapture(e.pointerId);
+  };
+  const dragTo = (e) => {
+    const d = drag.current; if (!d) return; const q = pt(e);
+    if (d.how === "z") { const [a, b] = d.k === "text" ? [0.4, 3] : [0.06, 2]; put(d.k, { ...d.now, k: Math.min(b, Math.max(a, (d.now.k * far(q, [d.now.x * W, d.now.y * H])) / d.d)) }); return; }
+    if (!d.on && far(q, d.q) < 4) return; d.on = true; let x = Math.min(1, Math.max(0, d.now.x + (q[0] - d.q[0]) / W)); if (Math.abs(x - 0.5) < 0.02) x = 0.5;
+    put(d.k, { ...d.now, x, y: Math.min(0.98, Math.max(0.02, d.now.y + (q[1] - d.q[1]) / H)) });
+  };
+  const drop1 = () => { drag.current = null; };
+  const addItem = (v) => { if (items.length >= 12) { toast(T("ใส่ได้ไม่เกิน {a} ชิ้นต่อช่วง", { a: 12 })); return; } const it = { id: uid(), x: 0.5, y: 0.4, s: 0.3, ...v }; setPlay(false); set({ items: [...items, it] }); setSel(it.id); };
+  // ---------- ใช้กับทุกช่วง / AI ปรับแสง ----------
+  const toAll = (keys) => { setClips((a) => a.map((x) => ({ ...x, ...Object.fromEntries(keys.map((k) => [k, c[k]])) }))); toast(T("ใช้กับทุกช่วงแล้ว")); };
+  const allBtn = (keys) => clips.length > 1 && <button type="button" className="btn-pill sm" onClick={() => toAll(keys)}>{T("ใช้แบบนี้ทุกช่วง")}</button>;
+  const adj = { b: 0, c: 0, s: 0, w: 0, ...c.adj };
+  const aiAdj = async (every) => {
+    setNote(T("AI กำลังดูภาพ…"));
+    try { const m2 = new Map(); for (const x of every ? clips : [c]) m2.set(x.id, autoAdj(await look(await getImage(x.m), null, false))); setClips((a) => a.map((x) => (m2.has(x.id) ? { ...x, adj: m2.get(x.id) } : x))); toast(T("AI ปรับแสงสีให้แล้ว")); } catch (e) { setErr(T("AI ปรับไม่สำเร็จ ลองอีกครั้ง")); }
+    setNote("");
+  };
+  // จัดครอปรูปทุกช่วงให้เห็นตัวเด่น
+  const aiPos = async () => {
+    setErr(""); const m2 = new Map(), im = clips.filter((x) => x.kind === "image" && !x.lay);
+    try { for (const [n, x] of im.entries()) { const say = T("AI กำลังดูรูป {a}/{b}", { a: n + 1, b: im.length }); setNote(say); const g = await getImage(x.m); m2.set(x.id, clipPos(g, await look(g, (e) => setNote(e.ev === "load" ? T("กำลังโหลด AI ครั้งแรก… {a} MB", { a: Math.round(e.mb) }) : say)), W / H)); } setClips((a) => a.map((x) => (m2.has(x.id) ? { ...x, pos: { ...x.pos, 0: m2.get(x.id) } } : x))); toast(T("จัดภาพให้เห็นตัวเด่นแล้ว")); }
+    catch (e) { setErr(T("AI จัดไม่สำเร็จ ลองอีกครั้ง")); }
+    setNote("");
+  };
+  // คำบรรยาย: 1 บรรทัด = 1 ช่วงคำพูด จับเวลาให้ตามเสียงที่อัด
+  const makeSubs = async () => {
+    const ls = sub.split("\n").map((x) => x.trim()).filter(Boolean); if (!ls.length) { opt("subs", []); return; }
+    let seg = []; const vs = voices.filter((v) => v.blob); if (vs.length) { setNote(T("AI กำลังฟังเสียงพูด…")); for (const v of vs) try { (await speech(v.blob)).at.forEach(([a, b]) => seg.push([a + v.t, b + v.t])); } catch (e) { /* ใช้เวลาตามความยาวข้อความ */ } setNote(""); }
+    seg = seg.filter(([a]) => a < len).sort((a, b) => a[0] - b[0]); opt("subs", timeSubs(ls, len, seg)); toast(seg.length ? T("จับเวลาคำบรรยายตามเสียงพูดแล้ว") : T("แบ่งเวลาคำบรรยายให้แล้ว"));
+  };
+  const nudge = (n, d) => opt("subs", o.subs.map((x, k) => { const t0 = Math.max(0, r1(o.subs[n].a + d)); return k === n ? { ...x, a: t0, b: Math.max(t0 + 0.3, x.b) } : k === n - 1 && Math.abs(x.b - o.subs[n].a) < 0.01 ? { ...x, b: Math.max(x.a + 0.2, t0) } : x; }));
   const src = map.get(c.m), maxDur = c.kind === "video" ? Math.max(0.5, r1(src.dur - (c.from || 0))) : 10;
 
   return (
@@ -580,14 +694,16 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
       </div>
       <div className="sm-main">
         <div className="cu-pv">
-          <canvas ref={cv} width={W} height={H} className="cu-cv" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label={T("ตัวอย่างคลิป")} />
+          <canvas ref={cv} width={W} height={H} className="cu-cv" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label={T("ตัวอย่างคลิป")} onPointerDown={grab} onPointerMove={dragTo} onPointerUp={drop1} onPointerCancel={drop1} />
           {mUrl && <audio ref={au} src={mUrl} loop />}
-          <div className="cu-play"><button type="button" className="btn-ink" disabled={ex !== null} onClick={() => setPlay((v) => !v)}>{play ? T("❚❚ หยุด") : T("▶ เล่นดู")}</button><span translate="no">{fmt(t)} / {fmt(len)}</span></div>
+          <div className="cu-play"><button type="button" className="btn-ink" disabled={ex !== null || !!rec} onClick={() => setPlay((v) => !v)}>{play ? T("❚❚ หยุด") : T("▶ เล่นดู")}</button><span translate="no">{fmt(t)} / {fmt(len)}</span></div>
         </div>
-        <div className="sm-f">
-          <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
-            <label>{T("ข้อความบนคลิป")}<textarea rows="2" value={c.text} onChange={(e) => set({ text: e.target.value })} /></label>
-            {o.look === "quote" && <label>{T("คำแปลอังกฤษ")}<textarea rows="2" value={c.sub || ""} onChange={(e) => set({ sub: e.target.value })} /></label>}
+        <div className="cu-side">
+        <div className="cu-tb" role="toolbar" aria-label={T("เครื่องมือตัดต่อ")} data-lenis-prevent>
+          {BAR.map(([k, l, ic]) => <button key={k} type="button" className={tl === k ? "on" : ""} aria-pressed={tl === k} disabled={!!rec && k !== "mic"} onClick={(e) => { setTl(k); setPick(""); e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); }}><span aria-hidden="true">{ic}</span>{T(l)}</button>)}
+        </div>
+        <div className="sm-f" data-tool={tl}>
+          {tl === "edit" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
             <label>{T("ความยาว {a} วินาที", { a: r1(c.dur) })}<input type="range" min="0.5" max={Math.min(maxDur, 30)} step="0.1" value={c.dur} onChange={(e) => set({ dur: +e.target.value })} /></label>
             {c.kind === "video" && <label>{T("เริ่มที่วินาที {a}", { a: c.from || 0 })}<input type="range" min="0" max={Math.max(0, r1(src.dur - 0.5))} step="0.1" value={c.from || 0} onChange={(e) => { const f = +e.target.value; set({ from: f, dur: r1(Math.max(0.5, Math.min(c.dur, src.dur - f))) }); }} /></label>}
             <div className="cl-chips" role="group" aria-label={T("จัดวางรูป")}>{LAY_T.map(([k, l]) => <button key={k} type="button" className={(c.lay || "") === k ? "on" : ""} aria-pressed={(c.lay || "") === k} onClick={() => setLay(k)}>{T(l)}</button>)}</div>
@@ -597,31 +713,63 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
               <label>{T("ซ้าย-ขวา")}<input type="range" min="0" max="1" step="0.01" value={pos.x} onChange={(e) => setPos({ x: +e.target.value })} /></label>
               <label>{T("ขึ้น-ลง")}<input type="range" min="0" max="1" step="0.01" value={pos.y} onChange={(e) => setPos({ y: +e.target.value })} /></label>
             </details>}
+            {o.fit === "fill" && clips.some((x) => x.kind === "image" && !x.lay) && <div className="cl-chips"><button type="button" className="on" disabled={!!note} onClick={aiPos}>{note || T("✨ AI จัดรูปให้เห็นตัวเด่น")}</button></div>}
             <div className="cl-chips">
               <button type="button" onClick={() => move(-1)} disabled={i === 0}>{T("← เลื่อนไปก่อน")}</button>
               <button type="button" onClick={() => move(1)} disabled={i === clips.length - 1}>{T("เลื่อนไปหลัง →")}</button>
               <button type="button" className={pick === "swap" ? "on" : ""} onClick={() => setPick(pick === "swap" ? "" : "swap")}>{c.lay ? T("เปลี่ยนรูปที่ {a}", { a: ci + 1 }) : T("เปลี่ยนรูป")}</button>
-              <button type="button" className={pick === "over" ? "on" : ""} onClick={() => setPick(pick === "over" ? "" : "over")}>{T("แปะมีมทับ")}</button>
-              <a className="cu-a" href={pinUrl((c.text ? c.text.slice(0, 40) + " " : "") + "มีม")} target="_blank" rel="noopener noreferrer">📌 {T("หามีมให้ช่วงนี้")}</a>
               {c.kind === "video" && src.dur >= 6 && <button type="button" disabled={busy} onClick={() => onSplit(i)}>{T("✨ แบ่งเป็นหลายช่วงเด็ด")}</button>}
               <button type="button" onClick={() => drop(i)}>{T("เอาช่วงนี้ออก")}</button>
             </div>
+            {pick && <div className="cu-grid sm2" data-lenis-prevent>{media.filter((m) => pick === "swap" || m.kind === "image").sort((a, b) => (pick === "over" ? (b.cat === "meme") - (a.cat === "meme") : 0)).map((m) => <button key={m.id} type="button" aria-label={m.name} onClick={() => choose(m)}><img src={url(m)} alt="" loading="lazy" /></button>)}</div>}
+            <label className="ck"><input type="checkbox" checked={o.move} onChange={(e) => opt("move", e.target.checked)} /> {T("ซูมรูปช้า ๆ")}</label>
+          </fieldset>}
+          {tl === "text" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            <label>{T("ข้อความบนคลิป")}<textarea rows="2" value={c.text} onChange={(e) => set({ text: e.target.value })} /></label>
+            {o.look === "quote" && <label>{T("คำแปลอังกฤษ")}<textarea rows="2" value={c.sub || ""} onChange={(e) => set({ sub: e.target.value })} /></label>}
+            <p className="cp-note">{T("แตะข้อความบนภาพเพื่อย้าย ย่อ/ขยาย หรือลบ")}</p>
+            {c.tp && <div className="cl-chips"><button type="button" onClick={() => { set({ tp: undefined }); setSel(""); }}>{T("กลับตำแหน่งเดิม")}</button><button type="button" onClick={() => toAll(["tp"])}>{T("ใช้ตำแหน่งนี้ทุกช่วง")}</button></div>}
+            <div className="cl-chips" role="group" aria-label={T("แบบข้อความ")}>{LOOKS.map(([k, l]) => <button key={k} type="button" className={o.look === k ? "on" : ""} aria-pressed={o.look === k} onClick={() => opt("look", k)}>{T(l)}</button>)}</div>
+            <div className="cl-chips" role="group" aria-label={T("ตำแหน่งข้อความ")}>{[["top", "ข้อความบน"], ["mid", "กลาง"], ["low", "ล่าง"]].map(([k, l]) => <button key={k} type="button" className={o.cap === k ? "on" : ""} onClick={() => { opt("cap", k); if (c.tp) set({ tp: undefined }); }}>{T(l)}</button>)}</div>
+          </fieldset>}
+          {tl === "audio" && <SoundPanel {...{ music, setMusic, o, opt, media, url, clips, setErr, voices }} />}
+          {tl === "mic" && <MicPanel {...{ rec, onRec, i, voices, o, opt, len }} upd={updVoice} rm={(id) => { const a = vEl.current.get(id); if (a) { a.pause(); vEl.current.delete(id); } rmVoice(id); }} onFit={fitTo} />}
+          {tl === "fx" && <><fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            <div className="cl-chips" role="group" aria-label={T("เอฟเฟกต์")}>{EFFECTS.map(([k, l]) => <button key={k} type="button" className={(c.fx || "") === k ? "on" : ""} aria-pressed={(c.fx || "") === k} onClick={() => set({ fx: k })}>{T(l)}</button>)}</div>
+            {allBtn(["fx"])}</fieldset>
+            <fieldset><legend>{T("ตอนเปลี่ยนช่วง")}</legend><div className="cl-chips" role="group" aria-label={T("ตอนเปลี่ยนช่วง")}>{TRANS.map(([k, l]) => { const on = (o.tr ?? (o.fade ? "fade" : "")) === k; return <button key={k} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => opt("tr", k)}>{T(l)}</button>; })}</div></fieldset></>}
+          {tl === "over" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            <div className="cl-chips"><button type="button" className={pick === "over" ? "on" : ""} onClick={() => setPick(pick === "over" ? "" : "over")}>{T("＋ ซ้อนรูปหรือมีม")}</button>
+              <a className="cu-a" href={pinUrl((c.text ? c.text.slice(0, 40) + " " : "") + "มีม")} target="_blank" rel="noopener noreferrer">📌 {T("หามีมให้ช่วงนี้")}</a>
+            {one && one.t === "im" && <button type="button" onClick={() => wipe(one.id)}>{T("ลบชิ้นนี้")}</button>}</div>
+            <p className="cp-note">{T("ลากบนภาพเพื่อย้าย · จุดเขียวย่อ/ขยาย · กด ✕ เพื่อลบ")}</p>
             {c.over && <div className="cl-chips" role="group" aria-label={T("ตำแหน่งมีม")}>{[["tl", "↖"], ["tr", "↗"], ["ml", "←"], ["mr", "→"]].map(([k, l]) => <button key={k} type="button" className={c.opos === k ? "on" : ""} onClick={() => set({ opos: k })}>{l}</button>)}<button type="button" onClick={() => set({ over: "" })}>{T("เอามีมออก")}</button></div>}
             {pick && <div className="cu-grid sm2" data-lenis-prevent>{media.filter((m) => pick === "swap" || m.kind === "image").sort((a, b) => (pick === "over" ? (b.cat === "meme") - (a.cat === "meme") : 0)).map((m) => <button key={m.id} type="button" aria-label={m.name} onClick={() => choose(m)}><img src={url(m)} alt="" loading="lazy" /></button>)}</div>}
-          </fieldset>
-          <fieldset><legend>{T("ใช้กับทั้งคลิป")}</legend>
-            <div className="cl-chips" role="group" aria-label={T("แบบข้อความ")}>{LOOKS.map(([k, l]) => <button key={k} type="button" className={o.look === k ? "on" : ""} aria-pressed={o.look === k} onClick={() => opt("look", k)}>{T(l)}</button>)}</div>
+          </fieldset>}
+          {tl === "st" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            <div className="cl-stk" data-lenis-prevent>{mine.map((m) => <MyStk key={m.id} m={m} onClick={() => addItem({ t: "my", sid: m.id })} />)}{STICKERS.map((x) => <button key={x.k} type="button" aria-label={T(x.t)} onClick={() => addItem({ t: "st", k: x.k, c: "#ffffff", s: 0.24 })}><Pv kind={x.k} /></button>)}</div>
+            {one && one.t === "st" && <label className="cu-col">{T("สี")}<input type="color" value={one.c || "#ffffff"} onChange={(e) => set({ items: items.map((x) => (x.id === one.id ? { ...x, c: e.target.value } : x)) })} /></label>}
+            <p className="cp-note">{T("ลากบนภาพเพื่อย้าย · จุดเขียวย่อ/ขยาย · กด ✕ เพื่อลบ")}</p></fieldset>}
+          {tl === "subs" && <fieldset><legend>{T("คำบรรยาย")}</legend>
+            <label>{T("พิมพ์สิ่งที่พูด 1 บรรทัดต่อ 1 จังหวะ")}<textarea rows="4" value={sub} onChange={(e) => setSub(e.target.value)} /></label>
+            <div className="cl-chips"><button type="button" className="on" disabled={!!note || !sub.trim()} onClick={makeSubs}>{note || (voices.length ? T("✨ จับเวลาให้ตรงเสียงพูด") : T("✨ แบ่งเวลาให้"))}</button>{(o.subs || []).length > 0 && <button type="button" onClick={() => { opt("subs", []); setSub(""); }}>{T("เอาคำบรรยายออก")}</button>}</div>
+            {(o.subs || []).map((x, n) => <div key={n} className="cu-sb"><button type="button" aria-label={T("เร็วขึ้น")} onClick={() => nudge(n, -0.2)}>−</button><span translate="no">{r1(x.a)}s</span><button type="button" aria-label={T("ช้าลง")} onClick={() => nudge(n, 0.2)}>＋</button><b>{x.t}</b></div>)}</fieldset>}
+          {tl === "filter" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            {!canFilter && <p className="cp-note">{T("เบราว์เซอร์นี้ใช้ฟิลเตอร์ได้ไม่ครบ ลองเปิดใน Chrome")}</p>}
+            <div className="cu-fl" role="group" aria-label={T("ฟิลเตอร์")}>{FILTERS.map(([k, l, css, w]) => <button key={k} type="button" className={(c.fl || "") === k ? "on" : ""} aria-pressed={(c.fl || "") === k} onClick={() => set({ fl: k })}><span><img src={url(src)} alt="" style={{ filter: css || "none" }} />{w ? <i style={{ background: w > 0 ? "#ff9a3c" : "#3c8cff", opacity: Math.abs(w) * 0.7 }} /> : null}</span>{T(l)}</button>)}</div>
+            {allBtn(["fl"])}</fieldset>}
+          {tl === "adj" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
+            {note ? <p className="cu-busy" role="status">{note}</p> : <div className="cl-chips"><button type="button" className="on" onClick={() => aiAdj(false)}>{T("✨ AI ปรับแสงสีให้")}</button>{clips.length > 1 && <button type="button" onClick={() => aiAdj(true)}>{T("✨ ปรับให้ทุกช่วง")}</button>}{c.adj && <button type="button" onClick={() => set({ adj: undefined })}>{T("คืนค่าเดิม")}</button>}</div>}
+            {[["b", "ความสว่าง"], ["c", "ความเข้มแสงเงา"], ["s", "ความสดของสี"], ["w", "เย็น-อุ่น"]].map(([k, l]) => <label key={k}>{T(l)} {adj[k]}<input type="range" min="-50" max="50" step="1" value={adj[k]} onChange={(e) => set({ adj: { ...adj, [k]: +e.target.value } })} /></label>)}
+            {allBtn(["adj"])}</fieldset>}
+          {tl === "ratio" && <fieldset><legend>{T("ใช้กับทั้งคลิป")}</legend>
             <div className="cl-chips" role="group" aria-label={T("สัดส่วน")}>{Object.keys(RATIOS).map((k) => <button key={k} type="button" className={o.ratio === k ? "on" : ""} onClick={() => opt("ratio", k)}>{k}</button>)}</div>
-            <div className="cl-chips">{[["fill", "เต็มจอ"], ["all", "เห็นทั้งรูป"]].map(([k, l]) => <button key={k} type="button" className={o.fit === k ? "on" : ""} onClick={() => opt("fit", k)}>{T(l)}</button>)}</div>
-            <div className="cl-chips" role="group" aria-label={T("ตำแหน่งข้อความ")}>{[["top", "ข้อความบน"], ["mid", "กลาง"], ["low", "ล่าง"]].map(([k, l]) => <button key={k} type="button" className={o.cap === k ? "on" : ""} onClick={() => opt("cap", k)}>{T(l)}</button>)}</div>
-            <label className="ck"><input type="checkbox" checked={o.move} onChange={(e) => opt("move", e.target.checked)} /> {T("ซูมรูปช้า ๆ")}</label>
-            <label className="ck"><input type="checkbox" checked={o.fade} onChange={(e) => opt("fade", e.target.checked)} /> {T("เปลี่ยนภาพแบบค่อย ๆ จาง")}</label>
-            <input ref={mus} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { setMusic(f); setRes(null); } }} />
-            <div className="cl-chips"><button type="button" onClick={() => mus.current.click()}>{music ? "🎵 " + music.name.slice(0, 24) : T("🎵 ใส่เพลงจากเครื่อง")}</button>{music && <button type="button" onClick={() => { setMusic(null); setRes(null); }}>{T("เอาเพลงออก")}</button>}</div>
-            {music && <label>{T("ความดังเพลง")}<input type="range" min="0" max="1" step="0.05" value={o.music} onChange={(e) => opt("music", +e.target.value)} /></label>}
-            {clips.some((x) => x.kind === "video") && <label>{T("ความดังเสียงในวิดีโอ")}<input type="range" min="0" max="1" step="0.05" value={o.sound} onChange={(e) => opt("sound", +e.target.value)} /></label>}
             <div className="cl-chips" role="group" aria-label={T("ความคมชัด")}><button type="button" className={o.small ? "on" : ""} onClick={() => opt("small", true)}>{T("720p เร็วกว่า")}</button><button type="button" className={!o.small ? "on" : ""} onClick={() => opt("small", false)}>{T("1080p ชัดกว่า")}</button></div>
-          </fieldset>
+          </fieldset>}
+          {tl === "bg" && <fieldset><legend>{T("ใช้กับทั้งคลิป")}</legend>
+            <div className="cl-chips">{[["fill", "เต็มจอ"], ["all", "เห็นทั้งรูป"]].map(([k, l]) => <button key={k} type="button" className={o.fit === k ? "on" : ""} onClick={() => opt("fit", k)}>{T(l)}</button>)}</div>
+            {o.fit === "all" ? <div className="cl-chips" role="group" aria-label={T("พื้นหลัง")}>{BGS.map(([k, l]) => <button key={k} type="button" className={(o.bg || "") === k ? "on" : ""} aria-pressed={(o.bg || "") === k} onClick={() => opt("bg", k)}>{k && <i className="cu-dot" style={{ background: k }} />}{T(l)}</button>)}</div> : <p className="cp-note">{T("เลือก “เห็นทั้งรูป” ก่อน ถึงจะเห็นพื้นหลังรอบรูป")}</p>}</fieldset>}
+        </div>
         </div>
       </div>
       {ex !== null ? (

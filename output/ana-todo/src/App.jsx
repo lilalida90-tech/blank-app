@@ -44,9 +44,12 @@ function useLenis(reduce) {
 async function signOutAndClear() {
   // ออกจากระบบ = ลบรูปในเครื่องนี้ เตือนก่อนถ้ามีชุดที่ยังไม่ลง
   const { packs, packSt } = await import("./lib/packs.js"), n = packs().filter((x) => packSt(x) !== "posted").length;
+  const { allSongs, dropSongs } = await import("./lib/songs.js"), ns = (await allSongs()).length;
+  if (!n && ns && !window.confirm(T("ออกจากระบบแล้วเพลงที่เก็บไว้ {a} เพลงในเว็บบนเครื่องนี้จะถูกลบ (ไฟล์ต้นฉบับยังอยู่) ออกเลยไหม", { a: ns }))) return;
   if (n && !window.confirm(T("มีชุดที่ยังไม่ลง {a} ชุด ถ้าออกจากระบบ รูป วิดีโอ และคลิปในเว็บบนเครื่องนี้จะถูกลบ (รูปต้นฉบับในโทรศัพท์ยังอยู่) ออกเลยไหม", { a: n }))) return;
   try { await (await import("./lib/backend-firebase.js")).logout(); } catch (e) { /* ไม่เป็นไร */ }
   try { await (await import("./lib/cutlib.js")).revoke(); } catch (e) { /* ไม่เป็นไร */ } // รูปในหมวดตัดต่อคลิป
+  try { await dropSongs(); } catch (e) { /* ไม่เป็นไร */ }
   try { localStorage.removeItem("ana-site-v1"); } catch (e) { /* ไม่เป็นไร */ }
   location.reload(); // ล้างข้อมูลที่ค้างในเครื่อง แล้วกลับหน้าล็อกอิน
 }
