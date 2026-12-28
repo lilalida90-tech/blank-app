@@ -58,7 +58,7 @@ function subtitle(g, W, H, text) {
 }
 // ฟิลเตอร์: [คีย์, ชื่อ, css filter, ความอุ่น -1..1]
 export const FILTERS = [["", "ไม่ใส่", "", 0], ["nature", "ธรรมชาติ", "saturate(1.2) contrast(1.06)", 0], ["sun", "แดดอุ่น", "saturate(1.12) brightness(1.04)", 0.5], ["forest", "ป่าลึก", "saturate(.92) contrast(1.14) brightness(.94)", -0.2], ["mist", "เช้าหมอก", "contrast(.86) brightness(1.1) saturate(.82)", -0.15], ["sea", "ทะเลเย็น", "saturate(1.1) contrast(1.03)", -0.5], ["soft", "ละมุน", "brightness(1.07) saturate(.9) contrast(.93)", 0.2], ["film", "ฟิล์มเก่า", "sepia(.3) contrast(.94) saturate(.9)", 0.25], ["mono", "ขาวดำ", "grayscale(1) contrast(1.12)", 0]];
-export const EFFECTS = [["", "ไม่ใส่"], ["grain", "เกรนฟิล์ม"], ["leak", "แสงรั่ว"], ["firefly", "หิ่งห้อย"], ["snow", "หิมะ"], ["rain", "ฝน"], ["bokeh", "แสงโบเก้"], ["dark", "ขอบมืด"], ["shake", "กล้องสั่น"], ["pulse", "ซูมเต้น"]];
+export const EFFECTS = [["", "ไม่ใส่"], ["grain", "เกรนฟิล์ม"], ["leak", "แสงรั่ว"], ["firefly", "หิ่งห้อย"], ["snow", "หิมะ"], ["rain", "ฝน"], ["bokeh", "แสงโบเก้"], ["dark", "ขอบมืด"], ["shake", "กล้องสั่น"], ["pulse", "ซูมเต้น"], ["punch", "ซูมกระแทก"]];
 export const TRANS = [["", "ตัดเลย"], ["fade", "ค่อย ๆ จาง"], ["slide", "เลื่อน"], ["flash", "แฟลชขาว"], ["zoom", "ซูมเข้า"]];
 const ADJ0 = { b: 0, c: 0, s: 0, w: 0 };
 const cssOf = (c) => { const f = FILTERS.find((x) => x[0] === (c.fl || "")) || FILTERS[0], a = { ...ADJ0, ...c.adj }; return [f[2], a.b ? `brightness(${1 + a.b / 100})` : "", a.c ? `contrast(${1 + a.c / 100})` : "", a.s ? `saturate(${1 + a.s / 100})` : ""].filter(Boolean).join(" "); };
@@ -83,8 +83,41 @@ function effect(g, W, H, k, t) {
 }
 const size = (s) => [s.naturalWidth || s.videoWidth || s.width, s.naturalHeight || s.videoHeight || s.height];
 // จัดวางรูป: จำนวนรูปต่อช่วง (รวมรูปหลัก)
-export const LAYS = { "": 1, swap: 2, strips: 4 };
+export const LAYS = { "": 1, swap: 2, strips: 4, wall: 41 };
 export const cells = (c) => [c.m, ...(c.ex || []).slice(0, LAYS[c.lay || ""] - 1)];
+// แบบรูปลอย: ฉากหลัง = รูปแรก · รูปที่พุ่งเต็มจอ = รูปสุดท้าย · ที่เหลือใช้รูปย่อ ("รหัส~") จะได้ไม่หนักเครื่อง
+export const wallIds = (c) => { const a = cells(c); return a.map((id, i) => (i && i < a.length - 1 ? id + "~" : id)); };
+export const playCells = (c) => (c.lay === "wall" ? [] : cells(c));
+const cardRect = (cx, cy, w, h) => [cx - w / 2, cy - h / 2, w, h];
+function wallLay(g, W, H, srcs, c, l, still) {
+  const D = c.dur, S = Math.sqrt(W * H) * 0.27, base = srcs[0], hero = srcs.length > 1 ? srcs[srcs.length - 1] : null, ph = srcs.slice(1, -1).filter(Boolean), pool = ph.length ? ph : srcs.filter(Boolean), A = g.globalAlpha;
+  if (still) l = Math.max(l, D * 0.45); // หยุดดู: ให้เห็นตอนรูปลอยเต็มแล้ว
+  const go = Math.max(0, (l - (D - 1.15)) / 1.15), rush = go * go * go, cam = (l * 1.5) / 6.5 + rush * 1.3;
+  if (base) cover(g, base, 0, 0, W, H, (c.pos || {})[0], 1 + 0.1 * (l / D) + rush * 0.35);
+  g.fillStyle = "rgba(3,6,5,.7)"; g.fillRect(0, 0, W, H);
+  const land = W > H, C = land ? 7 : 4, R = land ? 4 : 7, N = Math.max(26, Math.min(44, pool.length)), cards = [];
+  for (let i = 0; i < N && pool.length; i++) {
+    const born = 0.2 + (D * 0.62 * i) / N, age = l - born; if (age < 0) continue;
+    const cell = (i * 11 + 5) % (C * R), sx = ((cell % C) + 0.5 + (rnd(i) - 0.5) * 0.85) / C - 0.5, sy = (Math.floor(cell / C) + 0.5 + (rnd(i + 40) - 0.5) * 0.85) / R - 0.5, z0 = 0.95 + 1.9 * rnd(i + 80), z = z0 - (cam - (born * 1.5) / 6.5);
+    if (z < 0.3) continue; cards.push([z, sx * z0, sy * z0, age, pool[i % pool.length], i]);
+  }
+  cards.sort((a, b) => b[0] - a[0]);
+  for (const [z, x, y, age, im, i] of cards) {
+    const [iw, ih] = size(im), ar = Math.sqrt(Math.min(2, Math.max(0.5, iw / ih || 1))), pop = 0.85 + 0.15 * ease(age / 0.18), w = (S * ar * pop) / z, h = (S * pop) / ar / z, cx = W / 2 + (x / z) * W * 1.04, cy = H / 2 + (y / z) * H * 1.04 + Math.sin(l * 0.9 + i) * H * 0.003;
+    if (cx + w < 0 || cx - w > W || cy + h < 0 || cy - h > H) continue;
+    const fade = Math.min(1, (z - 0.3) / 0.22), tilt = Math.max(-0.12, Math.min(0.12, -(cx - W / 2) / W * 0.16));
+    g.save(); g.translate(cx, cy); g.transform(1, tilt, 0, 1, 0, 0); g.globalAlpha = A * fade; const q = cardRect(0, 0, w, h);
+    cover(g, im, ...q, null, 1); g.globalAlpha = A * fade * Math.min(0.42, Math.max(0, (z - 1) * 0.3)); g.fillStyle = "#05080a"; g.fillRect(...q); // ยิ่งไกลยิ่งมืด
+    const fl = age < 0.1 ? 1 : Math.max(0, 1 - (age - 0.1) / 0.28); if (fl > 0) { g.globalAlpha = A * fade * fl; g.fillStyle = "#fff"; g.fillRect(...q); }
+    g.restore();
+  }
+  if (hero && l > D * 0.3) {
+    // รูปเอก: ลอยอยู่กลางจอ แล้วพุ่งเข้ามาจนเต็ม
+    const [iw, ih] = size(hero), ar = Math.sqrt(Math.min(2, Math.max(0.5, iw / ih || 1))), age = l - D * 0.3, k0 = 0.5 + 0.35 * (age / (D * 0.7)), e = rush, w0 = S * ar * k0, h0 = (S / ar) * k0, w = w0 + (W - w0) * e, h = h0 + (H - h0) * e, cx = W / 2 + W * 0.04 * (1 - e), cy = H / 2 - H * 0.03 * (1 - e);
+    cover(g, hero, ...cardRect(cx, cy, w, h), null, 1); const fl = age < 0.1 ? 1 : Math.max(0, 1 - (age - 0.1) / 0.28); if (fl > 0) { g.globalAlpha = A * fl; g.fillStyle = "#fff"; g.fillRect(...cardRect(cx, cy, w, h)); }
+  }
+  g.globalAlpha = A;
+}
 // วางรูปเต็มกรอบ x,y,w,h โดยเลื่อน/ซูมตาม p = { x, y: 0..1, z: 1..3 }
 function cover(g, src, x, y, w, h, p, zoom = 1) {
   if (!src) return; const [sw, sh] = size(src); if (!sw || !sh) return;
@@ -110,7 +143,7 @@ function stripLay(g, W, H, s, c, l, zoom, still) {
 // prev = ภาพสุดท้ายของช่วงก่อน · still = ตอนหยุดดู ไม่ต้องรอเอฟเฟกต์เข้า · sel = ชิ้นที่จับอยู่ · คืนกรอบของแต่ละชิ้น
 export function drawFrame(g, W, H, { srcs, over, c, l, o, prev, still, pic, gt = 0, sel }) {
   g.globalAlpha = 1; g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  const tr = o.tr ?? (o.fade ? "fade" : ""), f = tr && prev && l < FADE ? l / FADE : 1, src = srcs[0], box = {};
+  const tr = c.cut ? "" : o.tr ?? (o.fade ? "fade" : ""), f = tr && prev && l < FADE ? l / FADE : 1, src = srcs[0], box = {};
   if (f < 1 && tr !== "flash") { if (tr === "slide") g.drawImage(prev, -W * ease(f), 0, W, H); else g.drawImage(prev, 0, 0, W, H); }
   const zoom = o.move ? 1 + 0.08 * (l / c.dur) : 1;
   g.save();
@@ -118,7 +151,9 @@ export function drawFrame(g, W, H, { srcs, over, c, l, o, prev, still, pic, gt =
   if (c.fx === "shake") { const u = Math.min(W, H) * 0.012; g.translate(W / 2 + u * Math.sin(gt * 31), H / 2 + u * Math.cos(gt * 27)); g.scale(1.04, 1.04); g.translate(-W / 2, -H / 2); }
   if (c.fx === "pulse") { const z = 1 + 0.06 * Math.max(0, 1 - ((gt % 0.6) / 0.6) * 2.2); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2); }
   const css = cssOf(c), warm = warmOf(c), A = g.globalAlpha; if (css) g.filter = css;
-  if (c.lay === "swap") swapLay(g, W, H, srcs, c, l, zoom, still);
+  if (c.fx === "punch") { const z = 1 + 0.14 * (1 - ease(l / 0.16)); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2); }
+  if (c.lay === "wall") { g.filter = "none"; wallLay(g, W, H, srcs, c, l, still); }
+  else if (c.lay === "swap") swapLay(g, W, H, srcs, c, l, zoom, still);
   else if (c.lay === "strips") stripLay(g, W, H, srcs, c, l, zoom, still);
   else if (src) {
     const [w, h] = size(src);
@@ -136,7 +171,7 @@ export function drawFrame(g, W, H, { srcs, over, c, l, o, prev, still, pic, gt =
   g.filter = "none";
   if (Math.abs(warm) > 0.02) { g.globalCompositeOperation = "soft-light"; g.globalAlpha = A * Math.min(0.85, Math.abs(warm) * 0.7); g.fillStyle = warm > 0 ? "#ff9a3c" : "#3c8cff"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over"; g.globalAlpha = A; }
   if (c.fl === "film") effect(g, W, H, "grain", gt);
-  if (c.fx && c.fx !== "shake" && c.fx !== "pulse") effect(g, W, H, c.fx, gt);
+  if (c.fx && !["shake", "pulse", "punch"].includes(c.fx)) effect(g, W, H, c.fx, gt);
   if (over) {
     const [w, h] = size(over), s = Math.min((W * 0.42) / w, (H * 0.3) / h), ow = w * s, oh = h * s, p = Math.min(W, H) * 0.06, pos = c.opos || "tr";
     g.drawImage(over, pos[1] === "l" ? p : W - ow - p, pos[0] === "t" ? H * 0.12 : H * 0.6 - oh / 2, ow, oh);
@@ -225,7 +260,8 @@ export async function exportClip({ clips, media, o, music, voices, getImage, get
       // แต่ละช่องเป็นรูปหรือวิดีโอก็ได้
       const cs = [];
       try {
-        for (const [n, id0] of cells(c).entries()) {
+        if (c.lay === "wall") for (const id of wallIds(c)) cs.push({ cur: await getImage(id).catch(() => null) });
+        for (const [n, id0] of playCells(c).entries()) {
           const m = media.get(id0) || media.get(c.m), s = { cur: null, it: null, input: null }; cs.push(s);
           if (m.kind !== "video") { s.cur = await getImage(m.id); continue; }
           s.input = new M.Input({ source: new M.BlobSource(m.blob), formats: M.ALL_FORMATS });

@@ -97,9 +97,9 @@ export function timeSubs(ls, len, segs) {
 function goodTo(r, from, d) { const w = r.a.filter((x) => x.t >= from - 0.01 && x.t < from + d), m = w.reduce((s, x) => s + x.s, 0) / (w.length || 1), b = r.a.find((x) => x.t >= from + d - 0.01 && (x.cut || x.s < m - 0.5)); return b ? Math.max(from + d, b.t - r.step * 0.5) : r.len; }
 // ตัดอัตโนมัติ: src = [{ m, c }] ตามลำดับ (c = ช่วงเดิม) → [{ m, from, dur, c, first }] ยาวรวมใกล้ len วินาที
 const SEG = [2.6, 1.8, 2.2, 1.6], r1 = (x) => Math.round(x * 10) / 10;
-export async function autoPlan(src, len, onP) {
+export async function autoPlan(src, len, onP, pace = 2.4) {
   const vs = src.filter((x) => x.m.kind === "video"), im = src.length - vs.length, imD = im ? Math.max(1.2, Math.min(2.2, (len * 0.6) / im)) : 0;
-  const room = Math.max(vs.length * 1.2, len - im * imD), all = vs.reduce((s, x) => s + x.m.dur, 0), avg = Math.max(1.2, Math.min(2.4, room / vs.length)), K = Math.max(vs.length, Math.round(room / avg)), got = new Map(); let bad = 0;
+  const room = Math.max(vs.length * 1.2, len - im * imD), all = vs.reduce((s, x) => s + x.m.dur, 0), avg = Math.max(Math.min(1.2, pace), Math.min(pace, room / vs.length)), K = Math.max(vs.length, Math.round(room / avg)), got = new Map(); let bad = 0;
   for (const [i, x] of vs.entries()) {
     if (onP) onP(i + 1, vs.length);
     const n = Math.max(1, Math.min(Math.floor(x.m.dur / avg) || 1, Math.round((K * x.m.dur) / all))), d = r1(Math.min(x.m.dur, avg));
@@ -111,7 +111,7 @@ export async function autoPlan(src, len, onP) {
   got.forEach((a) => a.sort((p, q) => p.from - q.from));
   const out = src.flatMap((x) => (got.has(x) ? got.get(x).map((q, i) => ({ ...q, first: !i })) : [{ m: x.m, c: x.c, from: 0, dur: r1(imD), first: true }]));
   // ช่วงที่ต่อกันพอดีในวิดีโอเดียวกัน = ช็อตเดียว ไม่ต้องตัด
-  for (let i = out.length - 1; i > 0; i--) { const p = out[i - 1], q = out[i]; if (p.m === q.m && q.m.kind === "video" && q.from - p.from - p.dur < 0.15 && p.dur + q.dur <= 5) { p.dur = r1(q.from + q.dur - p.from); p.ok = q.ok; p.long = p.dur; out.splice(i, 1); } }
+  for (let i = out.length - 1; i > 0; i--) { const p = out[i - 1], q = out[i]; if (p.m === q.m && q.m.kind === "video" && q.from - p.from - p.dur < 0.15 && p.dur + q.dur <= (pace < 2 ? 2.4 : 5)) { p.dur = r1(q.from + q.dur - p.from); p.ok = q.ok; p.long = p.dur; out.splice(i, 1); } }
   // สลับจังหวะสั้นยาวให้ไม่น่าเบื่อ แล้วยืดถ้ายังสั้นกว่าที่ขอ (ไม่ทับช่วงถัดไปของวิดีโอเดียวกัน)
   const k0 = SEG.reduce((a, b) => a + b, 0) / 4, cap = (q, i) => { const nx = out.slice(i + 1).find((y) => y.m === q.m); return Math.min(nx ? nx.from : q.m.dur, q.ok || q.from + q.dur) - q.from; };
   out.forEach((q, i) => { if (q.m.kind === "video") q.dur = r1(Math.max(0.8, Math.min(cap(q, i), q.long || (avg * SEG[i % 4]) / k0))); });
