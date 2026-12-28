@@ -23,6 +23,7 @@ import { Ask, PackForm, PackList } from "./Packs.jsx";
 import SlideMaker from "./SlideMaker.jsx";
 import Collage, { Pv } from "./Collage.jsx";
 import Cutout from "./Cutout.jsx";
+import GenClip from "./GenClip.jsx";
 
 // ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
 const OPT = { look: "bold", lay: "", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
@@ -254,22 +255,24 @@ export default function ClipStudio({ start = "lib", onStat }) {
   const clips = p.clips.filter((c) => map.has(c.m));
   const setClips = (f) => setP((x) => ({ ...x, clips: typeof f === "function" ? f(x.clips.filter((c) => mref.current.some((m) => m.id === c.m))) : f }));
 
-  const add = async (e) => {
-    const fl = [...(e.target.files || [])].filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|gif|mp4|mov|webm|m4v)$/i.test(f.name)); e.target.value = "";
-    if (!fl.length) return;
+  const add = async (e) => { const fl = [...(e.target.files || [])]; e.target.value = ""; const got = await bring(fl); if (want) { const ids = got.fresh.filter((m) => want === "cut" || m.kind === "image").map((m) => m.id); setSel((s) => (want === "cutout" ? ids.slice(0, 1) : [...s, ...ids])); } };
+  // นำไฟล์เข้าคลัง คืนทุกไฟล์ที่ใช้ได้ (รวมที่มีอยู่แล้ว)
+  const bring = async (raw) => {
+    const all = []; all.fresh = []; const fl = raw.filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|gif|mp4|mov|webm|m4v)$/i.test(f.name));
+    if (!fl.length) return all;
     setErr(""); let n = 0, bad = 0, big = 0, full = false;
-    const have = new Set(mref.current.map((m) => m.fp)), fresh = [];
+    const have = new Set(mref.current.map((m) => m.fp)), fresh = all.fresh;
     for (const f of fl) {
       setBusy(T("กำลังนำเข้า {a}/{b}", { a: ++n, b: fl.length }));
-      if (have.has([f.name, f.size, f.lastModified].join("|"))) continue;
-      try { const m = await makeMedia(f); await putMedia(m); if (!alive.current) return; have.add(m.fp); fresh.push(m); setMedia((a) => [m, ...a]); }
+      { const fp = [f.name, f.size, f.lastModified].join("|"), was = have.has(fp) && [...fresh, ...mref.current].find((m) => m.fp === fp); if (was) { all.push(was); continue; } }
+      try { const m = await makeMedia(f); await putMedia(m); if (!alive.current) return all; have.add(m.fp); fresh.push(m); all.push(m); setMedia((a) => [m, ...a]); }
       catch (x) { if (x && x.message === "big") big++; else if (x && x.name === "QuotaExceededError") { full = true; break; } else bad++; }
     }
     setBusy(""); setFound(null); setCat("");
-    if (want) { const ids = fresh.filter((m) => want === "cut" || m.kind === "image").map((m) => m.id); setSel((s) => (want === "cutout" ? ids.slice(0, 1) : [...s, ...ids])); }
     const msg = [full && T("พื้นที่ในเครื่องเต็ม ลบรูปที่ไม่ใช้ออกก่อน"), big && T("ข้ามวิดีโอที่ใหญ่เกิน {a} MB {b} ไฟล์", { a: MAX_MB, b: big }), bad && T("เปิดไม่ได้ {a} ไฟล์ (เช่น HEIC หรือวิดีโอที่เบราว์เซอร์นี้ไม่รองรับ)", { a: bad })].filter(Boolean);
     if (msg.length) setErr(msg.join(" · "));
     if (ai === "on") readAll();
+    return all;
   };
 
   // ---------- AI ----------
@@ -418,10 +421,13 @@ export default function ClipStudio({ start = "lib", onStat }) {
         <button type="button" className={view === "lib" ? "on" : ""} aria-pressed={view === "lib"} onClick={() => go("lib")}>📁 {T("คลังรูป")} ({media.length})</button>
         <button type="button" className={view === "sets" ? "on" : ""} aria-pressed={view === "sets"} onClick={() => go("sets")}>📦 {T("ชุด")}{packs().length ? " (" + packs().length + ")" : ""}</button>
         {TOOLS.map(([k, l, ic]) => <button key={k} type="button" className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => go(k)}>{ic} {T(l)}{k === "cut" && clips.length ? " (" + clips.length + ")" : ""}</button>)}
+        <button type="button" className={"gn-tab" + (view === "gen" ? " on" : "")} aria-pressed={view === "gen"} onClick={() => go("gen")}>✨ {T("AI ทำทั้งคลิป")}</button>
       </div>
       {busy && <p className="cu-busy" role="status">{busy}</p>}
       {err && <p className="cps-err" role="alert">{err}</p>}
 
+      {feed.gen && <div hidden={view !== "gen"}><GenClip {...{ media, map, url, bring, busy, p, clips, setClips, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), music, setMusic, voices, guard, sig, onMade, setErr }} onKeep={pack ? null : () => setForm({ mode: "cut" })} onEdit={() => go("cut")}
+        apply={(out, o) => { const oldV = (p.voices || []).map((v) => v.id); made.current = null; setBack(null); setUndo(null); setP((x) => ({ ...x, clips: out, o: { ...x.o, ...o }, script: "", voices: [], pack: "", saved: "" })); dropVoices(oldV, []); }} /></div>}
       {view === "sets" && <PackList {...{ map, url, act }} />}
 
       {view === "lib" && (
