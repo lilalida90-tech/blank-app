@@ -12,7 +12,7 @@ import { loadAI, readImage, rank, stopAI, dot, textVec } from "../lib/cutai.js";
 import { RATIOS, sizeOf, LAYS, cells, wallIds, playCells, total, at, drawFrame, grips, capFont, exportClip, FILTERS, EFFECTS, TRANS } from "../lib/cutrender.js";
 import { partners } from "../lib/cutpair.js";
 import { PACK_ST, packs, packOf, packSt, packIds, packsUsing, clipIds, sigOf, putFile, getFile, delFile, delPackFiles } from "../lib/packs.js";
-import { scan, best, frameAt, beats, toBeat, speech, timeSubs, autoPlan, talkPlan } from "../lib/cutsmart.js";
+import { scan, best, frameAt, beats, toBeat, speech, timeSubs, autoPlan, talkPlan, tidy } from "../lib/cutsmart.js";
 import { bus } from "../lib/store.js";
 import { STICKERS } from "../lib/collage.js";
 import { stkList, stkImage } from "../lib/myassets.js";
@@ -262,6 +262,8 @@ export default function ClipStudio({ start = "lib", onStat }) {
     if (cut) doneCut(old, out, T("ตัดช่วงเงียบออกแล้ว เหลือ {a} วินาที", { a: Math.round(total(out)) })); else if (!bad) toast(T("ไม่เจอช่วงเงียบให้ตัด"));
   };
 
+  const tidyCut = async () => { setErr(""); const old = clips; try { const r = await tidy(old, map, alen, (a, b) => setSmart(T("AI กำลังดูช็อต {a}/{b}", { a, b }))); if (r.out.length) doneCut(old, r.keep, T("เอาออก {a} ช็อต เหลือ {b} วินาที", { a: r.out.length, b: Math.round(total(r.keep)) })); else toast(T("ทุกช็อตดีแล้ว ไม่มีอะไรต้องเอาออก")); } catch (e) { setErr(T("AI ดูช็อตไม่สำเร็จ ลองอีกครั้ง")); } setSmart(""); };
+
   const upd = (m) => setMedia((a) => a.map((x) => (x.id === m.id ? m : x)));
   const clips = p.clips.filter((c) => map.has(c.m));
   const setClips = (f) => setP((x) => ({ ...x, clips: typeof f === "function" ? f(x.clips.filter((c) => mref.current.some((m) => m.id === c.m))) : f }));
@@ -508,6 +510,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
                 <div className="cl-chips" role="group" aria-label={T("ความยาวคลิป")}><span className="cu-lb">{T("ความยาว")}</span>{[15, 30, 60].map((n) => <button key={n} type="button" className={alen === n ? "on" : ""} aria-pressed={alen === n} onClick={() => setAlen(n)}>{T("{a} วิ", { a: n })}</button>)}</div>
                 <button type="button" className="btn-ink cu-go" disabled={!hasVid} onClick={autoCut}>{T("✂️ ตัดคลิปให้เลย")}</button>
                 <div className="cl-chips">
+                  <button type="button" onClick={tidyCut} disabled={clips.length < 4}>{T("คัดช็อตที่ไม่จำเป็นออก")}</button>
                   <button type="button" onClick={talkCut} disabled={!hasVid}>{T("ตัดช่วงเงียบ (คลิปพูด)")}</button>
                   <button type="button" onClick={() => aiCut("best")} disabled={!hasVid}>{T("หาช่วงเด็ดในวิดีโอ")}</button>
                   <button type="button" onClick={() => aiCut("beat")} disabled={!music}>{T("ตัดตามจังหวะเพลง")}</button>
@@ -655,13 +658,13 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const run = async () => {
     setPlay(false); setErr(""); setRes(null); setEx(0); const a = (ab.current = new AbortController());
     let lock = null; try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { /* ไม่เป็นไร */ }
-    try { const r = await exportClip({ clips, media: map, o, music, voices: voices.filter((v) => v.blob), getImage, getItem, onP: setEx, signal: a.signal }); setRes(r); onMade({ blob: r.blob, ext: r.ext, W: r.W, H: r.H, sig }); if (r.noAudio) setErr(T("คลิปนี้ส่งออกแบบไม่มีเสียงบางส่วน เพราะเบราว์เซอร์เปิดเสียงไฟล์นั้นไม่ได้ ใส่เพลงต่อใน CapCut ได้")); }
+    try { const r = await exportClip({ clips, media: map, o, music, voices: voices.filter((v) => v.blob), getImage, getItem, onP: setEx, onRetry: () => { setEx(0); toast(T("เครื่องหนักไปหน่อย กำลังลองใหม่แบบเบาเครื่อง")); }, signal: a.signal }); setRes(r); onMade({ blob: r.blob, ext: r.ext, W: r.W, H: r.H, sig }); if (r.noAudio) setErr(T("คลิปนี้ส่งออกแบบไม่มีเสียงบางส่วน เพราะเบราว์เซอร์เปิดเสียงไฟล์นั้นไม่ได้ ใส่เพลงต่อใน CapCut ได้")); else if (r.froze.length) setErr(T("มีวิดีโอ {a} ไฟล์ที่เบราว์เซอร์นี้เปิดไม่ได้ เลยใช้ภาพนิ่งแทนช็อตนั้น", { a: r.froze.length })); }
     catch (e) {
       const m = String((e && e.message) || "");
       if (m === "stop") { /* ผู้ใช้กดยกเลิก */ }
       else if (m === "noenc") setErr(T("เบราว์เซอร์นี้สร้างไฟล์วิดีโอไม่ได้ ลองเปิดใน Chrome หรือส่งรูปไป CapCut แทน"));
       else if (m.startsWith("nodec:")) setErr(T("อ่านวิดีโอ “{a}” ไม่ได้ในเบราว์เซอร์นี้ เปลี่ยนวิดีโอหรือส่งไปตัดใน CapCut แทน", { a: m.slice(6) }));
-      else setErr(T("สร้างคลิปไม่สำเร็จ ลองเลือกขนาด 720p หรือทำให้คลิปสั้นลง"));
+      else setErr(T("สร้างคลิปไม่สำเร็จ ลองคัดช็อตออกให้คลิปสั้นลง หรือปิดแอปอื่นก่อน") + " (" + m.replace(/^fail:/, "") + ")");
     }
     if (lock) lock.release().catch(() => {});
     setEx(null);

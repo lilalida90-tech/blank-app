@@ -1,6 +1,8 @@
 // AI ช่วยตัด (ทำในเครื่อง): หาช่วงเด็ดในวิดีโอจากความคม ความนิ่ง แสง สี และหาจังหวะเพลง
 const N = 72;
 const cache = new Map();
+// ภาพย่อ 8×8 ไว้เทียบว่าช็อตไหนซ้ำกัน
+const tiny = (d) => { const o = new Uint8Array(192), k = N / 8; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { let r = 0, g = 0, b = 0; for (let j = 0; j < k; j += 2) for (let i = 0; i < k; i += 2) { const p = ((y * k + j) * N + x * k + i) * 4; r += d[p]; g += d[p + 1]; b += d[p + 2]; } const n = Math.ceil(k / 2) ** 2, q = (y * 8 + x) * 3; o[q] = r / n; o[q + 1] = g / n; o[q + 2] = b / n; } return o; };
 // อ่านวิดีโอเป็นภาพเล็ก ๆ ให้คะแนนทุก ~0.4 วินาที
 export async function scan(m, onP) {
   if (cache.has(m.id)) return cache.get(m.id);
@@ -18,7 +20,7 @@ export async function scan(m, onP) {
       mean /= y.length; col /= y.length; let sh = 0, mo = 0;
       for (let q = 1; q < N - 1; q++) for (let p = 1; p < N - 1; p++) { const k = q * N + p; sh += Math.abs(4 * y[k] - y[k - 1] - y[k + 1] - y[k - N] - y[k + N]); }
       if (prev) { for (let k = 0; k < y.length; k++) mo += Math.abs(y[k] - prev[k]); mo /= y.length; }
-      prev = y; out.push({ t, sh: sh / y.length, mean, col, mo }); if (onP && i % 5 === 0) onP(i / ts.length);
+      prev = y; out.push({ t, sh: sh / y.length, mean, col, mo, px: tiny(d) }); if (onP && i % 5 === 0) onP(i / ts.length);
     }
     const med = (k) => { const a = out.map((x) => x[k]).sort((x, y) => x - y); return a[a.length >> 1] || 1; }, ms = med("sh") || 1;
     out.forEach((x, k) => {
@@ -75,11 +77,15 @@ export function toBeat(clips, b, maxOf, shift = 0) {
 
 // ช่วงที่มีเสียงพูดในไฟล์ → [[เริ่ม, จบ]…] วินาที
 export async function speech(blob) {
-  const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer()), x = b.getChannelData(0), hop = Math.round(b.sampleRate * 0.03), e = [];
-  for (let i = 0; i + hop <= x.length; i += hop) { let s = 0; for (let k = i; k < i + hop; k++) s += x[k] * x[k]; e.push(Math.sqrt(s / hop)); }
+  const M = await import("mediabunny"), input = new M.Input({ source: new M.BlobSource(blob), formats: M.ALL_FORMATS }), e = []; let dur = 0;
+  try {
+    const tr = await input.getPrimaryAudioTrack(); if (!tr || !(await tr.canDecode())) throw new Error("noaud"); const vt = await input.getPrimaryVideoTrack(), st = vt ? await vt.getFirstTimestamp() : await tr.getFirstTimestamp(), sum = [], cnt = [];
+    for await (const { buffer: q, timestamp: ts } of new M.AudioBufferSink(tr).buffers()) { const x = q.getChannelData(0), t0 = ts - st, step = q.sampleRate > 24000 ? 2 : 1; for (let i = 0; i < x.length; i += step) { const k = Math.floor((t0 + i / q.sampleRate) / 0.03); if (k < 0) continue; sum[k] = (sum[k] || 0) + x[i] * x[i]; cnt[k] = (cnt[k] || 0) + 1; } dur = t0 + q.duration; }
+    for (let k = 0; k < sum.length; k++) e.push(cnt[k] ? Math.sqrt(sum[k] / cnt[k]) : 0);
+  } finally { input.dispose(); }
   const so = e.slice().sort((p, q) => p - q), lo = so[Math.floor(so.length * 0.15)] || 0, hi = so[Math.floor(so.length * 0.92)] || 0, th = Math.max(0.006, lo + (hi - lo) * 0.18), out = []; let s = -1, q = 0;
-  e.forEach((v, i) => { if (v > th) { if (s < 0) s = i; q = 0; } else if (s >= 0 && ++q > 9) { out.push([s * 0.03, (i - q) * 0.03]); s = -1; q = 0; } }); if (s >= 0) out.push([s * 0.03, b.duration]);
-  return { dur: b.duration, at: out.filter(([p, r]) => r - p > 0.15) };
+  e.forEach((v, i) => { if (v > th) { if (s < 0) s = i; q = 0; } else if (s >= 0 && ++q > 9) { out.push([s * 0.03, (i - q) * 0.03]); s = -1; q = 0; } }); if (s >= 0) out.push([s * 0.03, dur]);
+  return { dur, at: out.filter(([p, r]) => r - p > 0.15) };
 }
 // แบ่งบรรทัดคำบรรยายลงเวลา: ตามเสียงพูดถ้ามี ไม่งั้นแบ่งตามความยาวข้อความ
 export function timeSubs(ls, len, segs) {
@@ -124,4 +130,31 @@ export async function talkPlan(m, from = 0, to = m.dur) {
   for (const [a, b] of r.at) { const p = Math.max(from, a - 0.12), q = Math.min(to, b + 0.22); if (q - p < 0.35) continue; const l = out[out.length - 1]; if (l && p - l[1] < 0.35) l[1] = q; else out.push([p, q]); }
   const keep = out.reduce((s, [a, b]) => s + b - a, 0); if (!out.length || keep > (to - from) * 0.94) return null;
   return out.map(([a, b]) => ({ from: r1(a), dur: Math.max(0.5, r1(Math.min(b, m.dur) - r1(a))) }));
+}
+
+// ---------- คัดช็อตที่ไม่จำเป็นออก ----------
+async function still(m) { if (cache.has("i" + m.id)) return cache.get("i" + m.id); const { loadImage } = await import("./cutlib.js"), im = await loadImage(m.thumb), c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data, y = new Float32Array(N * N); let mean = 0, col = 0, sh = 0; for (let k = 0; k < y.length; k++) { const [r, a, b] = [d[k * 4], d[k * 4 + 1], d[k * 4 + 2]]; y[k] = 0.3 * r + 0.59 * a + 0.11 * b; mean += y[k]; col += Math.max(r, a, b) - Math.min(r, a, b); } for (let q = 1; q < N - 1; q++) for (let p = 1; p < N - 1; p++) { const k = q * N + p; sh += Math.abs(4 * y[k] - y[k - 1] - y[k + 1] - y[k - N] - y[k + N]); } const r = { sh: sh / y.length, mean: mean / y.length, col: col / y.length, mo: 5, px: tiny(d) }; cache.set("i" + m.id, r); return r; }
+const gap = (a, b) => { let s = 0; for (let i = 0; i < 192; i++) s += Math.abs(a[i] - b[i]); return s / 192; };
+const cos = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+// → { keep: [ช่วง], out: [{ c, i, why: dup | weak | time }] } · ช็อตที่มีข้อความ รูปลอย และช็อตสลับเร็ว ไม่แตะ
+export async function tidy(clips, map, len, onP, fill) {
+  const X = [];
+  for (const [i, c] of clips.entries()) {
+    if (onP) onP(i + 1, clips.length); const m = map.get(c.m), x = { c, i, m, safe: !!(c.text || c.sub || (c.items || []).length || c.lay || c.dur < 0.6) };
+    try { if (m.kind === "video") { const r = await scan(m), w = r.a.filter((q) => q.t >= c.from - 0.05 && q.t < c.from + c.dur), a = w.length ? w : [r.a.reduce((p, q) => (Math.abs(q.t - c.from) < Math.abs(p.t - c.from) ? q : p))], av = (k) => a.reduce((s, q) => s + q[k], 0) / a.length; x.f = { sh: av("sh"), mean: av("mean"), col: av("col"), mo: av("mo"), px: a[a.length >> 1].px }; } else x.f = await still(m); } catch (e) { x.f = null; }
+    X.push(x);
+  }
+  const ok = X.filter((x) => x.f), sh = ok.map((x) => x.f.sh).sort((a, b) => a - b), med = sh[sh.length >> 1] || 1;
+  ok.forEach((x) => { const f = x.f, dark = f.mean < 30 || f.mean > 236; x.s = Math.max(-1.6, Math.min(0.7, Math.log2(Math.max(0.05, f.sh / med)) * 0.7)) + Math.min(0.4, f.col / 200) + (dark ? -1.5 : f.mean < 52 || f.mean > 215 ? -0.3 : 0) + (f.mo < 0.5 ? -0.15 : f.mo > 28 ? -0.8 : f.mo > 18 ? -0.25 : 0.15); x.bad = dark || x.s < -0.75; });
+  const out = []; let live = X.slice(); const drop = (x, why) => { live = live.filter((y) => y !== x); out.push({ c: x.c, i: x.i, why }); }, sum = () => live.reduce((s, x) => s + x.c.dur, 0), MIN = 3;
+  for (const x of ok.filter((q) => q.bad && !q.safe).sort((a, b) => a.s - b.s)) if (live.length > MIN) drop(x, "weak");
+  const same = (a, b) => { const g = gap(a.f.px, b.f.px); return a.m === b.m ? g < 17 : g < 11 || (g < 26 && a.m.emb && b.m.emb && cos(a.m.emb, b.m.emb) > 0.93); };
+  for (const x of live.filter((q) => q.f).sort((a, b) => (b.safe - a.safe) || b.s - a.s)) { if (!live.includes(x)) continue; for (const y of live.filter((q) => q !== x && q.f && !q.safe && (q.s < x.s || x.safe))) if (live.length > MIN && same(x, y)) drop(y, "dup"); }
+  if (len) while (sum() > len * 1.06 && live.length > MIN) {
+    // เกินเวลา: เอาช็อตที่อ่อนและคล้ายเพื่อนที่สุดออกก่อน
+    let w = null; for (const x of live) { if (x.safe) continue; const nb = live.filter((y) => y !== x && y.f).map((y) => (x.f ? gap(x.f.px, y.f.px) : 0)), v = (x.f ? x.s : -1) + 0.6 * Math.min(1, (nb.length ? Math.min(...nb) : 40) / 45) + (x === live[0] ? 0.4 : 0); if (!w || v < w[1]) w = [x, v]; } if (!w) break; drop(w[0], "time");
+  }
+  // ขอความยาวไว้แต่สั้นไป: เอาช็อตซ้ำที่ดีสุดกลับมาเติม
+  if (len && fill) for (const x of ok.filter((q) => !live.includes(q) && !q.bad).sort((a, b) => b.s - a.s)) { if (sum() >= len * 0.93) break; if (sum() + x.c.dur > len * 1.08) continue; live = X.filter((y) => y === x || live.includes(y)); out.splice(out.findIndex((q) => q.c === x.c), 1); }
+  return { keep: live.map((x) => x.c), out: out.sort((a, b) => a.i - b.i) };
 }

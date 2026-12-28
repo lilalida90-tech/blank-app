@@ -203,7 +203,20 @@ function handles(g, b, W, H) {
 }
 export async function capFont(text) { try { const s = (text || "") + "กA"; await Promise.all([document.fonts.load("700 60px Prompt", s), document.fonts.load("600 60px Prompt", s), document.fonts.load('400 60px "Noto Serif Thai"', s), document.fonts.load('600 60px "Cormorant Garamond"', s)]); } catch (e) { /* ใช้ฟอนต์เครื่อง */ } }
 
-async function mixAudio(clips, media, o, music, voices = []) {
+// อ่านเสียงเฉพาะช่วงที่ใช้ (ไม่โหลดวิดีโอทั้งไฟล์เข้าเมม) → AudioBuffer | null = ไม่มีเสียง
+async function segAudio(blob, from, dur, ctx) {
+  const M = await import("mediabunny"), input = new M.Input({ source: new M.BlobSource(blob), formats: M.ALL_FORMATS });
+  try {
+    const tr = await input.getPrimaryAudioTrack(); if (!tr) return null; if (!(await tr.canDecode())) throw new Error("noaud");
+    const vt = await input.getPrimaryVideoTrack(), st = vt ? await vt.getFirstTimestamp() : await tr.getFirstTimestamp(), sr = tr.sampleRate, ch = Math.min(2, tr.numberOfChannels), n = Math.max(1, Math.ceil(dur * sr)), out = ctx.createBuffer(ch, n, sr); let any = false;
+    for await (const { buffer: b, timestamp: ts } of new M.AudioBufferSink(tr).buffers(st + from, st + from + dur)) {
+      const at = Math.round((ts - st - from) * sr), s = Math.max(0, -at), d = Math.max(0, at), len = Math.min(b.length - s, n - d); if (len <= 0) continue; any = true;
+      for (let k = 0; k < ch; k++) out.getChannelData(k).set(b.getChannelData(Math.min(k, b.numberOfChannels - 1)).subarray(s, s + len), d);
+    }
+    return any ? out : null;
+  } finally { input.dispose(); }
+}
+async function mixAudio(clips, media, o, music, voices = [], signal) {
   const len = total(clips), sr = 48000, off = new OfflineAudioContext(2, Math.ceil(len * sr), sr);
   let used = false, t = 0, miss = false;
   const vo = []; for (const v of o.voice === 0 ? [] : voices) { try { const b = await off.decodeAudioData(await v.blob.arrayBuffer()); vo.push([v.t, b]); } catch (e) { miss = true; } }
@@ -216,12 +229,12 @@ async function mixAudio(clips, media, o, music, voices = []) {
     }
     s.connect(g).connect(off.destination); s.start(when, from, dur); used = true;
   };
-  const cache = {};
   for (const c of clips) {
     if (c.kind === "video" && o.sound > 0) {
       const m = media.get(c.m);
-      try { if (!(c.m in cache)) cache[c.m] = await off.decodeAudioData(await m.blob.arrayBuffer()); play(cache[c.m], t, c.from || 0, c.dur, o.sound); }
-      catch (e) { cache[c.m] = null; /* วิดีโอไม่มีเสียง */ }
+      if (signal && signal.aborted) throw new Error("stop");
+      try { const b = await segAudio(m.blob, c.from || 0, c.dur, off); if (b) play(b, t, 0, Math.min(c.dur, b.duration), o.sound); }
+      catch (e) { if (m.blob.size < 25e6) try { play(await off.decodeAudioData(await m.blob.arrayBuffer()), t, c.from || 0, c.dur, o.sound); } catch (x) { /* วิดีโอไม่มีเสียง */ } else miss = true; }
     }
     t += c.dur;
   }
@@ -230,23 +243,32 @@ async function mixAudio(clips, media, o, music, voices = []) {
   return { buf: used ? await off.startRendering() : null, miss };
 }
 
-export async function exportClip({ clips, media, o, music, voices, getImage, getItem, onP, signal }) {
+// สร้างไฟล์ ถ้าเครื่องไม่ไหวจะลองใหม่แบบเบาเครื่องเอง (720p)
+export async function exportClip(q) {
+  try { return await render(q); }
+  catch (e) {
+    const m = String((e && e.message) || e); if (m === "stop" || m === "noenc" || q.signal.aborted) throw e;
+    if (q.onRetry) q.onRetry(); await new Promise((r) => setTimeout(r, 700)); if (q.signal.aborted) throw new Error("stop");
+    try { return { ...(await render({ ...q, o: { ...q.o, small: true }, lite: true })), lite: true }; } catch (x) { if (String((x && x.message) || x) === "stop") throw x; const y = new Error("fail:" + [m, String((x && x.message) || x)].join(" / ").slice(0, 140)); throw y; }
+  }
+}
+async function render({ clips, media, o, music, voices, getImage, getItem, onP, signal, lite }) {
   const M = await import("mediabunny");
   let [W, H] = sizeOf(o.ratio); if (o.small) { W = Math.round((W * 2) / 3 / 2) * 2; H = Math.round((H * 2) / 3 / 2) * 2; }
-  const bitrate = o.small ? 4e6 : 8e6;
+  const bitrate = lite ? 3e6 : o.small ? 4e6 : 8e6, hw = lite ? { hardwareAcceleration: "prefer-software" } : {}, froze = new Set();
   const vc = typeof VideoEncoder === "undefined" ? null : await M.getFirstEncodableVideoCodec(["avc", "vp9", "vp8"], { width: W, height: H, bitrate });
   if (!vc) throw new Error("noenc");
   await capFont(clips.map((c) => c.text + (c.sub || "")).join("") + (o.subs || []).map((x) => x.t).join(""));
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
   const prev = document.createElement("canvas"); prev.width = W; prev.height = H; const pg = prev.getContext("2d");
-  const { buf, miss } = await mixAudio(clips, media, o, music, voices);
+  const { buf, miss } = await mixAudio(clips, media, o, music, voices, signal);
   const mp4 = vc === "avc";
   // เบราว์เซอร์ที่ไม่มีตัวเข้ารหัส AAC: โหลดตัวเสริม เพราะแอปตัดต่อส่วนใหญ่ต้องการเสียง AAC ใน MP4
   if (buf && mp4 && !(await M.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48000, bitrate: 128e3 }))) { try { (await import("@mediabunny/aac-encoder")).registerAacEncoder(); } catch (e) { /* ใช้ opus แทน */ } }
   const ac = buf ? await M.getFirstEncodableAudioCodec(mp4 ? ["aac", "opus"] : ["opus"], { numberOfChannels: 2, sampleRate: 48000, bitrate: 128e3 }) : null;
   const target = new M.BufferTarget();
   const out = new M.Output({ format: mp4 ? new M.Mp4OutputFormat({ fastStart: "in-memory" }) : new M.WebMOutputFormat(), target });
-  const vs = new M.CanvasSource(cv, { codec: vc, bitrate, keyFrameInterval: 2 }); out.addVideoTrack(vs, { frameRate: FPS });
+  const vs = new M.CanvasSource(cv, { codec: vc, bitrate, keyFrameInterval: 2, ...hw }); out.addVideoTrack(vs, { frameRate: FPS });
   const as = ac ? new M.AudioBufferSource({ codec: ac, bitrate: 128e3 }) : null; if (as) out.addAudioTrack(as);
   await out.start();
   try {
@@ -264,24 +286,26 @@ export async function exportClip({ clips, media, o, music, voices, getImage, get
         for (const [n, id0] of playCells(c).entries()) {
           const m = media.get(id0) || media.get(c.m), s = { cur: null, it: null, input: null }; cs.push(s);
           if (m.kind !== "video") { s.cur = await getImage(m.id); continue; }
-          s.input = new M.Input({ source: new M.BlobSource(m.blob), formats: M.ALL_FORMATS });
-          const tr = await s.input.getPrimaryVideoTrack();
-          if (!tr || !(await tr.canDecode())) throw new Error("nodec:" + m.name);
+          s.m = m; s.input = new M.Input({ source: new M.BlobSource(m.blob), formats: M.ALL_FORMATS });
+          const tr = await s.input.getPrimaryVideoTrack().catch(() => null);
+          if (!tr || !(await tr.canDecode())) { froze.add(m.name); s.cur = await getImage(m.id); continue; } // เปิดไม่ได้: ใช้ภาพนิ่งแทน ไม่ให้ล้มทั้งคลิป
+          // วิดีโอ 4K ย่อให้พอดีคลิปตั้งแต่ตอนอ่าน จะได้ไม่กินเมม
+          const dw = tr.displayWidth, dh = tr.displayHeight, need = Math.ceil((dw * Math.max(W / dw, H / dh) * Math.min(1.6, ((c.pos || {})[n] || {}).z || 1)) / 2) * 2;
           const st = await tr.getFirstTimestamp(), from = n ? 0 : c.from || 0;
-          s.it = new M.CanvasSink(tr, { poolSize: 2 }).canvasesAtTimestamps(ts.map((x) => st + from + Math.max(0, x)));
+          s.it = new M.CanvasSink(tr, { poolSize: 2, ...(need < dw * 0.9 ? { width: need } : {}) }).canvasesAtTimestamps(ts.map((x) => st + from + Math.max(0, x)));
         }
         for (const l of ts) {
           if (signal.aborted) throw new Error("stop");
-          for (const s of cs) if (s.it) { const r = await s.it.next(); if (r.value) s.cur = r.value.canvas; }
+          for (const s of cs) if (s.it) try { const r = await s.it.next(); if (r.value) s.cur = r.value.canvas; } catch (e) { s.it = null; froze.add(s.m.name); if (!s.cur) s.cur = await getImage(s.m.id); }
           drawFrame(g, W, H, { srcs: cs.map((s) => s.cur), over, c, l: Math.max(0, l), o, prev: first ? null : prev, gt: k / FPS, pic: (it) => pics.get(it.id) });
           await vs.add(k / FPS, 1 / FPS); k++;
           if (k % 8 === 0) { onP(k / N); await new Promise((r) => setTimeout(r)); }
         }
-      } finally { for (const s of cs) { if (s.it) await s.it.return(); if (s.input) s.input.dispose(); } }
+      } finally { for (const s of cs) { if (s.it) await s.it.return().catch(() => {}); if (s.input) s.input.dispose(); } }
       pg.drawImage(cv, 0, 0); first = false; a += c.dur;
     }
     vs.close(); await out.finalize();
   } catch (e) { try { await out.cancel(); } catch (x) { /* ปิดแล้ว */ } throw e; }
   const type = mp4 ? "video/mp4" : "video/webm";
-  return { blob: new Blob([target.buffer], { type }), ext: mp4 ? "mp4" : "webm", noAudio: (!!buf && !ac) || miss, W, H };
+  return { blob: new Blob([target.buffer], { type }), ext: mp4 ? "mp4" : "webm", noAudio: (!!buf && !ac) || miss, froze: [...froze], W, H };
 }
