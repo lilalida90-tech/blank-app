@@ -15,7 +15,7 @@ const STYLE = [
 ];
 // → { len (0 = ไม่จำกัด, null = ไม่ได้บอก), talk, beat, ratio, o, seen: [คำที่เข้าใจ] }
 export function understand(raw) {
-  const t = num(String(raw || "").toLowerCase()), r = { len: null, talk: false, beat: true, ratio: "", set: {}, seen: [] };
+  const t = num(String(raw || "").toLowerCase()), r = { len: null, talk: false, beat: true, ratio: "", set: {}, seen: [], wall: false };
   let m;
   if (/ไม่(?:ต้อง)?จำกัดเวลา|ไม่จำกัดความยาว/.test(t)) { r.len = 0; r.seen.push(["ไม่จำกัดเวลา"]); }
   else if (/ครึ่งนาที/.test(t)) r.len = 30;
@@ -23,6 +23,7 @@ export function understand(raw) {
   else if ((m = t.match(/(\d+)\s*(?:วิ(?!ด)|sec|s\b)/))) r.len = +m[1];
   if (r.len) { r.len = Math.min(180, Math.max(5, Math.round(r.len))); r.seen.push(["ยาวราว {a} วินาที", { a: r.len }]); }
   for (const [, w, l, v] of STYLE) if (new RegExp(w).test(t) && !no(t, w)) { r.set = { ...r.set, ...v }; r.seen.push([l]); }
+  if (/รูปลอย|ภาพลอย|recap|รีแคป/.test(t) && !no(t, "ลอย")) { r.wall = true; r.seen.push(["แบบรูปลอย"]); }
   if (/ช่วงเงียบ|เดดแอร์|dead ?air|ตอนเงียบ/.test(t) && !no(t, "เงียบ")) { r.talk = true; r.seen.push(["ตัดช่วงเงียบ"]); }
   if (no(t, "จังหวะ")) { r.beat = false; r.seen.push(["ไม่ต้องตรงจังหวะเพลง"]); }
   if (/แนวนอน|16:9|ยูทูบ|youtube/.test(t)) { r.ratio = "16:9"; r.seen.push(["แนวนอน"]); } else if (/จัตุรัส|1:1/.test(t)) { r.ratio = "1:1"; r.seen.push(["จัตุรัส"]); } else if (/แนวตั้ง|9:16|tiktok|ติ๊กต็อก|reels?/.test(t)) { r.ratio = "9:16"; r.seen.push(["แนวตั้ง"]); }
@@ -41,6 +42,20 @@ export function weave(vid, imgs) {
 }
 // กระจายข้อความลงช็อต เว้นระยะเท่า ๆ กัน
 export function spread(clips, ls) { const n = Math.min(ls.length, clips.length), out = clips.map((c) => ({ ...c, text: "", sub: "" })); for (let i = 0; i < n; i++) { const [a, ...b] = ls[i].split("|"); Object.assign(out[Math.floor((i * clips.length) / n)], { text: a.trim(), sub: b.join("|").trim() }); } return { out, left: ls.length - n }; }
+
+// แบบรูปลอย: กำแพงรูปในความมืด → รูปเอกพุ่งเต็มจอ → สลับเร็ว → ภาพจบ · T = ความยาวหนึ่งจังหวะ ph = จังหวะแรก
+export function recap(ms, { notes, len, T, ph = 0, lines }) {
+  const im = (a) => a.find((m) => m.kind === "image") || a[0], pick = (re) => ms.find((m) => re.test(notes[m.id] || "")), r3 = (x) => Math.round(x * 1000) / 1000;
+  const base = pick(/ฉากหลัง|พื้นหลัง|ต้น|แรก|เปิด/) || im(ms), left = ms.filter((m) => m !== base), end = pick(/ท้าย|จบ|ปิด|สุดท้าย/) || im(left.slice().reverse()) || base, mid = left.filter((m) => m !== end), hero = im(mid) || end;
+  let fly = mid.filter((m) => m !== hero); if (!fly.length) fly = left.length ? left : ms;
+  const n = fly.length, want = n < 8 ? 0.28 : n < 18 ? 0.2 : 0.14, q = T ? T / Math.max(1, Math.round(T / want)) : want, hold = T ? Math.max(1, Math.round(1.6 / T)) * T : 1.6;
+  let k = Math.max(6, Math.min(36, Math.max(n, Math.min(n * 2, Math.round(3.4 / q))))); if (len) k = Math.max(4, Math.min(k, Math.round((len * 0.4) / q)));
+  let wall = len ? Math.min(12, Math.max(3.2, len - k * q - hold)) : 6.5; if (T) wall = Math.max(1, Math.round((wall - ph) / T)) * T + ph;
+  // เวลาสะสมปัดทีละจุดตัด จะได้ไม่เลื่อนจากจังหวะ
+  const out = [{ m: base, dur: r3(wall), ex: [...fly.slice(0, 39).map((m) => m.id), hero.id], text: lines.length > 1 ? lines[0] : "" }]; let t = r3(wall);
+  for (let i = 0; i < k; i++) { const to = r3(wall + (i + 1) * q); out.push({ m: fly[i % n], from: fly[i % n].kind === "video" ? Math.max(0, Math.round(fly[i % n].dur * 4) / 10 - 0.2) : 0, dur: r3(to - t), fx: "punch" }); t = to; }
+  out.push({ m: end, from: 0, dur: r3(end.kind === "video" ? Math.min(hold, end.dur) : hold), text: lines.length ? lines[lines.length > 1 ? 1 : 0] : "" }); return out;
+}
 
 // ---------- ส่งให้ Claude ช่วยคิด: รูปตารางภาพ + คำสั่ง (ผู้ใช้เป็นคนส่งเอง) ----------
 const LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", keys = (list) => list.map((a) => a[0]).join(", ");

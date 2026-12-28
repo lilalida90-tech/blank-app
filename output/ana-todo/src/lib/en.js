@@ -2,6 +2,19 @@
 // DICT: ข้อความไทยตรงตัว -> อังกฤษ (รวมแม่แบบที่ใช้กับ T("... {a}", { a }))
 // PATTERNS: แม่แบบสำหรับข้อความที่สร้างในหมวดเดิม {n…} = ตัวเลข, ชื่ออื่น = ข้อความอะไรก็ได้
 export const DICT = {
+  "🌌 รูปลอย (หลายรูป)": "🌌 Floating photos",
+  "ซูมกระแทก": "Punch zoom",
+  "แบบคลิป": "Clip style",
+  "ตัดช่วงเด็ด": "Best moments",
+  "เล่าเรื่องจากวิดีโอและรูป": "A story from videos and photos",
+  "รูปลอย": "Floating photos",
+  "รูปผุดในความมืด พุ่งเข้าหา แล้วสลับเร็ว": "Photos pop up in the dark, rush in, then flash by",
+  "ใส่ 12-40 รูป รูปแรกเป็นฉากหลัง รูปท้ายเป็นภาพจบ หรือพิมพ์ “ฉากหลัง” “ท้ายคลิป” ในช่องของรูปที่อยากได้ ใส่เพลงด้วยจะสลับรูปตรงจังหวะ": "Add 12-40 photos. The first is the backdrop and the last is the ending, or type “ฉากหลัง” (backdrop) or “ท้ายคลิป” (ending) on a photo. With music, photos change on the beat.",
+  "กำลังเรียงรูปลอย…": "Arranging the photos…",
+  "มี {a} รูป เลยใช้ซ้ำบ้าง ใส่สัก 12 รูปขึ้นไปจะสวยกว่า": "Only {a} photos, so some repeat. 12 or more looks better.",
+  "แบบรูปลอยใส่ข้อความได้ 2 บรรทัด คือช่วงเปิดกับช่วงจบ": "This style takes 2 lines of text, for the opening and the ending",
+  "รูปลอย {a} รูป": "{a} floating photos",
+  "แบบรูปลอย": "Floating photo style",
   "ใส่คลิป + ภาพ": "Add clips + photos",
   "เจนให้": "Generate",
   "ตรวจทีละช็อต": "Check each shot",

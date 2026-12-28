@@ -9,7 +9,7 @@ import { T } from "../lib/i18n.js";
 import { CATS, toQuery } from "../lib/cutwords.js";
 import { allMedia, putMedia, delMedia, allowed, allow, revoke, makeMedia, loadImage, PROJ_KEY, MAX_MB } from "../lib/cutlib.js";
 import { loadAI, readImage, rank, stopAI, dot, textVec } from "../lib/cutai.js";
-import { RATIOS, sizeOf, LAYS, cells, total, at, drawFrame, grips, capFont, exportClip, FILTERS, EFFECTS, TRANS } from "../lib/cutrender.js";
+import { RATIOS, sizeOf, LAYS, cells, wallIds, playCells, total, at, drawFrame, grips, capFont, exportClip, FILTERS, EFFECTS, TRANS } from "../lib/cutrender.js";
 import { partners } from "../lib/cutpair.js";
 import { PACK_ST, packs, packOf, packSt, packIds, packsUsing, clipIds, sigOf, putFile, getFile, delFile, delPackFiles } from "../lib/packs.js";
 import { scan, best, frameAt, beats, toBeat, speech, timeSubs, autoPlan, talkPlan } from "../lib/cutsmart.js";
@@ -39,7 +39,7 @@ const BGS = [["", "เบลอจากรูป"], ["#000000", "ดำ"], ["#f
 const canFilter = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
 // เครื่องมือทั้งหมดใช้รูปจากคลังเดียวกัน
 const TOOLS = [["cut", "ตัดคลิป", "🎬"], ["slide", "ทำสไลด์", "🖼️"], ["collage", "ตกแต่งรูป", "🎀"], ["cutout", "ตัดพื้นหลัง", "✂️"]];
-const LAY_T = [["", "เต็มจอ"], ["swap", "สลับช่อง (2 รูป)"], ["strips", "ซ้อนแถบ (4 รูป)"]];
+const LAY_T = [["", "เต็มจอ"], ["swap", "สลับช่อง (2 รูป)"], ["strips", "ซ้อนแถบ (4 รูป)"], ["wall", "🌌 รูปลอย (หลายรูป)"]];
 const MIX = ["", "swap", "", "strips"];
 const LOOKS = [["bold", "ตัวหนา"], ["quote", "ข้อคิด (ไทย + อังกฤษ)"]];
 // แบบข้อคิด: บรรทัดอังกฤษที่ตามหลังบรรทัดไทย = คำแปลของช่วงเดียวกัน (หรือคั่นด้วย | ก็ได้)
@@ -510,7 +510,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
             <summary>{T("✨ ให้ AI เรียงคลิปตามบท")}</summary>
             <textarea rows="4" value={p.script} onChange={(e) => setP((x) => ({ ...x, script: e.target.value }))} placeholder={T("พิมพ์บททีละบรรทัด 1 บรรทัด = 1 ช่วง\nเช้านี้ออกไปวิ่งที่ทะเล\nกลับมากินข้าวกับไข่")} aria-label={T("บทของคลิป")} />
             <div className="cl-chips" role="group" aria-label={T("แบบข้อความ")}>{LOOKS.map(([k, l]) => <button key={k} type="button" className={p.o.look === k ? "on" : ""} aria-pressed={p.o.look === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, look: k } }))}>{T(l)}</button>)}</div>
-            <div className="cl-chips" role="group" aria-label={T("จัดวางรูป")}>{[...LAY_T, ["mix", "ผสมให้"]].map(([k, l]) => <button key={k} type="button" className={p.o.lay === k ? "on" : ""} aria-pressed={p.o.lay === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, lay: k } }))}>{T(l)}</button>)}</div>
+            <div className="cl-chips" role="group" aria-label={T("จัดวางรูป")}>{[...LAY_T.slice(0, 3), ["mix", "ผสมให้"]].map(([k, l]) => <button key={k} type="button" className={p.o.lay === k ? "on" : ""} aria-pressed={p.o.lay === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, lay: k } }))}>{T(l)}</button>)}</div>
             {p.o.look === "quote" && <p className="cp-note">{T("พิมพ์ภาษาไทย 1 บรรทัด แล้วใส่คำแปลอังกฤษบรรทัดถัดไป ไม่ใส่คำแปลก็ได้")}</p>}
             {ai !== "on" && aiBox}
             <div className="cps-act"><button type="button" className="btn-ink" onClick={auto} disabled={!!busy || ai === "load"}>{clips.length ? T("เรียงใหม่ (แทนที่ของเดิม)") : T("เรียงคลิป")}</button></div>
@@ -557,13 +557,13 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   useEffect(() => () => { Object.values(shotUrls.current).forEach((u) => URL.revokeObjectURL(u)); shotUrls.current = {}; }, []);
   const mr = useRef(null), vEl = useRef(new Map()), box = useRef({}), drag = useRef(null), hitRef = useRef(null), stk = useRef(new Map());
   const cv = useRef(null), imgs = useRef(new Map()), vids = useRef(new Map()), ti = useRef(0), prev = useRef(null), ab = useRef(null), au = useRef(null), mus = useRef(null);
-  const live = useRef({}); live.current = { clips, o, voices, sel, rec };
+  const live = useRef({}); live.current = { clips, o, voices, sel, rec, playing: play };
   const i = Math.min(cur, clips.length - 1), c = clips[i], len = total(clips);
   const [W0, H0] = sizeOf(o.ratio), W = W0 / 2, H = H0 / 2;
   const set = (v) => { setClips((a) => a.map((x, n) => (n === i ? { ...x, ...v } : x))); setRes(null); };
   const opt = (k, v) => { setO(k, v); setRes(null); };
 
-  const getImage = async (id) => { if (!imgs.current.has(id)) { const m = map.get(id); if (!m) return null; imgs.current.set(id, await loadImage(m.kind === "video" ? m.thumb : m.blob)); } return imgs.current.get(id); };
+  const getImage = async (id) => { if (!imgs.current.has(id)) { const th = id.endsWith("~"), m = map.get(th ? id.slice(0, -1) : id); if (!m) return null; imgs.current.set(id, await loadImage(th || m.kind === "video" ? m.thumb : m.blob)); } return imgs.current.get(id); };
   const getVideo = (id) => { if (!vids.current.has(id)) { const m = map.get(id); if (!m) return null; const v = document.createElement("video"); v.src = URL.createObjectURL(m.blob); v.playsInline = true; v.preload = "auto"; vids.current.set(id, v); } return vids.current.get(id); };
   useEffect(() => { const v = vids.current; return () => { v.forEach((x) => { x.pause(); URL.revokeObjectURL(x.src); }); v.clear(); if (ab.current) ab.current.abort(); vEl.current.forEach((a) => { a.pause(); URL.revokeObjectURL(a.src); }); vEl.current.clear(); if (mr.current) { mr.current.drop = true; mr.current.stop(); } }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setRes(null); }, [sig]);
@@ -580,7 +580,8 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const paint = (time, playing) => {
     const { clips: cs, o: op } = live.current, k = at(cs, time), cx = cv.current; if (!k || !cx) return null;
     const cl = cs[k.i];
-    const srcs = cells(cl).map((id0) => {
+    const again2 = () => { if (!playing && cv.current) { clearTimeout(paint.t); paint.t = setTimeout(() => cv.current && !live.current.playing && paint(ti.current, false), 60); } };
+    const srcs = cl.lay === "wall" ? wallIds(cl).map((id) => { const im = imgs.current.get(id); if (!im) getImage(id).then(again2).catch(() => {}); return im; }) : cells(cl).map((id0) => {
       const id = map.has(id0) ? id0 : cl.m, v = map.get(id).kind === "video" ? getVideo(id) : null, src = v && v.readyState >= 2 ? v : imgs.current.get(id);
       if (!src) getImage(id).then(() => { if (!playing && cv.current) paint(ti.current, false); }).catch(() => {});
       return src;
@@ -594,7 +595,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   useEffect(() => {
     if (play) return; let dead = false;
     const time = clips.slice(0, i).reduce((s, x) => s + x.dur, 0) + 0.01; ti.current = time; setT(time);
-    const vs = c ? cells(c).filter((id) => map.has(id) && map.get(id).kind === "video").map((id) => [getVideo(id), id === c.m ? c.from || 0 : 0]) : [];
+    const vs = c ? playCells(c).filter((id) => map.has(id) && map.get(id).kind === "video").map((id) => [getVideo(id), id === c.m ? c.from || 0 : 0]) : [];
     const go = () => { if (!dead) paint(time, false); };
     vs.forEach(([v, from]) => { v.addEventListener("seeked", go); v.addEventListener("loadeddata", go); v.pause(); v.currentTime = from + 0.01; });
     capFont((c ? c.text + (c.sub || "") : "") + (o.subs || []).map((x) => x.t).join("")).then(go); go();
@@ -604,7 +605,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   useEffect(() => {
     if (!play) return;
     let id = 0, last = performance.now(), on = -1, shown = 0; setSel(""); bus.emit("hush");
-    clips.forEach((x) => { cells(x).forEach((id) => getImage(id).catch(() => {})); if (x.over) getImage(x.over).catch(() => {}); });
+    clips.forEach((x) => { (x.lay === "wall" ? wallIds(x) : cells(x)).forEach((id) => getImage(id).catch(() => {})); if (x.over) getImage(x.over).catch(() => {}); });
     prev.current = null; if (au.current) { au.current.currentTime = (ti.current + (live.current.o.mst || 0)) % (au.current.duration || 1e9); au.current.muted = !!live.current.rec; au.current.play().catch(() => {}); }
     const loop = (now) => {
       ti.current += Math.min(0.1, (now - last) / 1000); last = now;
@@ -615,7 +616,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
         if (on >= 0) { const b = document.createElement("canvas"); b.width = cv.current.width; b.height = cv.current.height; b.getContext("2d").drawImage(cv.current, 0, 0); prev.current = b; }
         vids.current.forEach((v) => v.pause());
         const cl = cs[k.i];
-        for (const id of new Set(cells(cl))) { if (!map.has(id) || map.get(id).kind !== "video") continue; const v = getVideo(id), main = id === cl.m; v.muted = !main || !!live.current.rec; v.volume = live.current.o.sound; v.currentTime = (main ? cl.from || 0 : 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+        for (const id of new Set(playCells(cl))) { if (!map.has(id) || map.get(id).kind !== "video") continue; const v = getVideo(id), main = id === cl.m; v.muted = !main || !!live.current.rec; v.volume = live.current.o.sound; v.currentTime = (main ? cl.from || 0 : 0) + k.l; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
         on = k.i; setCur(on);
       }
       let talk = false;
@@ -635,10 +636,10 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
 
   const move = (d) => { const j = i + d; if (j < 0 || j >= clips.length) return; setClips((a) => { const b = a.slice(); [b[i], b[j]] = [b[j], b[i]]; return b; }); setCur(j); setRes(null); };
   const drop = (n) => { setPlay(false); setPick(""); setCell(0); onDrop({ c: clips[n], n }); setClips((a) => a.filter((_, k) => k !== n)); setCur(n < i || (n === i && n === clips.length - 1) ? Math.max(0, i - 1) : i); setRes(null); };
-  const ci = Math.min(cell, LAYS[c.lay || ""] - 1), pos = { x: 0.5, y: 0.5, z: 1, ...(c.pos || {})[ci] };
+  const ci = Math.min(cell, cells(c).length - 1, LAYS[c.lay || ""] - 1), pos = { x: 0.5, y: 0.5, z: 1, ...(c.pos || {})[ci] };
   const setPos = (v) => set({ pos: { ...c.pos, [ci]: { ...pos, ...v } } });
-  const setLay = async (k) => { const have = (c.ex || []).filter((id) => map.has(id)).slice(0, LAYS[k] - 1), more = have.length < LAYS[k] - 1 ? await partners(map.get(c.m), k, media, new Set([...have, ...clips.flatMap(cells)])) : []; setCell(0); set({ lay: k, ex: [...have, ...more.filter((id) => !have.includes(id)), ...more].slice(0, LAYS[k] - 1) }); };
-  const choose = (m) => { if (pick === "over") addItem({ t: "im", m: m.id, s: 0.45, y: 0.3 }); else if (ci > 0) set({ ex: Array.from({ length: LAYS[c.lay] - 1 }, (_, n) => (n === ci - 1 ? m.id : (c.ex || [])[n] || c.m)) }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
+  const setLay = async (k) => { const have = (c.ex || []).filter((id) => map.has(id)).slice(0, LAYS[k] - 1), more = have.length < LAYS[k] - 1 ? await partners(map.get(c.m), k, media, new Set([...have, ...clips.flatMap(cells)])) : []; setCell(0); set({ lay: k, ...(k === "wall" && c.kind === "image" ? { dur: Math.max(c.dur, 6) } : {}), ex: [...have, ...more.filter((id) => !have.includes(id)), ...more].slice(0, LAYS[k] - 1) }); };
+  const choose = (m) => { if (pick === "over") addItem({ t: "im", m: m.id, s: 0.45, y: 0.3 }); else if (ci > 0) set({ ex: Array.from({ length: c.lay === "wall" ? cells(c).length - 1 : LAYS[c.lay] - 1 }, (_, n) => (n === ci - 1 ? m.id : (c.ex || [])[n] || c.m)) }); else { const n = mkClip(m, c.text, c.dur); set({ m: n.m, kind: n.kind, dur: n.dur, from: 0 }); } setPick(""); };
   const run = async () => {
     setPlay(false); setErr(""); setRes(null); setEx(0); const a = (ab.current = new AbortController());
     let lock = null; try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { /* ไม่เป็นไร */ }
