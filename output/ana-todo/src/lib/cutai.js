@@ -27,6 +27,7 @@ export async function readImage(thumb) {
   return { emb, cat };
 }
 const cache = new Map();
+export async function textVec(text) { const { q } = toQuery(text); if (!q) return null; if (!cache.has(q)) cache.set(q, (await call("text", [q]))[0]); return cache.get(q); }
 // เรียงรูปตามความใกล้กับคำค้น · คืน null เมื่อคำนั้นยังแปลไม่ได้
 export async function rank(text, media) {
   const { q } = toQuery(text);

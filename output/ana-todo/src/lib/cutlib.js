@@ -1,5 +1,6 @@
 // คลังรูป/วิดีโอสำหรับตัดคลิป เก็บใน IndexedDB ของเครื่องนี้เท่านั้น ไม่ส่งขึ้นออนไลน์
 import { uid } from "./util.js";
+import { dropPackDB } from "./packs.js";
 const DB = "todo-cut-db", ST = "m";
 export const OK_KEY = "todo-cut-ok", PROJ_KEY = "todo-cut-proj";
 export const MAX_MB = 300;
@@ -17,7 +18,9 @@ export const delMedia = (id) => run("readwrite", (s) => { s.delete(id); });
 
 export const allowed = () => { try { return localStorage.getItem(OK_KEY) === "1"; } catch (e) { return false; } };
 export function allow() { try { localStorage.setItem(OK_KEY, "1"); } catch (e) { /* ไม่เป็นไร */ } if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
+export const getMedia = (ids) => run("readonly", (s) => { const out = []; ids.forEach((id) => { s.get(id).onsuccess = (e) => { if (e.target.result) out.push(e.target.result); }; }); return { result: out }; }).then((a) => ids.map((id) => a.find((m) => m.id === id)).filter(Boolean));
 export async function revoke() {
+  await dropPackDB();
   try { localStorage.removeItem(OK_KEY); localStorage.removeItem(PROJ_KEY); } catch (e) { /* ไม่เป็นไร */ }
   await new Promise((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); });
 }

@@ -4,7 +4,7 @@ import Lenis from "lenis";
 import { useStore, bus, status } from "./lib/store.js";
 import { useRoute } from "./lib/hooks.js";
 import { navigate } from "./lib/util.js";
-import { useLang } from "./lib/i18n.js";
+import { T, useLang } from "./lib/i18n.js";
 import { scroller, scrollTop } from "./lib/scroll.js";
 import Background from "./components/Background.jsx";
 import Dock from "./components/Dock.jsx";
@@ -42,6 +42,9 @@ function useLenis(reduce) {
 }
 
 async function signOutAndClear() {
+  // ออกจากระบบ = ลบรูปในเครื่องนี้ เตือนก่อนถ้ามีชุดที่ยังไม่ลง
+  const { packs, packSt } = await import("./lib/packs.js"), n = packs().filter((x) => packSt(x) !== "posted").length;
+  if (n && !window.confirm(T("มีชุดที่ยังไม่ลง {a} ชุด ถ้าออกจากระบบ รูป วิดีโอ และคลิปในเว็บบนเครื่องนี้จะถูกลบ (รูปต้นฉบับในโทรศัพท์ยังอยู่) ออกเลยไหม", { a: n }))) return;
   try { await (await import("./lib/backend-firebase.js")).logout(); } catch (e) { /* ไม่เป็นไร */ }
   try { await (await import("./lib/cutlib.js")).revoke(); } catch (e) { /* ไม่เป็นไร */ } // รูปในหมวดตัดต่อคลิป
   try { localStorage.removeItem("ana-site-v1"); } catch (e) { /* ไม่เป็นไร */ }

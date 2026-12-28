@@ -10,6 +10,8 @@ import SlideMaker from "./SlideMaker.jsx";
 import Collage from "./Collage.jsx";
 import Cutout from "./Cutout.jsx";
 import { STANDALONE } from "../lib/standalone.js";
+import { packLabel, packIds, getFile, delPackFiles } from "../lib/packs.js";
+import { getMedia, allowed } from "../lib/cutlib.js";
 
 // ตัดต่อคลิป: มีเฉพาะเว็บบน GitHub (โหลดโมเดล AI จากภายนอก) และโหลดโค้ดเมื่อเปิดแท็บนี้เท่านั้น
 const ClipStudio = STANDALONE ? lazy(() => import("./ClipStudio.jsx")) : null;
@@ -26,6 +28,7 @@ export default function ContentPage() {
   const [tab, setTab] = useState("gallery");
   const [edit, setEdit] = useState(null); // null | "new" | id
   const [plat, setPlat] = useState("");
+  const [pk, setPk] = useState(0); // เปิดหน้า "ชุด" จากการ์ดในคลัง
   const items = S.content.items.slice().sort((a, b) => ((b.date || "") < (a.date || "") ? -1 : 1));
   const list = plat ? items.filter((x) => (x.platform || "อื่นๆ") === plat) : items;
   const st = stats(S.content.items);
@@ -48,7 +51,7 @@ export default function ContentPage() {
       <div className="lg-panel cp">
         <div className="cp-tabs" role="tablist">
           {[["gallery", "คลังของฉัน"], ...(STANDALONE ? [["cut", "ตัดต่อคลิป"]] : [["slide", "ทำสไลด์"], ["collage", "ตกแต่งรูป"], ["cutout", "ตัดพื้นหลัง"]]), ["tpl", "แม่แบบ"], ["stats", "สถิติ"]].map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{T(l)}</button>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setPk(0); setTab(k); }}>{T(l)}</button>
           ))}
         </div>
         {tab === "gallery" && (
@@ -61,7 +64,7 @@ export default function ContentPage() {
               {["", ...PLATFORMS].map((p) => <button key={p || "all"} type="button" className={plat === p ? "on" : ""} onClick={() => setPlat(p)}>{p ? T(p) : T("ทั้งหมด")}</button>)}
             </div>
             {list.length ? (
-              <div className="cp-grid">{list.map((x) => <Card key={x.id} x={x} avg={st.times(x)} onEdit={() => setEdit(x.id)} />)}</div>
+              <div className="cp-grid">{list.map((x) => <Card key={x.id} x={x} avg={st.times(x)} onEdit={() => setEdit(x.id)} onPack={STANDALONE && x.pack ? () => { setPk(1); setTab("cut"); } : null} />)}</div>
             ) : (
               <p className="empty">{T("ยังไม่มีคอนเทนต์ กด “+ เพิ่มคอนเทนต์” แล้วแนบวิดีโอหรือรูปของเราเอง")}</p>
             )}
@@ -76,7 +79,7 @@ export default function ContentPage() {
             </div>
           </>
         )}
-        {tab === "cut" && ClipStudio && <Suspense fallback={<p className="cp-note">{T("กำลังโหลด…")}</p>}><ClipStudio /></Suspense>}
+        {tab === "cut" && ClipStudio && <Suspense fallback={<p className="cp-note">{T("กำลังโหลด…")}</p>}><ClipStudio start={pk ? "sets" : "lib"} onStat={setEdit} /></Suspense>}
         {tab === "slide" && <SlideMaker />}
         {tab === "collage" && <Collage />}
         {tab === "cutout" && <Cutout onGo={setTab} />}
@@ -110,6 +113,7 @@ async function syncCloud() {
     const a = await getCap("assets"); if (!a) return;
     let n = 0;
     for (const it of S.content.items) {
+      if (it.pack) continue; // ชุดคอนเทนต์: รูป/วิดีโออยู่ในเครื่องเท่านั้น ห้ามอัปโหลด
       try {
         if (it.nimg && !(it.imgIds && it.imgIds.length)) { const ids = []; for (let i = 1; i <= it.nimg; i++) { const b = await loadVideo(fk(it.id, "i", i)); if (!b) continue; const id = await cloudUp(await shrink(b, 1200, 0.75)); if (id) ids.push(id); } if (ids.length) { it.imgIds = ids; n++; } }
         if (it.hasVideo && !it.coverId) { const v = await loadVideo(fk(it.id, "v")); if (v) { const p = await posterOf(v); const id = p && (await cloudUp(p)); if (id) { it.coverId = id; n++; } } }
@@ -128,6 +132,12 @@ function useMedia(x) {
     const mk = (b) => { if (!b) return ""; const u = URL.createObjectURL(b); urls.push(u); return u; };
     (async () => {
       try {
+        if (x.pack) {
+          // ชุดคอนเทนต์: อ่านจากคลังรูปในเครื่องนี้
+          const out = await getFile(x.id + ":out"), ms = out || !allowed() ? [] : (await getMedia(packIds(x))).slice(0, 10), cov = !out && !ms.length ? await getFile(x.id + ":cov") : null;
+          if (!dead) setM({ video: out ? mk(out) : "", imgs: [...ms.map((m) => mk(m.kind === "image" ? m.blob : m.thumb)), ...(cov ? [mk(cov)] : [])], audio: "" });
+          return;
+        }
         const video = x.hasVideo ? mk(await loadVideo(fk(x.id, "v"))) : "";
         const imgs = [];
         for (let i = 1; i <= (x.nimg || 0); i++) imgs.push(mk(await loadVideo(fk(x.id, "i", i))));
@@ -136,11 +146,11 @@ function useMedia(x) {
       } catch (e) { /* เครื่องนี้เก็บไฟล์ไม่ได้ */ }
     })();
     return () => { dead = true; urls.forEach((u) => URL.revokeObjectURL(u)); };
-  }, [x.id, x.hasVideo, x.nimg, x.hasAudio, x.mediaV]);
+  }, [x.id, x.hasVideo, x.nimg, x.hasAudio, x.mediaV, x.updated]); // eslint-disable-line react-hooks/exhaustive-deps
   return m;
 }
 
-function Card({ x, avg, onEdit }) {
+function Card({ x, avg, onEdit, onPack }) {
   const m = useMedia(x);
   const sc = useRef(null), au = useRef(null);
   const [i, setI] = useState(0);
@@ -189,13 +199,14 @@ function Card({ x, avg, onEdit }) {
           )}
         </div>
       ) : (
-        <div className="cpc-empty"><span>{x.hasVideo ? T("วิดีโอนี้เก็บอยู่ในเครื่องที่แนบ ดูได้จากลิงก์โพสต์") : x.nimg ? T("รูปกำลังซิงค์ ลองเปิดหน้านี้ใหม่อีกสักครู่") : T("ยังไม่ได้แนบไฟล์")}</span></div>
+        <div className="cpc-empty"><span>{x.pack ? T("รูปอยู่ในเครื่องที่สร้างชุดนี้") : x.hasVideo ? T("วิดีโอนี้เก็บอยู่ในเครื่องที่แนบ ดูได้จากลิงก์โพสต์") : x.nimg ? T("รูปกำลังซิงค์ ลองเปิดหน้านี้ใหม่อีกสักครู่") : T("ยังไม่ได้แนบไฟล์")}</span></div>
       )}
       <div className="cpc-b">
         <h3 translate="no">{x.text}</h3>
         <div className="cpc-chips">
           <span className="pill">{T(x.platform || "อื่นๆ")}</span>
-          <span className={"pill " + (posted(x) ? "g" : "")}>{T(x.status || "ไอเดีย")}</span>
+          {x.pack && <span className="pill">📦 {T("ชุด")}</span>}
+          <span className={"pill " + (posted(x) ? "g" : "")}>{T(x.pack ? packLabel(x) : x.status || "ไอเดีย")}</span>
           {x.date && <span className="pill">{thD(x.date)}{x.time ? " " + x.time : ""}</span>}
           {tags.map((t) => <span key={t} className="pill">{T(t)}</span>)}
         </div>
@@ -208,6 +219,7 @@ function Card({ x, avg, onEdit }) {
         {x.note && <p className="cpc-cap" translate="no">{x.note}</p>}
         <div className="cpc-act">
           {x.link && /^https:\/\//.test(x.link) && <a href={x.link} target="_blank" rel="noopener">{T("เปิดโพสต์")}</a>}
+          {onPack && <button type="button" onClick={onPack}>📦 {T("เปิดชุด")}</button>}
           <button type="button" onClick={onEdit}>✎ {T("แก้ไข")}</button>
         </div>
       </div>
@@ -259,7 +271,7 @@ function Editor({ id, init, onClose }) {
       }
       if (rmAud && it.hasAudio) { await delVideo(fk(it.id, "a")); it.hasAudio = false; }
       if (aud) { await saveVideo(fk(it.id, "a"), aud); it.hasAudio = true; }
-      it.mediaV = Date.now();
+      it.mediaV = Date.now(); if (it.pack) it.updated = Date.now();
       save("content");
       toast(T("บันทึกแล้ว"));
       onClose();
@@ -269,6 +281,7 @@ function Editor({ id, init, onClose }) {
   const del = async () => {
     if (!old) return;
     if (!confirmed) { setConfirmed(true); setTimeout(() => setConfirmed(false), 3000); return; }
+    if (old.pack) await delPackFiles(old.id);
     try { await delVideo(fk(old.id, "v")); await delVideo(fk(old.id, "a")); for (let n = 1; n <= (old.nimg || 0); n++) await delVideo(fk(old.id, "i", n)); await cloudRm([...(old.imgIds || []), ...(old.coverId ? [old.coverId] : [])]); } catch (x) { /* ไม่เป็นไร */ }
     S.content.items = S.content.items.filter((x) => x.id !== old.id);
     save("content"); toast(T("ลบแล้ว")); onClose();
@@ -287,7 +300,7 @@ function Editor({ id, init, onClose }) {
         <h3>{T(old ? "แก้ไขคอนเทนต์" : "เพิ่มคอนเทนต์")}</h3>
         <label>{T("ชื่อคลิป / ไอเดีย")}<input value={f.text} onChange={(e) => set("text", e.target.value)} required /></label>
 
-        <fieldset><legend>{T("แนบไฟล์ (เก็บในเครื่องนี้)")}</legend>
+        {old && old.pack ? <p className="cp-note">📦 {T("รูปและคลิปของชุดนี้จัดการได้ที่ ตัดต่อคลิป > ชุด")}</p> : <fieldset><legend>{T("แนบไฟล์ (เก็บในเครื่องนี้)")}</legend>
           <label className="cps-file">{T("วิดีโอ")} ({T("ไม่เกิน {a} MB", { a: MAX_VIDEO_MB })})<input type="file" accept="video/*" onChange={pick((a) => { setVid(a[0] || null); setRmVid(false); }, MAX_VIDEO_MB)} /></label>
           {(old && old.hasVideo && !rmVid && !vid) && <p className="cps-has">{T("มีวิดีโอแนบอยู่")} <button type="button" onClick={() => setRmVid(true)}>{T("ลบ")}</button></p>}
           {vid && <p className="cps-has">{vid.name} · {(vid.size / 1048576).toFixed(1)} MB</p>}
@@ -297,7 +310,7 @@ function Editor({ id, init, onClose }) {
           <label className="cps-file">{T("เสียงประกอบ (mp3 / m4a)")}<input type="file" accept="audio/*" onChange={pick((a) => { setAud(a[0] || null); setRmAud(false); })} /></label>
           {(old && old.hasAudio && !rmAud && !aud) && <p className="cps-has">{T("มีเสียงประกอบอยู่")} <button type="button" onClick={() => setRmAud(true)}>{T("ลบ")}</button></p>}
           {aud && <p className="cps-has">{aud.name}</p>}
-        </fieldset>
+        </fieldset>}
 
         <div className="cps-g">
           <label>{T("แพลตฟอร์ม")}<select value={f.platform} onChange={(e) => set("platform", e.target.value)}>{PLATFORMS.map((p) => <option key={p} value={p}>{T(p)}</option>)}</select></label>
