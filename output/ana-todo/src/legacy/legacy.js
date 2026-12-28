@@ -1,4 +1,6 @@
 // ระบบหมวดเดิมของเว็บ To Do List ย้ายมาเกือบทั้งหมด (สร้าง HTML แล้วดักคลิกในกล่อง data-legacy และ #modal)
+import { T } from "../lib/i18n.js";
+import { STUDIO, readStudio, mergeStudio } from "../lib/novel.js";
 import { S, KEYS, norm, save, vDate, bus, toast, getCap, blobUrl } from "../lib/store.js";
 import { $, MON, MONL, DAYS, DS, z, ymd, pd, addD, today, daysTo, thD, thL, uid, esc, num, clone, pill, line, empty, okUrl, navigate, yr } from "../lib/util.js";
 import { onLang, text } from "../lib/i18n.js";
@@ -334,10 +336,19 @@ V.food = () => {
 
 V.novel = () => {
   const N = S.novel, t = today(), ch = N.chapters, done = ch.filter((c) => c.done && !c.intro).length, tot = +N.total || 0, dl = daysTo(N.deadline), rem = tot ? Math.max(0, tot - done) : 0, dr = S.drawing.items.slice().sort((a, b) => (a.date < b.date ? 1 : -1)), mm = dr.filter((x) => x.date.slice(0, 7) === t.slice(0, 7)), wk = dr.filter((x) => daysTo(x.date) > -7), mins = (a) => a.reduce((s, x) => s + (+x.min || 0), 0);
-  return `<div class="two"><section class="card"><h2>${esc(N.title)}</h2><p class="meta">เป้า: จบภายใน ${thD(N.deadline)} ${yr(pd(N.deadline).getFullYear())} · ${dl >= 0 ? "เหลืออีก " + dl + " วัน" : "เลยเส้นตายแล้ว"}</p>
+  return `<section class="card nv-st"><h2>สตูดิโอนิยาย Dream Again</h2>
+ <p>เขียนต้นฉบับ จัดหน้า และอ่านแบบพลิกหน้าได้ในสตูดิโอ</p>
+ <a class="btn" href="${STUDIO}" target="_blank" rel="noopener">เปิดสตูดิโอเขียนนิยาย ↗</a>
+ ${N.studio ? `<p class="meta"><span>ดึงบทล่าสุด</span> <span translate="no">${esc(N.studio.title)} · ${thD(String(N.studio.at).slice(0, 10))} · ${num(ch.reduce((a, c) => a + (+c.chars || 0), 0))}</span> <span>ตัวอักษร</span></p>` : ""}
+ <details><summary>ดึงรายชื่อบทจากสตูดิโอ</summary>
+ <ol class="nv-how"><li>ในสตูดิโอ เปิดเมนู “ตั้งค่า”</li><li>กด “สำรองข้อมูลทั้งหมด (JSON)” เพื่อบันทึกไฟล์ลงเครื่อง</li><li>กลับมาเลือกไฟล์นั้นที่นี่</li></ol>
+ <label>เลือกไฟล์ .json จากสตูดิโอ<input type="file" id="nvfile" accept=".json,application/json,text/plain"></label>
+ <label>ถ้าสตูดิโอให้คัดลอกแทน วางข้อความที่นี่<textarea id="nvtext" rows="3"></textarea></label><button type="button" class="btn ghost sm" data-nvsync="1">ดึงบทจากข้อความ</button>
+ <p class="tip">เก็บแค่ชื่อเล่ม ชื่อบท และจำนวนตัวอักษร ไม่เก็บเนื้อเรื่อง บทที่ติ๊กไว้แล้วไม่หาย</p></details></section>
+ <div class="two"><section class="card"><h2>${esc(N.title)}</h2><p class="meta">เป้า: จบภายใน ${thD(N.deadline)} ${yr(pd(N.deadline).getFullYear())} · ${dl >= 0 ? "เหลืออีก " + dl + " วัน" : "เลยเส้นตายแล้ว"}</p>
  <p class="big">${done}<small> ${tot ? "/ " + tot + " บท" : "บทที่เขียนเสร็จ"}</small></p>
  ${tot ? `<div class="meter"><i style="width:${Math.min(100, (done / tot) * 100)}%"></i></div><p class="meta">${rem ? "เหลือ " + rem + " บท" + (dl > 0 ? " · ต้องได้ประมาณ " + ((rem / dl) * 7).toFixed(1) + " บทต่อสัปดาห์" : "") : "ครบทุกบทแล้ว เก่งมาก"}</p>` : `<p class="tip">ใส่จำนวนบทของภาค 1 ด้านล่าง แล้วจะคำนวณให้ว่าต้องเขียนสัปดาห์ละกี่บท</p>`}
- <div class="chaps">${ch.map((c) => `<label class="chap ${c.done ? "on" : ""}"><input type="checkbox" data-chap="${c.id}" ${c.done ? "checked" : ""}><span>${esc(c.name)}</span></label>`).join("")}<button type="button" class="btn ghost sm" data-addchap="1">+ บทถัดไป</button></div>
+ <div class="chaps">${ch.map((c) => `<label class="chap ${c.done ? "on" : ""}"><input type="checkbox" data-chap="${c.id}" ${c.done ? "checked" : ""}><span translate="no">${esc(c.name)}</span>${c.chars ? `<small>${num(c.chars)}</small>` : ""}</label>`).join("")}<button type="button" class="btn ghost sm" data-addchap="1">+ บทถัดไป</button></div>
  <div class="grid2"><label>ภาค 1 มีทั้งหมดกี่บท (ไม่นับบทนำ)<input type="number" min="0" data-set="novel.total" value="${tot || ""}"></label><label>เส้นตาย<input type="date" data-set="novel.deadline" value="${esc(N.deadline)}"></label></div>
  ${okUrl(N.link) ? `<p><a href="${esc(N.link)}" target="_blank" rel="noopener">เปิดต้นฉบับนิยาย</a></p>` : ""}</section>
  <section class="card"><h2>บันทึกการวาดรูป</h2><div class="tiles"><div class="tile"><span>7 วันนี้</span><b>${wk.length}</b><small>รูป · ${mins(wk)} นาที</small></div><div class="tile"><span>เดือนนี้</span><b>${mm.length}</b><small>รูป · ${mins(mm)} นาที</small></div></div>
@@ -551,6 +562,7 @@ const ACT = {
   calm: (v) => { calM = v; calSel = v === today().slice(0, 7) ? today() : v + "-01"; render(); },
   fcat: (v) => { foodCat = v; render(); },
   fadd: (v) => { const f = FOODS[+v]; if (!f) return; S.food.items.push({ id: uid(), date: vDate.food || today(), name: f[0], kcal: f[1], sugar: f[2] }); save("food"); render(); toast("เพิ่ม " + f[0]); },
+  nvsync: () => novelSync($("#nvtext").value),
   addchap: () => { const n = S.novel.chapters.filter((c) => !c.intro).length + 1; S.novel.chapters.push({ id: "ch" + uid(), name: "บทที่ " + n, done: false }); save("novel"); render(); },
   filt: (v) => { const [s, k] = v.split("|"); filt[s] = k; render(); },
   close: () => closeModal(),
@@ -589,6 +601,7 @@ document.addEventListener("change", (e) => {
   else if (d.set) { const [k, f] = d.set.split("."); S[k][f] = el.type === "number" ? (el.value === "" ? 0 : +el.value) : el.value; save(k); render(); }
   else if (d.plan !== undefined) { S.exercise.plan[+d.plan] = el.value.trim(); save("exercise"); }
   else if (d.pick) { vDate[d.pick] = el.value || today(); render(); }
+  else if (el.id === "nvfile") { if (el.files && el.files[0]) el.files[0].text().then(novelSync).catch(() => toast("อ่านไฟล์ไม่ได้")); }
   else if (el.id === "imfile" && el.files && el.files[0]) { el.files[0].text().then((t) => { $("#imtext").value = t; checkImport(); }).catch(() => toast("อ่านไฟล์ไม่ได้")); }
 });
 document.addEventListener("input", (e) => {
@@ -596,6 +609,13 @@ document.addEventListener("input", (e) => {
   if (e.target.dataset.fq) { foodQ = e.target.value; $("#fgrid").innerHTML = fgrid(); }
   else if (e.target.dataset.pq) { pQ = e.target.value; $("#plist").innerHTML = pListHtml(); }
 });
+
+// ---------- ดึงบทจากสตูดิโอนิยาย ----------
+function novelSync(raw) {
+  if (!String(raw || "").trim()) { toast("เลือกไฟล์หรือวางข้อความก่อน"); return; }
+  const b = readStudio(raw, S.novel.studio && S.novel.studio.id); if (!b) { toast("ไฟล์นี้ไม่ใช่ไฟล์สำรองจากสตูดิโอนิยาย หรือยังไม่มีบท"); return; }
+  const n = mergeStudio(S.novel, b); save("novel"); render(); toast(T("ดึงมาแล้ว {a} บท เพิ่มใหม่ {b} บท", { a: b.chapters.length, b: n.added }));
+}
 
 // ---------- สำรอง / นำเข้า ----------
 async function doExport(mode) {

@@ -2,6 +2,22 @@
 // DICT: ข้อความไทยตรงตัว -> อังกฤษ (รวมแม่แบบที่ใช้กับ T("... {a}", { a }))
 // PATTERNS: แม่แบบสำหรับข้อความที่สร้างในหมวดเดิม {n…} = ตัวเลข, ชื่ออื่น = ข้อความอะไรก็ได้
 export const DICT = {
+  "สตูดิโอนิยาย Dream Again": "Dream Again novel studio",
+  "เขียนต้นฉบับ จัดหน้า และอ่านแบบพลิกหน้าได้ในสตูดิโอ": "Write, lay out pages and read as a flip book in the studio",
+  "เปิดสตูดิโอเขียนนิยาย ↗": "Open the novel studio ↗",
+  "ดึงบทล่าสุด": "Last synced",
+  "ตัวอักษร": "characters",
+  "ดึงรายชื่อบทจากสตูดิโอ": "Get the chapter list from the studio",
+  "ในสตูดิโอ เปิดเมนู “ตั้งค่า”": "In the studio, open the “ตั้งค่า” (settings) menu",
+  "กด “สำรองข้อมูลทั้งหมด (JSON)” เพื่อบันทึกไฟล์ลงเครื่อง": "Tap “สำรองข้อมูลทั้งหมด (JSON)” (full backup) to save the file",
+  "กลับมาเลือกไฟล์นั้นที่นี่": "Come back and choose that file here",
+  "เลือกไฟล์ .json จากสตูดิโอ": "Choose the .json file from the studio",
+  "ถ้าสตูดิโอให้คัดลอกแทน วางข้อความที่นี่": "If the studio had you copy text instead, paste it here",
+  "ดึงบทจากข้อความ": "Sync from text",
+  "เก็บแค่ชื่อเล่ม ชื่อบท และจำนวนตัวอักษร ไม่เก็บเนื้อเรื่อง บทที่ติ๊กไว้แล้วไม่หาย": "Only the book title, chapter names and character counts are kept, never the story. Your ticks stay.",
+  "เลือกไฟล์หรือวางข้อความก่อน": "Choose a file or paste text first",
+  "ไฟล์นี้ไม่ใช่ไฟล์สำรองจากสตูดิโอนิยาย หรือยังไม่มีบท": "This isn't a novel studio backup, or it has no chapters",
+  "ดึงมาแล้ว {a} บท เพิ่มใหม่ {b} บท": "Synced {a} chapters, {b} new",
   "เลื่อนตำแหน่งภาพซ้าย-ขวา": "Move photo left-right",
   "จัดภาพให้เห็นตัวเด่นแล้ว": "Framed the main subject",
   "✨ AI จัดรูปให้เห็นตัวเด่น": "✨ AI frame the subject",
