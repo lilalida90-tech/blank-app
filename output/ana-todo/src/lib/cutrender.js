@@ -1,6 +1,8 @@
 // วาดเฟรมและส่งออกคลิป (ใช้ตัววาดเดียวกันทั้งตัวอย่างและไฟล์จริง)
 import { drawSticker } from "./collage.js";
-export const RATIOS = { "9:16": [1080, 1920], "3:4": [1080, 1440], "1:1": [1080, 1080], "16:9": [1920, 1080] };
+export const RATIOS = { "9:16": [1080, 1920], "3:4": [1080, 1440], "4:5": [1080, 1350], "1:1": [1080, 1080], "4:3": [1440, 1080], "16:9": [1920, 1080] };
+// ปรับเอง: "x0.80" = กว้าง/สูง
+export const sizeOf = (r) => { if (RATIOS[r]) return RATIOS[r]; const v = Math.min(1.78, Math.max(0.56, +String(r).slice(1))) || 0.5625, e = (n) => Math.round(n / 2) * 2; return v <= 1 ? [1080, e(1080 / v)] : [e(1080 * v), 1080]; };
 export const FPS = 30, FADE = 0.35;
 export const total = (cs) => cs.reduce((s, c) => s + c.dur, 0);
 export function at(cs, t) { let a = 0; for (let i = 0; i < cs.length; i++) { if (t < a + cs[i].dur || i === cs.length - 1) return { i, a, l: Math.min(cs[i].dur, t - a) }; a += cs[i].dur; } return null; }
@@ -195,7 +197,7 @@ async function mixAudio(clips, media, o, music, voices = []) {
 
 export async function exportClip({ clips, media, o, music, voices, getImage, getItem, onP, signal }) {
   const M = await import("mediabunny");
-  let [W, H] = RATIOS[o.ratio]; if (o.small) { W = Math.round((W * 2) / 3 / 2) * 2; H = Math.round((H * 2) / 3 / 2) * 2; }
+  let [W, H] = sizeOf(o.ratio); if (o.small) { W = Math.round((W * 2) / 3 / 2) * 2; H = Math.round((H * 2) / 3 / 2) * 2; }
   const bitrate = o.small ? 4e6 : 8e6;
   const vc = typeof VideoEncoder === "undefined" ? null : await M.getFirstEncodableVideoCodec(["avc", "vp9", "vp8"], { width: W, height: H, bitrate });
   if (!vc) throw new Error("noenc");

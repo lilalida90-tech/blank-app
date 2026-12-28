@@ -9,10 +9,10 @@ import { T } from "../lib/i18n.js";
 import { CATS, toQuery } from "../lib/cutwords.js";
 import { allMedia, putMedia, delMedia, allowed, allow, revoke, makeMedia, loadImage, PROJ_KEY, MAX_MB } from "../lib/cutlib.js";
 import { loadAI, readImage, rank, stopAI, dot, textVec } from "../lib/cutai.js";
-import { RATIOS, LAYS, cells, total, at, drawFrame, grips, capFont, exportClip, FILTERS, EFFECTS, TRANS } from "../lib/cutrender.js";
+import { RATIOS, sizeOf, LAYS, cells, total, at, drawFrame, grips, capFont, exportClip, FILTERS, EFFECTS, TRANS } from "../lib/cutrender.js";
 import { partners } from "../lib/cutpair.js";
 import { PACK_ST, packs, packOf, packSt, packIds, packsUsing, clipIds, sigOf, putFile, getFile, delFile, delPackFiles } from "../lib/packs.js";
-import { scan, best, frameAt, beats, toBeat, speech, timeSubs } from "../lib/cutsmart.js";
+import { scan, best, frameAt, beats, toBeat, speech, timeSubs, autoPlan, talkPlan } from "../lib/cutsmart.js";
 import { bus } from "../lib/store.js";
 import { STICKERS } from "../lib/collage.js";
 import { stkList, stkImage } from "../lib/myassets.js";
@@ -165,7 +165,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
     if (!dirty) { f(); return; }
     setQ2({ t: T("งานตัดนี้ยังไม่ได้บันทึก"), d: T("ถ้าไปต่อ งานที่ตัดค้างไว้ {a} ช่วงจะถูกแทนที่", { a: clips.length }), acts: [[T("📦 บันทึกก่อน"), async () => { if (pack) { if (await quickSave()) f(); } else setForm({ mode: "cut", then: f }); }, "btn-ink"], [T("แทนที่เลย"), f]] });
   };
-  const openCut = async (n) => { setErr(""); made.current = null; const oldV = (p.voices || []).map((v) => v.id); const f = n.mu && n.pack ? await getFile(n.pack + ":music") : null; if (f) putFile("draft:music", f).catch(() => {}); else delFile("draft:music"); setMusicF(f || null); const nx = { ...blank(), ...n, mu: f ? n.mu : "" }; if (nx.pack) nx.saved = nx.saved === "" ? sigOf(nx) : nx.saved; setP(nx); dropVoices(oldV, nx.voices); setUndo(null); setView("cut"); };
+  const openCut = async (n) => { setErr(""); setBack(null); made.current = null; const oldV = (p.voices || []).map((v) => v.id); const f = n.mu && n.pack ? await getFile(n.pack + ":music") : null; if (f) putFile("draft:music", f).catch(() => {}); else delFile("draft:music"); setMusicF(f || null); const nx = { ...blank(), ...n, mu: f ? n.mu : "" }; if (nx.pack) nx.saved = nx.saved === "" ? sigOf(nx) : nx.saved; setP(nx); dropVoices(oldV, nx.voices); setUndo(null); setView("cut"); };
   const contPack = (x) => {
     if (p.pack === x.id && p.clips.length) { setView("cut"); return; } // แต่งชุดนี้ค้างอยู่แล้ว
     const here = packIds(x).filter((i) => map.has(i));
@@ -217,9 +217,37 @@ export default function ClipStudio({ start = "lib", onStat }) {
         out = [...clips.slice(0, i), ...parts.map((x, j) => ({ ...mkClip(m, j ? "" : c.text, dur), fl: c.fl, adj: c.adj, fx: c.fx, from: x.from, sub: j ? "" : c.sub || "" })), ...clips.slice(i + 1)]; msg = T("แบ่งเป็นช่วงเด็ด {a} ช่วงแล้ว", { a: parts.length });
       }
       if (k === "beat" || (k === "all" && music)) { const r = await doBeat(out); if (r) { out = r.out; msg = k === "all" ? T("AI ตัดให้แล้ว ตรงจังหวะเพลงราว {a} BPM", { a: r.bpm }) : T("ตัดให้ตรงจังหวะแล้ว ราว {a} BPM", { a: r.bpm }); } else setErr(T("เพลงนี้จับจังหวะไม่ชัด ลองเพลงที่มีเสียงกลองหรือเบสชัดกว่านี้")); }
-      if (out !== old) { setBack(old); setP((x) => ({ ...x, clips: out })); toast(msg); }
+      if (out !== old) { setBack((b) => [...(b || []).slice(-9), old]); setP((x) => ({ ...x, clips: out })); toast(msg); }
     } catch (e) { setErr(T("AI ตัดไม่สำเร็จ วิดีโอหรือเพลงนี้เปิดไม่ได้ในเบราว์เซอร์นี้")); }
     setSmart("");
+  };
+
+  // ตัดทั้งคลิปให้อัตโนมัติจากวิดีโอที่ใส่ไว้ (รูปที่ใส่ไว้ยังอยู่)
+  const [alen, setAlen] = useState(30);
+  const hasVid = p.clips.some((c) => c.kind === "video" && map.has(c.m));
+  const seg = (c, m, q, first) => ({ ...c, id: first ? c.id : uid(), m: m.id, kind: m.kind, from: q.from, dur: q.dur, ...(first ? {} : { text: "", sub: "", tp: undefined, over: "", items: undefined }) });
+  const doneCut = (old, out, msg) => { setBack((b) => [...(b || []).slice(-9), old]); setP((x) => ({ ...x, clips: out })); toast(msg); };
+  const autoCut = async () => {
+    setErr(""); const old = clips, seen = new Set(), src = [];
+    old.forEach((c) => { const m = map.get(c.m); if (m.kind === "video" && seen.has(m.id)) return; seen.add(m.id); src.push({ m, c }); });
+    try {
+      const r = await autoPlan(src, alen, (a, b) => setSmart(T("AI กำลังดูวิดีโอ {a}/{b}", { a, b }))); let out = r.out.map((q) => seg(q.c, q.m, q, q.first)), bpm = 0;
+      if (r.bad) setErr(T("อ่านวิดีโอไม่ได้ {a} ช่วง เลยคงไว้ตามเดิม", { a: r.bad }));
+      if (music) { const b = await doBeat(out).catch(() => null); if (b) { out = b.out; bpm = b.bpm; } else setErr(T("เพลงนี้จับจังหวะไม่ชัด ลองเพลงที่มีเสียงกลองหรือเบสชัดกว่านี้")); }
+      const n = Math.round(total(out)); doneCut(old, out, n < alen - 3 ? T("ตัดให้แล้ว {a} ช่วง {b} วินาที วิดีโอที่ใส่มามีช่วงดีพอเท่านี้", { a: out.length, b: n }) : bpm ? T("ตัดให้แล้ว {a} ช่วง {b} วินาที ตรงจังหวะเพลง", { a: out.length, b: n }) : T("ตัดให้แล้ว {a} ช่วง {b} วินาที", { a: out.length, b: n }));
+    } catch (e) { setErr(T("AI ตัดไม่สำเร็จ วิดีโอหรือเพลงนี้เปิดไม่ได้ในเบราว์เซอร์นี้")); }
+    setSmart("");
+  };
+  const talkCut = async () => {
+    setErr(""); const old = clips, seen = new Set(), out = []; let cut = 0, bad = 0, i = 0; const n = old.filter((c) => c.kind === "video").length;
+    for (const c of old) {
+      const m = map.get(c.m); if (m.kind !== "video") { out.push(c); continue; }
+      if (seen.has(m.id)) continue; seen.add(m.id); setSmart(T("AI กำลังฟังเสียงพูด {a}/{b}", { a: ++i, b: n }));
+      const mine = old.filter((x) => x.m === m.id); let q = null; try { q = await talkPlan(m); } catch (e) { bad++; }
+      if (q) { cut++; q.forEach((x, k) => out.push(seg(c, m, x, !k))); } else out.push(...mine);
+    }
+    setSmart(""); if (bad) setErr(T("วิดีโอ {a} ไฟล์ไม่มีเสียงหรือเปิดเสียงไม่ได้ เลยคงไว้ตามเดิม", { a: bad }));
+    if (cut) doneCut(old, out, T("ตัดช่วงเงียบออกแล้ว เหลือ {a} วินาที", { a: Math.round(total(out)) })); else if (!bad) toast(T("ไม่เจอช่วงเงียบให้ตัด"));
   };
 
   const upd = (m) => setMedia((a) => a.map((x) => (x.id === m.id ? m : x)));
@@ -458,20 +486,22 @@ export default function ClipStudio({ start = "lib", onStat }) {
           )}
           {clips.length > 0 && (
             <div className="cu-smart">
-              <b>{T("✨ AI ช่วยตัด")}</b>
+              <b>{T("✨ AI ตัดคลิปอัตโนมัติ")}</b>
               {smart ? <span role="status">{smart}</span> : <>
+                <div className="cl-chips" role="group" aria-label={T("ความยาวคลิป")}><span className="cu-lb">{T("ความยาว")}</span>{[15, 30, 60].map((n) => <button key={n} type="button" className={alen === n ? "on" : ""} aria-pressed={alen === n} onClick={() => setAlen(n)}>{T("{a} วิ", { a: n })}</button>)}</div>
+                <button type="button" className="btn-ink cu-go" disabled={!hasVid} onClick={autoCut}>{T("✂️ ตัดคลิปให้เลย")}</button>
                 <div className="cl-chips">
-                  <button type="button" className="on" onClick={() => aiCut("all")} disabled={!music && !clips.some((c) => c.kind === "video")}>{T("ตัดให้เลย")}</button>
-                  <button type="button" onClick={() => aiCut("best")} disabled={!clips.some((c) => c.kind === "video")}>{T("หาช่วงเด็ดในวิดีโอ")}</button>
+                  <button type="button" onClick={talkCut} disabled={!hasVid}>{T("ตัดช่วงเงียบ (คลิปพูด)")}</button>
+                  <button type="button" onClick={() => aiCut("best")} disabled={!hasVid}>{T("หาช่วงเด็ดในวิดีโอ")}</button>
                   <button type="button" onClick={() => aiCut("beat")} disabled={!music}>{T("ตัดตามจังหวะเพลง")}</button>
                 </div>
-                <small>{!music && !clips.some((c) => c.kind === "video") ? T("ใส่วิดีโอหรือเพลงก่อน แล้ว AI จะช่วยตัดให้") : !music ? T("ใส่เพลงที่ “ระบบเสียง” ก่อน ถ้าอยากให้ตัดตามจังหวะ") : T("เลือกช่วงที่ภาพคม ไม่สั่น แสงพอดี และให้จุดตัดตรงจังหวะเพลง")}</small>
+                <small>{!hasVid ? T("เพิ่มวิดีโอก่อน แล้ว AI จะตัดให้") : music ? T("AI ดูวิดีโอทั้งหมด ตัดช่วงเบลอ สั่น มืด ออก เหลือช่วงเด็ด แล้วจบแต่ละช่วงตรงจังหวะเพลง") : T("AI ดูวิดีโอทั้งหมด ตัดช่วงเบลอ สั่น มืด ออก เหลือช่วงเด็ด ใส่เพลงที่ “ระบบเสียง” ก่อน ถ้าอยากให้ตัดตามจังหวะ")}</small>
               </>}
-              {back && !smart && <button type="button" className="btn-pill sm" onClick={() => { setP((x) => ({ ...x, clips: back })); setBack(null); }}>{T("↩ เลิกทำที่ AI ตัด")}</button>}
+              {back && !smart && <button type="button" className="btn-pill sm" onClick={() => { setP((x) => ({ ...x, clips: back[back.length - 1] })); setBack(back.length > 1 ? back.slice(0, -1) : null); }}>{T("↩ เลิกทำที่ AI ตัด")}{back.length > 1 ? " (" + back.length + ")" : ""}</button>}
             </div>
           )}
           <details className="cu-auto" open={!clips.length}>
-            <summary>{T("✨ ให้ AI เรียงคลิปให้")}</summary>
+            <summary>{T("✨ ให้ AI เรียงคลิปตามบท")}</summary>
             <textarea rows="4" value={p.script} onChange={(e) => setP((x) => ({ ...x, script: e.target.value }))} placeholder={T("พิมพ์บททีละบรรทัด 1 บรรทัด = 1 ช่วง\nเช้านี้ออกไปวิ่งที่ทะเล\nกลับมากินข้าวกับไข่")} aria-label={T("บทของคลิป")} />
             <div className="cl-chips" role="group" aria-label={T("แบบข้อความ")}>{LOOKS.map(([k, l]) => <button key={k} type="button" className={p.o.look === k ? "on" : ""} aria-pressed={p.o.look === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, look: k } }))}>{T(l)}</button>)}</div>
             <div className="cl-chips" role="group" aria-label={T("จัดวางรูป")}>{[...LAY_T, ["mix", "ผสมให้"]].map(([k, l]) => <button key={k} type="button" className={p.o.lay === k ? "on" : ""} aria-pressed={p.o.lay === k} onClick={() => setP((x) => ({ ...x, o: { ...x.o, lay: k } }))}>{T(l)}</button>)}</div>
@@ -511,11 +541,19 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   const [mine] = useState(stkList);
   const [sub, setSub] = useState(() => (o.subs || []).map((x) => x.t).join("\n"));
   const [note, setNote] = useState("");
+  // รูปเล็กของช่วงวิดีโอ = ภาพจริงตรงจุดเริ่มของช่วงนั้น
+  const [shots, setShots] = useState({}), shotUrls = useRef({});
+  const need = clips.filter((x) => x.kind === "video").map((x) => x.m + "@" + x.from).join();
+  useEffect(() => {
+    let dead = false; const t = setTimeout(async () => { for (const k of new Set(need.split(",").filter(Boolean))) { if (dead) return; if (shotUrls.current[k]) continue; const [id, from] = k.split("@"), m = map.get(id); if (!m) continue; try { const b = await frameAt(m, Math.min(+from + 0.15, Math.max(0, m.dur - 0.1))); if (dead) return; shotUrls.current[k] = URL.createObjectURL(b); setShots({ ...shotUrls.current }); } catch (e) { /* ใช้รูปปกของวิดีโอ */ } } }, 500);
+    return () => { dead = true; clearTimeout(t); };
+  }, [need]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { Object.values(shotUrls.current).forEach((u) => URL.revokeObjectURL(u)); shotUrls.current = {}; }, []);
   const mr = useRef(null), vEl = useRef(new Map()), box = useRef({}), drag = useRef(null), hitRef = useRef(null), stk = useRef(new Map());
   const cv = useRef(null), imgs = useRef(new Map()), vids = useRef(new Map()), ti = useRef(0), prev = useRef(null), ab = useRef(null), au = useRef(null), mus = useRef(null);
   const live = useRef({}); live.current = { clips, o, voices, sel, rec };
   const i = Math.min(cur, clips.length - 1), c = clips[i], len = total(clips);
-  const [W0, H0] = RATIOS[o.ratio], W = W0 / 2, H = H0 / 2;
+  const [W0, H0] = sizeOf(o.ratio), W = W0 / 2, H = H0 / 2;
   const set = (v) => { setClips((a) => a.map((x, n) => (n === i ? { ...x, ...v } : x))); setRes(null); };
   const opt = (k, v) => { setO(k, v); setRes(null); };
 
@@ -689,7 +727,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
   return (
     <>
       <div className="sm-strip cu-strip" data-lenis-prevent>
-        {clips.map((x, n) => <span key={x.id} className="cu-th"><button type="button" className={n === i ? "on" : ""} aria-label={T("ช่วงที่ {a}", { a: n + 1 })} onClick={() => { setPlay(false); setCur(n); setPick(""); setCell(0); }}><img src={url(map.get(x.m))} alt="" /><b>{r1(x.dur)}s</b></button><button type="button" className="cu-x" disabled={ex !== null} aria-label={T("เอาช่วงที่ {a} ออก", { a: n + 1 })} onClick={() => drop(n)}><i aria-hidden="true">✕</i></button></span>)}
+        {clips.map((x, n) => <span key={x.id} className="cu-th"><button type="button" className={n === i ? "on" : ""} aria-label={T("ช่วงที่ {a}", { a: n + 1 })} onClick={() => { setPlay(false); setCur(n); setPick(""); setCell(0); }}><img src={shots[x.m + "@" + x.from] || url(map.get(x.m))} alt="" /><b>{r1(x.dur)}s</b></button><button type="button" className="cu-x" disabled={ex !== null} aria-label={T("เอาช่วงที่ {a} ออก", { a: n + 1 })} onClick={() => drop(n)}><i aria-hidden="true">✕</i></button></span>)}
         <button type="button" className="add" onClick={onAdd} aria-label={T("เพิ่มรูป")}>＋</button>
       </div>
       <div className="sm-main">
@@ -697,6 +735,8 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
           <canvas ref={cv} width={W} height={H} className="cu-cv" style={{ aspectRatio: `${W} / ${H}` }} role="img" aria-label={T("ตัวอย่างคลิป")} onPointerDown={grab} onPointerMove={dragTo} onPointerUp={drop1} onPointerCancel={drop1} />
           {mUrl && <audio ref={au} src={mUrl} loop />}
           <div className="cu-play"><button type="button" className="btn-ink" disabled={ex !== null || !!rec} onClick={() => setPlay((v) => !v)}>{play ? T("❚❚ หยุด") : T("▶ เล่นดู")}</button><span translate="no">{fmt(t)} / {fmt(len)}</span></div>
+          <div className="cl-chips cu-size" role="group" aria-label={T("ขนาดคลิป")}>{[["9:16", "แนวตั้ง", 10, 17], ["16:9", "แนวนอน", 18, 10], ["1:1", "จัตุรัส", 14, 14]].map(([k, l, w, h]) => <button key={k} type="button" disabled={!!rec || ex !== null} className={o.ratio === k ? "on" : ""} aria-pressed={o.ratio === k} onClick={() => opt("ratio", k)}><i style={{ width: w, height: h }} aria-hidden="true" />{T(l)}</button>)}<button type="button" disabled={!!rec || ex !== null} className={!["9:16", "16:9", "1:1"].includes(o.ratio) ? "on" : ""} onClick={() => setTl("ratio")}>{T("ปรับเอง")}</button></div>
+          {map.get(c.m).w > 0 && (W0 > H0) !== (map.get(c.m).w > map.get(c.m).h) && !c.lay && <div className="cl-chips cu-size">{[["fill", "ครอปเต็มจอ"], ["all", "เห็นทั้งรูป"]].map(([k, l]) => <button key={k} type="button" className={o.fit === k ? "on" : ""} aria-pressed={o.fit === k} onClick={() => opt("fit", k)}>{T(l)}</button>)}</div>}
         </div>
         <div className="cu-side">
         <div className="cu-tb" role="toolbar" aria-label={T("เครื่องมือตัดต่อ")} data-lenis-prevent>
@@ -764,6 +804,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
             {allBtn(["adj"])}</fieldset>}
           {tl === "ratio" && <fieldset><legend>{T("ใช้กับทั้งคลิป")}</legend>
             <div className="cl-chips" role="group" aria-label={T("สัดส่วน")}>{Object.keys(RATIOS).map((k) => <button key={k} type="button" className={o.ratio === k ? "on" : ""} onClick={() => opt("ratio", k)}>{k}</button>)}</div>
+            <label>{T("ปรับความกว้างเอง")} {W0}×{H0}<input type="range" min="0.56" max="1.78" step="0.01" value={Math.round((W0 / H0) * 100) / 100} onChange={(e) => opt("ratio", "x" + (+e.target.value).toFixed(2))} /></label>
             <div className="cl-chips" role="group" aria-label={T("ความคมชัด")}><button type="button" className={o.small ? "on" : ""} onClick={() => opt("small", true)}>{T("720p เร็วกว่า")}</button><button type="button" className={!o.small ? "on" : ""} onClick={() => opt("small", false)}>{T("1080p ชัดกว่า")}</button></div>
           </fieldset>}
           {tl === "bg" && <fieldset><legend>{T("ใช้กับทั้งคลิป")}</legend>

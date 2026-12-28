@@ -1368,3 +1368,6 @@ html.modal-open { overflow: hidden; }
 /* สตูดิโอนิยาย */
 .lg .nv-st details { margin-top: 12px; } .lg .nv-st summary { cursor: pointer; min-height: 40px; display: list-item; } .lg .nv-how { margin: 4px 0 10px; padding-left: 22px; list-style: decimal; display: grid; gap: 4px; } .lg .chap small { font-size: 12px; opacity: .75; }
 .lg .nv-st { margin-bottom: 14px; } .lg .nv-st > p { margin: 4px 0 10px; }
+
+.cu-go { width: 100%; justify-content: center; } .cu-lb { align-self: center; font-size: 14px; } .cu-size { justify-content: center; } .cu-size button { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; } .cu-size i { border: 2px solid currentColor; border-radius: 3px; }
+.cu-size { flex-wrap: nowrap; gap: 5px; } .cu-size button { padding: 6px 9px; font-size: 13.5px; white-space: nowrap; }

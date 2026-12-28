@@ -92,3 +92,36 @@ export function timeSubs(ls, len, segs) {
   for (let i = 1; i < s2.length; i++) if (s2[i] <= s2[i - 1] + 0.3) s2[i] = Math.max(st[i][0], s2[i - 1] + 0.3);
   return ls.map((t, i) => ({ a: r(s2[i]), b: r(Math.min(len, i < ls.length - 1 ? s2[i + 1] : Math.max(st[i][1] + 0.4, s2[i] + 1))), t }));
 }
+
+// ยืดช่วงนี้ไปได้ถึงวินาทีไหน ก่อนภาพแย่ลงหรือเปลี่ยนฉาก
+function goodTo(r, from, d) { const w = r.a.filter((x) => x.t >= from - 0.01 && x.t < from + d), m = w.reduce((s, x) => s + x.s, 0) / (w.length || 1), b = r.a.find((x) => x.t >= from + d - 0.01 && (x.cut || x.s < m - 0.5)); return b ? Math.max(from + d, b.t - r.step * 0.5) : r.len; }
+// ตัดอัตโนมัติ: src = [{ m, c }] ตามลำดับ (c = ช่วงเดิม) → [{ m, from, dur, c, first }] ยาวรวมใกล้ len วินาที
+const SEG = [2.6, 1.8, 2.2, 1.6], r1 = (x) => Math.round(x * 10) / 10;
+export async function autoPlan(src, len, onP) {
+  const vs = src.filter((x) => x.m.kind === "video"), im = src.length - vs.length, imD = im ? Math.max(1.2, Math.min(2.2, (len * 0.6) / im)) : 0;
+  const room = Math.max(vs.length * 1.2, len - im * imD), all = vs.reduce((s, x) => s + x.m.dur, 0), avg = Math.max(1.2, Math.min(2.4, room / vs.length)), K = Math.max(vs.length, Math.round(room / avg)), got = new Map(); let bad = 0;
+  for (const [i, x] of vs.entries()) {
+    if (onP) onP(i + 1, vs.length);
+    const n = Math.max(1, Math.min(Math.floor(x.m.dur / avg) || 1, Math.round((K * x.m.dur) / all))), d = r1(Math.min(x.m.dur, avg));
+    try { const sc = await scan(x.m); got.set(x, best(sc, d, n).map((q) => ({ m: x.m, c: x.c, from: q.from, dur: d, s: q.s, ok: goodTo(sc, q.from, d) }))); } catch (e) { bad++; got.set(x, [{ m: x.m, c: x.c, from: (x.c && x.c.from) || 0, dur: d, s: 0 }]); }
+  }
+  // ยาวเกิน: เอาช่วงคะแนนต่ำสุดออก แต่ทุกวิดีโอเหลืออย่างน้อยหนึ่งช่วง
+  const sum = () => [...got.values()].flat().reduce((s, q) => s + q.dur, 0);
+  while (sum() > room + avg * 0.6) { let w = null; got.forEach((a) => { if (a.length > 1) a.forEach((q) => { if (!w || q.s < w[1].s) w = [a, q]; }); }); if (!w) break; w[0].splice(w[0].indexOf(w[1]), 1); }
+  got.forEach((a) => a.sort((p, q) => p.from - q.from));
+  const out = src.flatMap((x) => (got.has(x) ? got.get(x).map((q, i) => ({ ...q, first: !i })) : [{ m: x.m, c: x.c, from: 0, dur: r1(imD), first: true }]));
+  // ช่วงที่ต่อกันพอดีในวิดีโอเดียวกัน = ช็อตเดียว ไม่ต้องตัด
+  for (let i = out.length - 1; i > 0; i--) { const p = out[i - 1], q = out[i]; if (p.m === q.m && q.m.kind === "video" && q.from - p.from - p.dur < 0.15 && p.dur + q.dur <= 5) { p.dur = r1(q.from + q.dur - p.from); p.ok = q.ok; p.long = p.dur; out.splice(i, 1); } }
+  // สลับจังหวะสั้นยาวให้ไม่น่าเบื่อ แล้วยืดถ้ายังสั้นกว่าที่ขอ (ไม่ทับช่วงถัดไปของวิดีโอเดียวกัน)
+  const k0 = SEG.reduce((a, b) => a + b, 0) / 4, cap = (q, i) => { const nx = out.slice(i + 1).find((y) => y.m === q.m); return Math.min(nx ? nx.from : q.m.dur, q.ok || q.from + q.dur) - q.from; };
+  out.forEach((q, i) => { if (q.m.kind === "video") q.dur = r1(Math.max(0.8, Math.min(cap(q, i), q.long || (avg * SEG[i % 4]) / k0))); });
+  for (let n = 0; n < 6; n++) { const t = out.reduce((s, q) => s + q.dur, 0), can = out.filter((q, i) => q.m.kind === "video" && q.dur < Math.min(5, cap(q, i)) - 0.05); if (t >= len - 0.3 || !can.length) break; const add = (len - t) / can.length; can.forEach((q) => { q.dur = r1(Math.min(5, cap(q, out.indexOf(q)), q.dur + add)); }); }
+  return { out, bad };
+}
+// คลิปพูด: เก็บเฉพาะช่วงที่มีเสียงพูด ตัดช่วงเงียบออก · null = ไม่มีช่วงเงียบให้ตัด
+export async function talkPlan(m, from = 0, to = m.dur) {
+  const r = await speech(m.blob), out = [];
+  for (const [a, b] of r.at) { const p = Math.max(from, a - 0.12), q = Math.min(to, b + 0.22); if (q - p < 0.35) continue; const l = out[out.length - 1]; if (l && p - l[1] < 0.35) l[1] = q; else out.push([p, q]); }
+  const keep = out.reduce((s, [a, b]) => s + b - a, 0); if (!out.length || keep > (to - from) * 0.94) return null;
+  return out.map(([a, b]) => ({ from: r1(a), dur: Math.max(0.5, r1(Math.min(b, m.dur) - r1(a))) }));
+}
