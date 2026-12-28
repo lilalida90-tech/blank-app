@@ -24,11 +24,13 @@ import SlideMaker from "./SlideMaker.jsx";
 import Collage, { Pv } from "./Collage.jsx";
 import Cutout from "./Cutout.jsx";
 import GenClip from "./GenClip.jsx";
+import MyTpls from "./MyTpls.jsx";
+import { tplOf, defTpl, dress, tplSong } from "../lib/cuttpl.js";
 
 // ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
 const OPT = { look: "bold", lay: "", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
-const blank = () => ({ clips: [], o: { ...OPT }, script: "", mu: "", voices: [], pack: "", saved: "" });
-const rd = () => { try { const p = JSON.parse(localStorage.getItem(PROJ_KEY) || "{}"); return { clips: p.clips || [], o: { ...OPT, ...p.o }, script: p.script || "", mu: p.mu || "", voices: p.voices || [], pack: p.pack || "", saved: p.saved || "" }; } catch (e) { return blank(); } };
+const blank = () => ({ clips: [], o: { ...OPT }, script: "", mu: "", voices: [], pack: "", saved: "", tpl: "" });
+const rd = () => { try { const p = JSON.parse(localStorage.getItem(PROJ_KEY) || "{}"); return { clips: p.clips || [], o: { ...OPT, ...p.o }, script: p.script || "", mu: p.mu || "", voices: p.voices || [], pack: p.pack || "", saved: p.saved || "", tpl: p.tpl || "" }; } catch (e) { return blank(); } };
 const r1 = (x) => Math.round(x * 10) / 10;
 const fmt = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 const mkClip = (m, text = "", dur) => ({ id: uid(), m: m.id, kind: m.kind, dur: r1(m.kind === "video" ? Math.max(0.5, Math.min(dur || 4, m.dur || 4)) : dur || 2.5), from: 0, text, over: "", opos: "tr" });
@@ -167,6 +169,15 @@ export default function ClipStudio({ start = "lib", onStat }) {
     setQ2({ t: T("งานตัดนี้ยังไม่ได้บันทึก"), d: T("ถ้าไปต่อ งานที่ตัดค้างไว้ {a} ช่วงจะถูกแทนที่", { a: clips.length }), acts: [[T("📦 บันทึกก่อน"), async () => { if (pack) { if (await quickSave()) f(); } else setForm({ mode: "cut", then: f }); }, "btn-ink"], [T("แทนที่เลย"), f]] });
   };
   const openCut = async (n) => { setErr(""); setBack(null); made.current = null; const oldV = (p.voices || []).map((v) => v.id); const f = n.mu && n.pack ? await getFile(n.pack + ":music") : null; if (f) putFile("draft:music", f).catch(() => {}); else delFile("draft:music"); setMusicF(f || null); const nx = { ...blank(), ...n, mu: f ? n.mu : "" }; if (nx.pack) nx.saved = nx.saved === "" ? sigOf(nx) : nx.saved; setP(nx); dropVoices(oldV, nx.voices); setUndo(null); setView("cut"); };
+  // ---------- แม่แบบของฉัน ----------
+  const fresh = async (cs, extra = {}) => { const t = defTpl(), f = await tplSong(t); await openCut({ clips: cs.map((c) => dress(t, c)), ...(t ? { o: { ...OPT, ...t.o, ...(f ? { mst: t.song.mst } : {}) }, tpl: t.id } : {}), ...extra }); if (f) setMusic(f); if (t) toast(T("ใส่แม่แบบ “{a}” ให้แล้ว", { a: t.name })); if (t && t.song && !f) setErr(T("ไม่เจอเพลงของแม่แบบ “{a}” ในเครื่องนี้ เพิ่มที่ปุ่มแผ่นเสียงได้", { a: t.song.name })); };
+  const wear = async (t, cs) => {
+    const f = music ? null : await tplSong(t); setP((x) => ({ ...x, clips: cs.map((c, i) => { const y = dress(t, c); return i === cs.length - 1 && t.end && !y.text && cs === x.clips ? { ...y, text: t.end } : y; }), o: { ...x.o, ...t.o, ...(f ? { mst: t.song.mst } : {}) }, tpl: t.id })); if (f) setMusic(f);
+    toast(T("ใส่แม่แบบ “{a}” ให้แล้ว", { a: t.name })); if (t.song && !f && !music) setErr(T("ไม่เจอเพลงของแม่แบบ “{a}” ในเครื่องนี้ เพิ่มที่ปุ่มแผ่นเสียงได้", { a: t.song.name }));
+  };
+  // ใช้กับคลิปที่กำลังแต่ง · เลิกใช้ = กลับไปเหมือนก่อนใส่
+  const preT = useRef(null);
+  const useTpl = (t) => { if (!t) { const b = preT.current; setP((x) => (b && b.ids === x.clips.map((c) => c.id).join() ? { ...x, clips: x.clips.map((c, i) => ({ ...c, fl: b.clips[i].fl, fx: b.clips[i].fx, adj: b.clips[i].adj, text: b.clips[i].text })), o: b.o, tpl: "-" } : { ...x, tpl: "-" })); preT.current = null; return; } preT.current = { clips: p.clips, o: p.o, ids: p.clips.map((c) => c.id).join() }; wear(t, p.clips); };
   const contPack = (x) => {
     if (p.pack === x.id && p.clips.length) { setView("cut"); return; } // แต่งชุดนี้ค้างอยู่แล้ว
     const here = packIds(x).filter((i) => map.has(i));
@@ -347,7 +358,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
         }
       }
       if (out.some((c) => c.kind === "video")) { out = (await cutBest(out)).out; setSmart(""); }
-      setClips(out); setSel([]); setView("cut");
+      if (!clips.length && !p.tpl && defTpl()) await wear(defTpl(), out); else setClips(out.map((x) => dress(tplOf(p.tpl), x))); setSel([]); setView("cut");
       toast(unsure ? T("เรียงให้แล้ว มี {a} ช่วงที่เลือกรูปแบบเดา กดเปลี่ยนรูปได้", { a: unsure }) : T("เรียงคลิปให้แล้ว แก้ต่อได้เลย"));
     } catch (e) { setErr(T("เรียงคลิปไม่สำเร็จ ลองอีกครั้ง")); }
     setBusy("");
@@ -355,8 +366,8 @@ export default function ClipStudio({ start = "lib", onStat }) {
 
   const toCut = () => {
     const a = sel.map((id) => map.get(id)).filter(Boolean).map((m) => mkClip(m)), lk = packOf(link);
-    if (lk && !lk.pack.proj) { guard(() => { setSel([]); setLink(""); openCut({ clips: a, pack: lk.id, saved: "-" }); }); return; } // ชุดรูปล้วน → เริ่มงานตัดของชุดนั้น
-    setLink(""); setClips((c) => [...c, ...a]); setSel([]); setWant(""); setView("cut"); };
+    if (lk && !lk.pack.proj) { guard(() => { setSel([]); setLink(""); fresh(a, { pack: lk.id, saved: "-" }); }); return; } // ชุดรูปล้วน → เริ่มงานตัดของชุดนั้น
+    setLink(""); if (!clips.length && !p.tpl && defTpl()) wear(defTpl(), a); else setClips((c) => [...c, ...a.map((x) => dress(tplOf(p.tpl), x))]); setSel([]); setWant(""); setView("cut"); };
   // ส่งรูปที่เลือกไปเครื่องมืออื่น
   const send = (k, ids = sel) => {
     if (k === "cut") { toCut(); return; }
@@ -427,7 +438,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
       {err && <p className="cps-err" role="alert">{err}</p>}
 
       {feed.gen && <div hidden={view !== "gen"}><GenClip {...{ media, map, url, bring, busy, p, clips, setClips, setO: (k, v) => setP((x) => ({ ...x, o: { ...x.o, [k]: v } })), music, setMusic, voices, guard, sig, onMade, setErr }} onKeep={pack ? null : () => setForm({ mode: "cut" })} onEdit={() => go("cut")}
-        apply={(out, o) => { const oldV = (p.voices || []).map((v) => v.id); made.current = null; setBack(null); setUndo(null); setP((x) => ({ ...x, clips: out, o: { ...x.o, ...o }, script: "", voices: [], pack: "", saved: "" })); dropVoices(oldV, []); }} /></div>}
+        apply={(out, o, f, tpl) => { const oldV = (p.voices || []).map((v) => v.id); made.current = null; setBack(null); setUndo(null); setP((x) => ({ ...x, clips: out, o: { ...x.o, ...o }, script: "", voices: [], pack: "", saved: "", tpl: tpl || "-" })); dropVoices(oldV, []); if (f) setMusic(f); }} /></div>}
       {view === "sets" && <PackList {...{ map, url, act }} />}
 
       {view === "lib" && (
@@ -487,7 +498,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
               <span>{pack ? <>📦 <b translate="no">{pack.text}</b> · {dirty ? T("มีที่ยังไม่บันทึก") : T("บันทึกแล้ว")}</> : T("งานนี้ยังไม่อยู่ในชุด")}</span>
               {pack ? <button type="button" className={dirty ? "btn-ink" : "btn-pill sm"} disabled={!dirty} onClick={quickSave}>{T("💾 บันทึก")}</button> : <button type="button" className="btn-ink" onClick={() => setForm({ mode: "cut" })}>{T("📦 บันทึกเป็นชุด")}</button>}
               {pack && <button type="button" className="btn-pill sm" onClick={() => setForm({ mode: "cut" })}>{T("บันทึกเป็นชุดใหม่")}</button>}
-              <button type="button" className="btn-pill sm" onClick={() => guard(() => openCut({}))}>{T("＋ เริ่มคลิปใหม่")}</button>
+              <button type="button" className="btn-pill sm" onClick={() => guard(() => fresh([]))}>{T("＋ เริ่มคลิปใหม่")}</button>
             </div>
           )}
           {clips.length > 0 && (
@@ -506,6 +517,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
               {back && !smart && <button type="button" className="btn-pill sm" onClick={() => { setP((x) => ({ ...x, clips: back[back.length - 1] })); setBack(back.length > 1 ? back.slice(0, -1) : null); }}>{T("↩ เลิกทำที่ AI ตัด")}{back.length > 1 ? " (" + back.length + ")" : ""}</button>}
             </div>
           )}
+          <MyTpls cur={p.tpl} setErr={setErr} useLabel={T("ใช้กับคลิปนี้")} onUse={clips.length ? useTpl : null} snap={clips.length ? () => { const c = clips.find((x) => x.lay !== "wall" && x.fx !== "punch") || clips[clips.length - 1]; return { o: p.o, clip: c, song: music, mst: p.o.mst, style: clips[0].lay === "wall" ? "wall" : "cut", end: "" }; } : null} />
           <details className="cu-auto" open={!clips.length}>
             <summary>{T("✨ ให้ AI เรียงคลิปตามบท")}</summary>
             <textarea rows="4" value={p.script} onChange={(e) => setP((x) => ({ ...x, script: e.target.value }))} placeholder={T("พิมพ์บททีละบรรทัด 1 บรรทัด = 1 ช่วง\nเช้านี้ออกไปวิ่งที่ทะเล\nกลับมากินข้าวกับไข่")} aria-label={T("บทของคลิป")} />
