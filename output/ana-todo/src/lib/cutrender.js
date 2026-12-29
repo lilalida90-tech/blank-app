@@ -60,6 +60,7 @@ function subtitle(g, W, H, text) {
 export const FILTERS = [["", "ไม่ใส่", "", 0], ["nature", "ธรรมชาติ", "saturate(1.2) contrast(1.06)", 0], ["sun", "แดดอุ่น", "saturate(1.12) brightness(1.04)", 0.5], ["forest", "ป่าลึก", "saturate(.92) contrast(1.14) brightness(.94)", -0.2], ["mist", "เช้าหมอก", "contrast(.86) brightness(1.1) saturate(.82)", -0.15], ["sea", "ทะเลเย็น", "saturate(1.1) contrast(1.03)", -0.5], ["soft", "ละมุน", "brightness(1.07) saturate(.9) contrast(.93)", 0.2], ["film", "ฟิล์มเก่า", "sepia(.3) contrast(.94) saturate(.9)", 0.25], ["mono", "ขาวดำ", "grayscale(1) contrast(1.12)", 0]];
 export const EFFECTS = [["", "ไม่ใส่"], ["grain", "เกรนฟิล์ม"], ["leak", "แสงรั่ว"], ["firefly", "หิ่งห้อย"], ["snow", "หิมะ"], ["rain", "ฝน"], ["bokeh", "แสงโบเก้"], ["dark", "ขอบมืด"], ["shake", "กล้องสั่น"], ["pulse", "ซูมเต้น"], ["punch", "ซูมกระแทก"]];
 export const TRANS = [["", "ตัดเลย"], ["fade", "ค่อย ๆ จาง"], ["slide", "เลื่อน"], ["flash", "แฟลชขาว"], ["zoom", "ซูมเข้า"]];
+export const trOf = (c, o) => (c.cut ? "" : c.tr ?? o.tr ?? (o.fade ? "fade" : ""));
 const ADJ0 = { b: 0, c: 0, s: 0, w: 0 };
 const cssOf = (c) => { const f = FILTERS.find((x) => x[0] === (c.fl || "")) || FILTERS[0], a = { ...ADJ0, ...c.adj }; return [f[2], a.b ? `brightness(${1 + a.b / 100})` : "", a.c ? `contrast(${1 + a.c / 100})` : "", a.s ? `saturate(${1 + a.s / 100})` : ""].filter(Boolean).join(" "); };
 const warmOf = (c) => ((FILTERS.find((x) => x[0] === (c.fl || "")) || FILTERS[0])[3] || 0) + ((c.adj && c.adj.w) || 0) / 60;
@@ -143,7 +144,7 @@ function stripLay(g, W, H, s, c, l, zoom, still) {
 // prev = ภาพสุดท้ายของช่วงก่อน · still = ตอนหยุดดู ไม่ต้องรอเอฟเฟกต์เข้า · sel = ชิ้นที่จับอยู่ · คืนกรอบของแต่ละชิ้น
 export function drawFrame(g, W, H, { srcs, over, c, l, o, prev, still, pic, gt = 0, sel }) {
   g.globalAlpha = 1; g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  const tr = c.cut ? "" : o.tr ?? (o.fade ? "fade" : ""), f = tr && prev && l < FADE ? l / FADE : 1, src = srcs[0], box = {};
+  const tr = trOf(c, o), FD = Math.min(FADE, c.dur * 0.6), f = tr && prev && l < FD ? l / FD : 1, src = srcs[0], box = {};
   if (f < 1 && tr !== "flash") { if (tr === "slide") g.drawImage(prev, -W * ease(f), 0, W, H); else g.drawImage(prev, 0, 0, W, H); }
   const zoom = o.move ? 1 + 0.08 * (l / c.dur) : 1;
   g.save();

@@ -25,7 +25,8 @@ import Collage, { Pv } from "./Collage.jsx";
 import Cutout from "./Cutout.jsx";
 import GenClip from "./GenClip.jsx";
 import MyTpls from "./MyTpls.jsx";
-import { tplOf, defTpl, dress, tplSong } from "../lib/cuttpl.js";
+import { tplOf, defTpl, dress, tplSong, follow, shots as tplShots, shotsOf, lookOf } from "../lib/cuttpl.js";
+import { recap } from "../lib/genplan.js";
 
 // ตัดต่อคลิป: คลังรูปในเครื่อง → AI จัดหมวด/หารูป → เรียงเป็นคลิป → บันทึก หรือส่งต่อ CapCut
 const OPT = { look: "bold", lay: "", ratio: "9:16", fit: "fill", cap: "low", move: true, fade: true, sound: 1, music: 0.5, small: true };
@@ -239,6 +240,17 @@ export default function ClipStudio({ start = "lib", onStat }) {
   const hasVid = p.clips.some((c) => c.kind === "video" && map.has(c.m));
   const seg = (c, m, q, first) => ({ ...c, id: first ? c.id : uid(), m: m.id, kind: m.kind, from: q.from, dur: q.dur, ...(first ? {} : { text: "", sub: "", tp: undefined, over: "", items: undefined }) });
   const doneCut = (old, out, msg) => { setBack((b) => [...(b || []).slice(-9), old]); setP((x) => ({ ...x, clips: out })); toast(msg); };
+  // ตัดตามแม่แบบที่ใช้กับคลิปนี้ (จังหวะ เปลี่ยนช่วง เอฟเฟกต์ โทน)
+  const tNow = tplOf(p.tpl), canT = tNow && (tNow.style === "wall" || tplShots(tNow).length > 0);
+  const tplCut = async () => {
+    setErr(""); const old = clips, ms = [...new Set(old.map((c) => map.get(c.m)))], ls = old.map((c) => [c.text, c.sub].filter(Boolean).join("|")).filter(Boolean); setSmart(T("กำลังตัดตามแม่แบบ…"));
+    try {
+      let out; if (tNow.style === "wall") { const b = music ? await beats(music).catch(() => null) : null, st = p.o.mst || 0; out = recap(ms, { notes: {}, len: 0, T: b && b.T, ph: b ? ((b.at[0] - st) % b.T + b.T) % b.T : 0, lines: ls.length ? ls.slice(0, 2) : tNow.end ? [tNow.end] : [] }).map((q) => ({ ...q, cut: true, ...(q.ex ? { lay: "wall" } : {}) })); }
+      else out = (await follow(tNow, ms, { lines: ls, onP: (a, b) => setSmart(T("AI กำลังดูวิดีโอ {a}/{b}", { a, b })) })).out;
+      out = out.map(({ m, ...q }) => ({ ...mkClip(m, q.text || "", q.dur), ...q, from: m.kind === "video" ? q.from || 0 : 0 })); doneCut(old, out, T("ทำตามแม่แบบ “{a}” {b} ช็อต {c} วินาที", { a: tNow.name, b: out.length, c: Math.round(total(out)) }));
+    } catch (e) { setErr(T("AI ตัดไม่สำเร็จ วิดีโอหรือเพลงนี้เปิดไม่ได้ในเบราว์เซอร์นี้")); }
+    setSmart("");
+  };
   const autoCut = async () => {
     setErr(""); const old = clips, seen = new Set(), src = [];
     old.forEach((c) => { const m = map.get(c.m); if (m.kind === "video" && seen.has(m.id)) return; seen.add(m.id); src.push({ m, c }); });
@@ -508,7 +520,8 @@ export default function ClipStudio({ start = "lib", onStat }) {
               <b>{T("✨ AI ตัดคลิปอัตโนมัติ")}</b>
               {smart ? <span role="status">{smart}</span> : <>
                 <div className="cl-chips" role="group" aria-label={T("ความยาวคลิป")}><span className="cu-lb">{T("ความยาว")}</span>{[15, 30, 60].map((n) => <button key={n} type="button" className={alen === n ? "on" : ""} aria-pressed={alen === n} onClick={() => setAlen(n)}>{T("{a} วิ", { a: n })}</button>)}</div>
-                <button type="button" className="btn-ink cu-go" disabled={!hasVid} onClick={autoCut}>{T("✂️ ตัดคลิปให้เลย")}</button>
+                {canT && <button type="button" className="btn-ink cu-go cu-tpl" onClick={tplCut}>{T("⭐ ตัดตามแม่แบบ “{a}”", { a: tNow.name })}</button>}
+                <button type="button" className={(canT ? "btn-pill" : "btn-ink") + " cu-go"} disabled={!hasVid} onClick={autoCut}>{T("✂️ ตัดคลิปให้เลย")}</button>
                 <div className="cl-chips">
                   <button type="button" onClick={tidyCut} disabled={clips.length < 4}>{T("คัดช็อตที่ไม่จำเป็นออก")}</button>
                   <button type="button" onClick={talkCut} disabled={!hasVid}>{T("ตัดช่วงเงียบ (คลิปพูด)")}</button>
@@ -520,7 +533,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
               {back && !smart && <button type="button" className="btn-pill sm" onClick={() => { setP((x) => ({ ...x, clips: back[back.length - 1] })); setBack(back.length > 1 ? back.slice(0, -1) : null); }}>{T("↩ เลิกทำที่ AI ตัด")}{back.length > 1 ? " (" + back.length + ")" : ""}</button>}
             </div>
           )}
-          <MyTpls cur={p.tpl} setErr={setErr} useLabel={T("ใช้กับคลิปนี้")} onUse={clips.length ? useTpl : null} snap={clips.length ? () => { const c = clips.find((x) => x.lay !== "wall" && x.fx !== "punch") || clips[clips.length - 1]; return { o: p.o, clip: c, song: music, mst: p.o.mst, style: clips[0].lay === "wall" ? "wall" : "cut", end: "" }; } : null} />
+          <MyTpls cur={p.tpl} setErr={setErr} useLabel={T("ใช้กับคลิปนี้")} onUse={clips.length ? useTpl : null} snap={clips.length ? () => { const c = lookOf(clips), sh = clips[0].lay === "wall" ? null : shotsOf(clips, p.o); return { o: p.o, clip: c, song: music, mst: p.o.mst, style: clips[0].lay === "wall" ? "wall" : sh ? "rhythm" : "cut", sh, end: "" }; } : null} onSaved={(t) => { if (clips.length) setP((x) => ({ ...x, tpl: t.id })); }} />
           <details className="cu-auto" open={!clips.length}>
             <summary>{T("✨ ให้ AI เรียงคลิปตามบท")}</summary>
             <textarea rows="4" value={p.script} onChange={(e) => setP((x) => ({ ...x, script: e.target.value }))} placeholder={T("พิมพ์บททีละบรรทัด 1 บรรทัด = 1 ช่วง\nเช้านี้ออกไปวิ่งที่ทะเล\nกลับมากินข้าวกับไข่")} aria-label={T("บทของคลิป")} />
@@ -799,7 +812,7 @@ function Cutter({ clips, setClips, map, media, url, o, setO, sendMedia, setErr, 
           {tl === "fx" && <><fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
             <div className="cl-chips" role="group" aria-label={T("เอฟเฟกต์")}>{EFFECTS.map(([k, l]) => <button key={k} type="button" className={(c.fx || "") === k ? "on" : ""} aria-pressed={(c.fx || "") === k} onClick={() => set({ fx: k })}>{T(l)}</button>)}</div>
             {allBtn(["fx"])}</fieldset>
-            <fieldset><legend>{T("ตอนเปลี่ยนช่วง")}</legend><div className="cl-chips" role="group" aria-label={T("ตอนเปลี่ยนช่วง")}>{TRANS.map(([k, l]) => { const on = (o.tr ?? (o.fade ? "fade" : "")) === k; return <button key={k} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => opt("tr", k)}>{T(l)}</button>; })}</div></fieldset></>}
+            <fieldset><legend>{T("ตอนเปลี่ยนช่วง")}</legend><div className="cl-chips" role="group" aria-label={T("ตอนเปลี่ยนช่วง")}>{TRANS.map(([k, l]) => { const on = (o.tr ?? (o.fade ? "fade" : "")) === k; return <button key={k} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => { opt("tr", k); setClips((a) => a.map((x) => (x.tr !== undefined ? { ...x, tr: undefined } : x))); }}>{T(l)}</button>; })}</div></fieldset></>}
           {tl === "over" && <fieldset><legend>{T("ช่วงที่ {a}", { a: i + 1 })}</legend>
             <div className="cl-chips"><button type="button" className={pick === "over" ? "on" : ""} onClick={() => setPick(pick === "over" ? "" : "over")}>{T("＋ ซ้อนรูปหรือมีม")}</button>
               <a className="cu-a" href={pinUrl((c.text ? c.text.slice(0, 40) + " " : "") + "มีม")} target="_blank" rel="noopener noreferrer">📌 {T("หามีมให้ช่วงนี้")}</a>
