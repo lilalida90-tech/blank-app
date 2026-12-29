@@ -59,8 +59,8 @@ export function recap(ms, { notes, len, T, ph = 0, lines }) {
 
 // ---------- ส่งให้ Claude ช่วยคิด: รูปตารางภาพ + คำสั่ง (ผู้ใช้เป็นคนส่งเอง) ----------
 const LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", keys = (list) => list.map((a) => a[0]).join(", ");
-export async function makeSheet(ms, onP) {
-  const per = Math.max(2, Math.min(9, Math.floor(54 / ms.length))), cellsOf = []; for (const [i, m] of ms.entries()) { const n = m.kind === "video" ? Math.max(2, Math.min(per, Math.ceil(m.dur / 1.5))) : 1; for (let k = 0; k < n; k++) cellsOf.push([i, m, m.kind === "video" ? Math.round(((k + 0.5) * m.dur * 10) / n) / 10 : 0]); }
+export async function makeSheet(ms, onP, max = 9) {
+  const per = Math.max(2, Math.min(max, Math.floor(54 / ms.length))), cellsOf = []; for (const [i, m] of ms.entries()) { const n = m.kind === "video" ? Math.max(2, Math.min(per, Math.ceil(m.dur / 1.5))) : 1; for (let k = 0; k < n; k++) cellsOf.push([i, m, m.kind === "video" ? Math.round(((k + 0.5) * m.dur * 10) / n) / 10 : 0]); }
   const C = 6, w = 210, h = 290, c = document.createElement("canvas"); c.width = C * w; c.height = Math.ceil(cellsOf.length / C) * h; const g = c.getContext("2d"); g.fillStyle = "#111"; g.fillRect(0, 0, c.width, c.height); g.font = "700 24px sans-serif"; g.textBaseline = "top";
   for (const [n, [i, m, t]] of cellsOf.entries()) {
     if (onP) onP(n + 1, cellsOf.length); let im = null; try { im = await loadImage(m.kind === "video" ? await frameAt(m, t) : m.thumb); } catch (e) { try { im = await loadImage(m.thumb); } catch (x) { im = null; } }
@@ -69,12 +69,12 @@ export async function makeSheet(ms, onP) {
   }
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("sheet"))), "image/jpeg", 0.85));
 }
-export function makePrompt(ms, { ask, notes, lines, music }) {
+export function makePrompt(ms, { ask, notes, lines, music, tpl, sh = [], ref }) {
   return `ช่วยวางแผนตัดคลิปสั้นให้หน่อย รูปที่แนบคือตารางภาพจากไฟล์ของฉัน ป้ายบอกชื่อไฟล์และวินาที
 
 ไฟล์:
 ${ms.map((m, i) => `${LET[i]} = ${m.kind === "video" ? "วิดีโอยาว " + Math.round(m.dur * 10) / 10 + " วินาที" : "รูปนิ่ง"}${notes[m.id] ? " (ใช้ตอน: " + notes[m.id] + ")" : ""}`).join("\n")}
-
+${tpl ? "\nแม่แบบที่อยากได้ (ชื่อ " + tpl + ")" + (ref ? ": รูปที่ 2 คือตารางภาพจากคลิปตัวอย่าง ช่วยเลียนแบบลำดับการเล่า ชนิดภาพ และการวางข้อความ" : "") + (sh.length ? "\nจังหวะช็อตของแม่แบบเป็นวินาที ให้ใช้ความยาวใกล้เคียงตามนี้: " + sh.map((x) => x.d).join(", ") : "") + "\n" : ""}
 อยากได้: ${ask || "คลิปสั้นที่ดูจบ เปิดมาน่าสนใจ"}
 ${lines ? "ข้อความที่อยากใส่บนคลิป:\n" + lines + "\n" : "ช่วยคิดข้อความสั้น ๆ บนคลิปเป็นภาษาไทยธรรมชาติ ใส่เฉพาะช็อตที่จำเป็น\n"}${music ? "มีเพลงประกอบแล้ว\n" : ""}
 ตอบเป็น JSON อย่างเดียวตามแบบนี้:

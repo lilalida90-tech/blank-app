@@ -10,7 +10,8 @@ import { stkImage } from "../lib/myassets.js";
 import { SoundPanel } from "./CutAudio.jsx";
 import { recap } from "../lib/genplan.js";
 import MyTpls from "./MyTpls.jsx";
-import { tplOf, defTpl, dress, tplSong, byRhythm } from "../lib/cuttpl.js";
+import { tplOf, defTpl, dress, tplSong, follow, shots as tplShots, shotsOf, lookOf } from "../lib/cuttpl.js";
+import { getFile } from "../lib/packs.js";
 
 const pull = async (map, id) => { const th = id.endsWith("~"), m = map.get(th ? id.slice(0, -1) : id); return m ? loadImage(th || m.kind === "video" ? m.thumb : m.blob) : null; };
 
@@ -43,15 +44,15 @@ export default function GenClip({ media, map, url, bring, busy, p, clips, setCli
   const ms = ids.map((i) => map.get(i)).filter(Boolean), vids = ms.filter((m) => m.kind === "video"), pics = ms.filter((m) => m.kind === "image");
   const put = (l) => { setCl(null); setIds((a) => [...new Set([...a, ...l])].slice(0, 60)); };
   const take = async (e) => { const fl = [...(e.target.files || [])]; e.target.value = ""; if (fl.length) put((await bring(fl)).map((m) => m.id)); };
-  const un = understand(ask), [style, setStyle] = useState(() => (defTpl() || {}).style || "cut"), wall = style === "wall" || un.wall;
+  const un = understand(ask), [style, setStyle] = useState(() => { const t = defTpl(); return !t ? "cut" : t.style !== "wall" && tplShots(t).length ? "rhythm" : t.style; }), wall = style === "wall" || un.wall;
   // แทนที่งานตัดเดิม (ถ้ายังไม่บันทึกจะถามก่อน ยกเว้นงานที่เพิ่งเจนจากหน้านี้เอง)
   const safe = (f) => { if (gen.current && gen.current === cs) f(); else guard(f); };
   const cs = JSON.stringify(p.clips), mark = useRef(false); useEffect(() => { if (mark.current) { mark.current = false; gen.current = cs; } }, [cs]);
   const finish = (out, o, notesOut, f) => { mark.current = true; tries.current = {}; setMark2([]); apply(out, o, f, tid); setInfo(notesOut); setWork(""); setStep(2); };
 
   const tp = tplOf(tid);
-  useEffect(() => { if (style === "rhythm" && !(tp && tp.rh)) setStyle("cut"); }, [tp, style]);
-  const pickT = (t) => { setCl(null); const was = tp; setTid(t ? t.id : ""); own.current = false; setStyle(t ? t.style : "cut"); setAsk((a) => (!a || (was && a === was.ask) ? (t ? t.ask : "") : a)); };
+  const pat = tplShots(tp); useEffect(() => { if (style === "rhythm" && !pat.length) setStyle("cut"); }, [tp, style]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickT = (t) => { setCl(null); const was = tp; setTid(t ? t.id : ""); own.current = false; setStyle(!t ? "cut" : t.style !== "wall" && tplShots(t).length ? "rhythm" : t.style); setAsk((a) => (!a || (was && a === was.ask) ? (t ? t.ask : "") : a)); };
   // ตั้งแม่แบบอัตโนมัติใหม่ระหว่างที่หน้านี้เปิดอยู่: ใช้ให้เลยถ้ายังไม่ได้เริ่มกรอก
   const dId = (defTpl() || {}).id || "", dWas = useRef(dId); useEffect(() => { if (dWas.current === dId) return; dWas.current = dId; if (dId && !tid && !ask) pickT(defTpl()); }, [dId]); // eslint-disable-line react-hooks/exhaustive-deps
   // ใส่หน้าตาของแม่แบบ (คำสั่งที่พิมพ์ใหม่ชนะแม่แบบ)
@@ -72,8 +73,14 @@ export default function GenClip({ media, map, url, bring, busy, p, clips, setCli
         finish(...withT(r.map((q) => ({ ...shot(q.m, q), cut: true, ...(q.ex ? { lay: "wall", ex: q.ex } : {}) })), { ...(un.ratio ? { ratio: un.ratio } : {}), ...(st.look ? { look: st.look } : {}), cap: "mid", subs: [], mst }, say), say, tf); return;
       }
       let shots = [];
-      const rhy = style === "rhythm" && tp && tp.rh;
-      if (rhy) { shots = (await byRhythm(ms, tp.rh, (a, b) => setWork(T("AI กำลังดูวิดีโอ {a}/{b}", { a, b })))).map((q) => ({ ...shot(q.m, q), ...(q.dur < 0.6 ? { cut: true } : {}) })); if (ms.length < tp.rh.length / 3) warn(T("ตัวอย่างมี {a} ช็อต แต่ใส่มา {b} ไฟล์ เลยมีภาพซ้ำ", { a: tp.rh.length, b: ms.length })); }
+      const rhy = style === "rhythm" && pat.length > 0, ownLen = un.len && un.len !== understand(tp ? tp.ask : "").len ? un.len : 0, ls0 = lines.split("\n").map((x) => x.trim()).filter(Boolean);
+      if (rhy) {
+        const r = await follow(tp, ms, { len: ownLen, lines: ls0, onP: (a, b) => setWork(T("AI กำลังดูวิดีโอ {a}/{b}", { a, b })) }), base = understand(tp.ask).set, typed = (k) => st[k] && st[k] !== base[k];
+        const out = r.out.map((q) => { const { m, from, dur, ...look } = q; return { ...shot(m, q), ...look, ...(typed("fl") ? { fl: st.fl, adj: undefined } : {}), ...(typed("fx") ? { fx: st.fx } : {}), ...(typed("tr") && dur >= 0.6 ? { tr: st.tr } : {}) }; });
+        const nT = (k) => out.filter((c) => c.tr === k).length; say.push("✓ " + [T("ทำตามแม่แบบ “{a}” {b} ช็อต {c} วินาที", { a: tp.name, b: out.length, c: Math.round(total(out)) }), nT("flash") && T("แฟลชขาว {a} จุด", { a: nT("flash") }), nT("fade") && T("ค่อย ๆ จาง {a} จุด", { a: nT("fade") }), out.some((c) => c.fx === "punch") && T("ซูมกระแทก {a} จุด", { a: out.filter((c) => c.fx === "punch").length })].filter(Boolean).join(" · "));
+        if (ms.length < out.length / 3) warn(T("แม่แบบมี {a} ช็อต แต่ใส่มา {b} ไฟล์ เลยมีภาพซ้ำ", { a: out.length, b: ms.length })); if (r.left) warn(T("ข้อความยาวกว่าจำนวนช็อต เหลือ {a} บรรทัดที่ยังไม่ได้ใส่", { a: r.left }));
+        const o2 = { ...tp.o, ...(un.ratio ? { ratio: un.ratio } : {}), ...(typed("look") ? { look: st.look } : {}), subs: [], mst }; delete o2.tr; finish(out, o2, say, tf); return;
+      }
       else if (vids.length) {
         if (un.talk) {
           for (const [i, m] of vids.entries()) { setWork(T("AI กำลังฟังเสียงพูด {a}/{b}", { a: i + 1, b: vids.length })); let q = null; try { q = await talkPlan(m); } catch (e) { warn(T("วิดีโอที่ {a} ไม่มีเสียง เลยใช้ทั้งคลิป", { a: i + 1 })); } shots.push(...(q || [{ from: 0, dur: r1(m.dur - 0.05) }]).map((x) => shot(m, x))); }
@@ -84,19 +91,19 @@ export default function GenClip({ media, map, url, bring, busy, p, clips, setCli
         }
       }
       if (!alive.current) return; setWork(T("กำลังเรียงช็อต…"));
-      let out = rhy ? shots : weave(shots, pics.map((m) => ({ q: shot(m, { dur: picD }), at: placeOf(notes[m.id]) })));
-      if (music && un.beat && !un.talk && !rhy) { setWork(T("AI กำลังฟังจังหวะเพลง…")); const b = await beats(music).catch(() => null); if (b) out = toBeat(out, b, (c) => { const m = map.get(c.m); return m.kind === "video" ? Math.max(0.5, m.dur - c.from) : 10; }, mst); else warn(T("เพลงนี้จับจังหวะไม่ชัด เลยไม่ได้ตัดตามจังหวะ")); }
+      let out = weave(shots, pics.map((m) => ({ q: shot(m, { dur: picD }), at: placeOf(notes[m.id]) })));
+      if (music && un.beat && !un.talk) { setWork(T("AI กำลังฟังจังหวะเพลง…")); const b = await beats(music).catch(() => null); if (b) out = toBeat(out, b, (c) => { const m = map.get(c.m); return m.kind === "video" ? Math.max(0.5, m.dur - c.from) : 10; }, mst); else warn(T("เพลงนี้จับจังหวะไม่ชัด เลยไม่ได้ตัดตามจังหวะ")); }
       out = out.map((c) => ({ ...c, fl: st.fl || "", fx: st.fx || "" }));
       const ls = lines.split("\n").map((x) => x.trim()).filter(Boolean); if (ls.length) { const s = spread(out, ls); out = s.out; if (s.left) warn(T("ข้อความยาวกว่าจำนวนช็อต เหลือ {a} บรรทัดที่ยังไม่ได้ใส่", { a: s.left })); }
-      if (!rhy && un.len !== 0 && total(out) > len * 1.2) { const all = out, r = await slim(out, len, true); if (r.out.length) { out = r.keep; order.current = all.map((c) => c.id); kept = r.out; warn(T("ไฟล์เยอะเกินความยาว AI คัดออก {a} ช็อตให้พอดีราว {b} วินาที เอากลับได้ด้านล่าง", { a: r.out.length, b: Math.round(total(out)) })); } }
+      if (un.len !== 0 && total(out) > len * 1.2) { const all = out, r = await slim(out, len, true); if (r.out.length) { out = r.keep; order.current = all.map((c) => c.id); kept = r.out; warn(T("ไฟล์เยอะเกินความยาว AI คัดออก {a} ช็อตให้พอดีราว {b} วินาที เอากลับได้ด้านล่าง", { a: r.out.length, b: Math.round(total(out)) })); } }
       const n = Math.round(total(out)); if (un.len && n < un.len - 3) warn(T("ได้ {a} วินาที เพราะวิดีโอมีช่วงดีพอเท่านี้", { a: n }));
       finish(...withT(out, { ...(un.ratio ? { ratio: un.ratio } : {}), ...(st.tr ? { tr: st.tr } : {}), ...(st.look ? { look: st.look } : {}), subs: [], mst }, say), say, tf); setRem(kept);
     } catch (e) { if (!alive.current) return; setWork(""); setStep(0); setErr(T("AI ตัดไม่สำเร็จ วิดีโอหรือเพลงนี้เปิดไม่ได้ในเบราว์เซอร์นี้")); }
   });
   // ---------- ให้ Claude ช่วยคิด ----------
-  const prep = async () => { setErr(""); setCl("load"); try { const mm = ms.slice(0, 26), b = await makeSheet(mm, (a, n) => alive.current && setWork(T("กำลังเตรียมภาพ {a}/{b}", { a, b: n }))); if (!alive.current) return; setCl({ f: new File([b], "clip-frames.jpg", { type: "image/jpeg" }), t: makePrompt(mm, { ask, notes, lines: lines.trim(), music: !!music }), ms: mm }); } catch (e) { setCl(null); setErr(T("เตรียมภาพไม่สำเร็จ ลองอีกครั้ง")); } setWork(""); };
+  const prep = async () => { setErr(""); setCl("load"); try { const mm = ms.slice(0, 26), rb = tp ? await getFile("t:" + tp.id).catch(() => null) : null, rf = rb ? new File([rb], "template-frames.jpg", { type: "image/jpeg" }) : null, b = await makeSheet(mm, (a, n) => alive.current && setWork(T("กำลังเตรียมภาพ {a}/{b}", { a, b: n }))); if (!alive.current) return; setCl({ f: new File([b], "clip-frames.jpg", { type: "image/jpeg" }), t: makePrompt(mm, { ask, notes, lines: lines.trim(), music: !!music, tpl: tp ? tp.name : "", sh: pat, ref: !!rf }), ms: mm, rf }); } catch (e) { setCl(null); setErr(T("เตรียมภาพไม่สำเร็จ ลองอีกครั้ง")); } setWork(""); };
   const copy = async () => { try { await navigator.clipboard.writeText(cl.t); toast(T("คัดลอกคำสั่งแล้ว ไปวางในแชต Claude")); } catch (e) { setErr(T("คัดลอกไม่ได้ในหน้านี้")); } };
-  const share = async () => { try { if (navigator.canShare && navigator.canShare({ files: [cl.f] })) await navigator.share({ files: [cl.f] }); else down(cl.f, cl.f.name); } catch (e) { if (!e || e.name !== "AbortError") down(cl.f, cl.f.name); } };
+  const share = async () => { const l = [cl.f, cl.rf].filter(Boolean), save = () => l.forEach((f) => down(f, f.name)); try { if (navigator.canShare && navigator.canShare({ files: l })) await navigator.share({ files: l }); else save(); } catch (e) { if (!e || e.name !== "AbortError") save(); } };
   const usePlan = () => { const r = readPlan(ans, cl.ms); if (!r) { setErr(T("อ่านคำตอบไม่ได้ คัดลอกคำตอบของ Claude มาให้ครบตั้งแต่ { ถึง }")); return; } setErr(""); safe(() => { finish(r.shots.map((q) => shot(q.m, q)), { ...r.o, subs: [] }, r.skip ? [T("ข้าม {a} ช็อตที่ไม่ตรงกับไฟล์ของเรา", { a: r.skip })] : []); setCl(null); setAns(""); }); };
 
   // ---------- ตรวจทีละช็อต ----------
@@ -125,8 +132,9 @@ export default function GenClip({ media, map, url, bring, busy, p, clips, setCli
         {lib && <div className="cu-grid sm2" data-lenis-prevent>{media.map((m) => <button key={m.id} type="button" aria-label={m.name} aria-pressed={ids.includes(m.id)} className={ids.includes(m.id) ? "on" : ""} onClick={() => (ids.includes(m.id) ? setIds((a) => a.filter((x) => x !== m.id)) : put([m.id]))}><img src={url(m)} alt="" loading="lazy" />{m.kind === "video" && <em>▶ {Math.round(m.dur)}s</em>}</button>)}</div>}
         {ms.length > 0 && <ul className="gn-files">{ms.map((m) => <li key={m.id}><img src={url(m)} alt="" /><div><b translate="no">{m.name}</b>{m.kind === "image" ? <input value={notes[m.id] || ""} onChange={(e) => { setCl(null); setNotes((n) => ({ ...n, [m.id]: e.target.value })); }} placeholder={T("ใช้ตอนไหน เช่น ต้นคลิป ท้ายคลิป วินาทีที่ 10")} aria-label={T("ใช้รูปนี้ตอนไหน")} /> : <small>{r1(m.dur)}s</small>}</div><button type="button" onClick={() => { setCl(null); setIds((a) => a.filter((x) => x !== m.id)); }} aria-label={T("เอา {a} ออก", { a: m.name })}>✕</button></li>)}</ul>}
         {tp && <p className="gn-tp">⭐ <span>{T("ใช้แม่แบบ")} <b translate="no">{tp.name}</b></span><button type="button" className="btn-pill sm" onClick={() => pickT(null)}>{T("ไม่ใช้")}</button></p>}
-        <MyTpls cur={tid} setErr={setErr} useLabel={T("เลือก")} onUse={pickT} />
-        <div className="gn-sty" role="group" aria-label={T("แบบคลิป")}>{[["cut", "🎬", "ตัดช่วงเด็ด", "เล่าเรื่องจากวิดีโอและรูป"], ["wall", "🌌", "รูปลอย", "รูปผุดในความมืด พุ่งเข้าหา แล้วสลับเร็ว"], ...(tp && tp.rh ? [["rhythm", "🎞️", "ตามตัวอย่าง", "ตัดตามจังหวะช็อตของวิดีโอตัวอย่าง"]] : [])].map(([k, ic, l, d]) => <button key={k} type="button" className={(wall ? "wall" : style) === k ? "on" : ""} aria-pressed={(wall ? "wall" : style) === k} onClick={() => setStyle(k)}><b>{ic} {T(l)}</b><small>{T(d)}</small></button>)}</div>
+        <MyTpls cur={tid} setErr={setErr} useLabel={T("เลือก")} onUse={pickT} onSaved={pickT} />
+        {tp && tp.style !== "wall" && !pat.length && <p className="gn-un gn-no">{T("แม่แบบนี้จำแค่โทนสี ฟอนต์ และขนาด ยังไม่มีจังหวะตัด AI เลยตัดแบบทั่วไป ถ้าอยากให้ตัดตาม เปิดกล่องแม่แบบแล้วกด “แนบตัวอย่างให้แม่แบบนี้”")}</p>}
+        <div className="gn-sty" role="group" aria-label={T("แบบคลิป")}>{[["cut", "🎬", "ตัดช่วงเด็ด", "เล่าเรื่องจากวิดีโอและรูป"], ["wall", "🌌", "รูปลอย", "รูปผุดในความมืด พุ่งเข้าหา แล้วสลับเร็ว"], ...(pat.length ? [["rhythm", "🎞️", "ตามแม่แบบ", "จังหวะ เอฟเฟกต์ และโทนเดียวกับแม่แบบ"]] : [])].reverse().map(([k, ic, l, d]) => <button key={k} type="button" className={(wall ? "wall" : style) === k ? "on" : ""} aria-pressed={(wall ? "wall" : style) === k} onClick={() => setStyle(k)}><b>{ic} {T(l)}</b><small>{T(d)}</small></button>)}</div>
         {wall && <p className="gn-un">{T("ใส่ 12-40 รูป รูปแรกเป็นฉากหลัง รูปท้ายเป็นภาพจบ หรือพิมพ์ “ฉากหลัง” “ท้ายคลิป” ในช่องของรูปที่อยากได้ ใส่เพลงด้วยจะสลับรูปตรงจังหวะ")}</p>}
         <label className="gn-l">{T("บอก AI เพิ่ม (ไม่บังคับ)")}<textarea rows="3" value={ask} onChange={(e) => { setCl(null); setAsk(e.target.value); }} placeholder={T("เช่น คลิปนี้อยากได้โทนฮีลใจ ยาวราว 45 วิ ตัดช่วงเงียบออก")} /></label>
         <div className="cl-chips">{HINTS.map((h) => <button key={h} type="button" onClick={() => { setCl(null); setAsk((a) => (a.includes(T(h)) ? a : (a ? a.trim() + " " : "") + h)); }}>＋ {T(h)}</button>)}</div>
@@ -147,7 +155,7 @@ export default function GenClip({ media, map, url, bring, busy, p, clips, setCli
 
       {step === 2 && ready && <>
         <p className="gn-sum"><b>{T("{a} ช็อต รวม {b} วินาที", { a: clips.length, b: Math.round(total(clips)) })}</b>{work ? " · " + work : ""}</p>
-        {info.map((s) => <p key={s} className="cp-note gn-warn">⚠️ {s}</p>)}
+        {info.map((s) => (s[0] === "✓" ? <p key={s} className="gn-un">{s}</p> : <p key={s} className="cp-note gn-warn">⚠️ {s}</p>))}
         <div className="cu-smart"><b>{T("✂️ AI คัดช็อตที่ไม่จำเป็นออก")}</b>
           {work ? <span role="status">{work}</span> : <><div className="cl-chips" role="group" aria-label={T("ความยาวที่อยากได้")}>{[[0, "ไม่จำกัด"], [15, "15 วิ"], [30, "30 วิ"], [60, "60 วิ"]].map(([k, l]) => <button key={k} type="button" className={tlen === k ? "on" : ""} aria-pressed={tlen === k} onClick={() => setTlen(k)}>{T(l)}</button>)}</div>
             <button type="button" className="btn-ink cu-go" onClick={clean}>{T("วิเคราะห์แล้วคัดออกให้")}</button><small>{T("เอาภาพซ้ำ เบลอ มืด สั่น ออก แล้วเลือกช็อตที่ดีสุดให้พอดีเวลา ช็อตที่มีข้อความไม่ถูกตัด")}</small></>}
@@ -161,7 +169,7 @@ export default function GenClip({ media, map, url, bring, busy, p, clips, setCli
           {mark2.length > 0 && <div className="cu-bar gn-bar"><button type="button" className="btn-ink" onClick={cutMarked}>{T("เอาออก {a} ช็อต", { a: mark2.length })}</button><button type="button" className="btn-pill sm" onClick={() => setMark2([])}>{T("ยกเลิก")}</button></div>}
           {mark2.length === 1 && (() => { const i = clips.findIndex((x) => x.id === mark2[0]), c = clips[i]; return c ? <ol className="gn-shots"><Shot key={c.id} {...{ c, i, n: clips.length, m: map.get(c.m), url, upd, move, again, look: p.o.look, ratio: p.o.ratio, map, o: p.o, busy: !!work }} rm={cutMarked} /></ol> : null; })()}
         </> : <ol className="gn-shots">{clips.map((c, i) => <Shot key={c.id} {...{ c, i, n: clips.length, m: map.get(c.m), url, upd, move, again, look: p.o.look, ratio: p.o.ratio, map, o: p.o, busy: !!work }} rm={() => setClips((a) => a.filter((x) => x.id !== c.id))} />)}</ol>}
-        <MyTpls cur="" setErr={setErr} snap={() => { const c = clips.find((x) => x.lay !== "wall" && x.fx !== "punch") || clips[clips.length - 1]; return { o: p.o, clip: c, song: musicNow, mst: p.o.mst, style: wall ? "wall" : style, rh: style === "rhythm" && tp ? tp.rh : null, ask, end: clips[clips.length - 1].text }; }} />
+        <MyTpls cur="" setErr={setErr} snap={() => { const c = lookOf(clips), sh = clips[0].lay === "wall" ? null : shotsOf(clips, p.o); return { o: p.o, clip: c, song: musicNow, mst: p.o.mst, style: clips[0].lay === "wall" ? "wall" : sh ? "rhythm" : "cut", sh, ask, end: clips[clips.length - 1].text }; }} />
         <div className="cps-act"><button type="button" className="btn-ink" onClick={() => setStep(3)}>{T("ถัดไป: เรนเดอร์")}</button><button type="button" className="btn-pill" onClick={onEdit}>{T("▶ ดูทั้งคลิป / แก้ละเอียด")}</button><button type="button" className="btn-pill" onClick={() => setStep(0)}>{T("เจนใหม่")}</button></div>
       </>}
       {step === 3 && ready && <Render {...{ clips, map, p, music, voices, sig, onMade, onKeep, onEdit, setErr, setO }} />}

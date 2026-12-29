@@ -2,6 +2,20 @@
 // DICT: ข้อความไทยตรงตัว -> อังกฤษ (รวมแม่แบบที่ใช้กับ T("... {a}", { a }))
 // PATTERNS: แม่แบบสำหรับข้อความที่สร้างในหมวดเดิม {n…} = ตัวเลข, ชื่ออื่น = ข้อความอะไรก็ได้
 export const DICT = {
+  "ตัดตาม {a} ช็อต": "Follows {a} shots",
+  "ยังไม่มีจังหวะตัด": "No cutting rhythm yet",
+  "🎞️ แนบตัวอย่างให้แม่แบบนี้": "🎞️ Attach a sample to this template",
+  "แฟลชขาว {a} จุด": "{a} white flashes",
+  "ค่อย ๆ จาง {a} จุด": "{a} fades",
+  "ซูมกระแทก {a} จุด": "{a} punch zooms",
+  "ตัดตรง ไม่มีเอฟเฟกต์เปลี่ยนช่วง": "Straight cuts, no transition effects",
+  "ทำตามแม่แบบ “{a}” {b} ช็อต {c} วินาที": "Followed “{a}”: {b} shots, {c}s",
+  "แม่แบบมี {a} ช็อต แต่ใส่มา {b} ไฟล์ เลยมีภาพซ้ำ": "The template has {a} shots but you added {b} files, so some repeat",
+  "แม่แบบนี้จำแค่โทนสี ฟอนต์ และขนาด ยังไม่มีจังหวะตัด AI เลยตัดแบบทั่วไป ถ้าอยากให้ตัดตาม เปิดกล่องแม่แบบแล้วกด “แนบตัวอย่างให้แม่แบบนี้”": "This template only holds colors, font and size, so the AI cuts in a general way. To follow a rhythm, open the template box and tap “Attach a sample to this template”.",
+  "ตามแม่แบบ": "Follow the template",
+  "จังหวะ เอฟเฟกต์ และโทนเดียวกับแม่แบบ": "Same rhythm, effects and tone as the template",
+  "กำลังตัดตามแม่แบบ…": "Cutting to the template…",
+  "⭐ ตัดตามแม่แบบ “{a}”": "⭐ Cut to template “{a}”",
   "ภาพซ้ำ": "Repeats",
   "เบลอ มืด หรือสั่น": "Blurry, dark or shaky",
   "เกินเวลา": "Over time",
