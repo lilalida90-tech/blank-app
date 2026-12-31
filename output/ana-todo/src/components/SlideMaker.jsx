@@ -8,6 +8,7 @@ import { uid } from "../lib/util.js";
 import { T } from "../lib/i18n.js";
 import { drawSlide, knobs, loadFonts, W, H } from "../lib/slide.js";
 import { saveVideo, loadVideo, delVideo } from "../lib/clips.js";
+import SendAI from "./SendAI.jsx";
 import { look, slidePlan, coverScore } from "../lib/photoai.js";
 
 // เครื่องมือทำปกและสไลด์ท่องเที่ยว: เลือกรูป → พิมพ์หัวข้อ แคปซูล เครดิต → บันทึกเป็นภาพ 1080×1440
@@ -192,6 +193,7 @@ export default function SlideMaker({ feed, ask, onSave }) {
           <div className="cu-smart"><b>{T("✨ AI ช่วยจัดสไลด์")}</b>
             {ai ? <span role="status">{ai}</span> : <><div className="cl-chips"><button type="button" className="on" onClick={aiGo} disabled={busy}>{back ? T("ลองแบบอื่น") : T("จัดให้เลย")}</button>{back && <button type="button" onClick={() => { setSlides(back.slides); setCur(back.cur); setBack(null); }}>{T("↩ เลิกทำ")}</button>}</div><small>{T("จัดภาพให้เห็นตัวเด่น วางข้อความตรงที่โล่ง และเลือกรูปปกให้")}</small></>}
           </div>
+          <SendAI slides={slides} credit={o.credit} />
           <div className="sm-main">
             <div className="sl-pv">
               <canvas ref={cv} className="sm-cv" role="img" aria-label={T("ตัวอย่างสไลด์")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
