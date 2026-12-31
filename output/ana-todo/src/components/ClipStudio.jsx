@@ -23,6 +23,7 @@ import { Ask, PackForm, PackList } from "./Packs.jsx";
 import SlideMaker from "./SlideMaker.jsx";
 import Collage, { Pv } from "./Collage.jsx";
 import Cutout from "./Cutout.jsx";
+import ToneSet from "./ToneSet.jsx";
 import GenClip from "./GenClip.jsx";
 import MyTpls from "./MyTpls.jsx";
 import { tplOf, defTpl, dress, tplSong, follow, shots as tplShots, shotsOf, lookOf } from "../lib/cuttpl.js";
@@ -41,7 +42,7 @@ const BAR = [["edit", "แก้ไข", "✂️"], ["audio", "ระบบเ�
 const BGS = [["", "เบลอจากรูป"], ["#000000", "ดำ"], ["#ffffff", "ขาว"], ["#f2e6d0", "ทราย"], ["#dfe8d6", "เขียวเสจ"], ["#cfe3f1", "ฟ้า"], ["#f6dde0", "ชมพู"], ["#1c2a22", "เขียวเข้ม"]];
 const canFilter = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
 // เครื่องมือทั้งหมดใช้รูปจากคลังเดียวกัน
-const TOOLS = [["cut", "ตัดคลิป", "🎬"], ["slide", "ทำสไลด์", "🖼️"], ["collage", "ตกแต่งรูป", "🎀"], ["cutout", "ตัดพื้นหลัง", "✂️"]];
+const TOOLS = [["tone", "แต่งภาพ", "🪄"], ["cut", "ตัดคลิป", "🎬"], ["slide", "ทำสไลด์", "🖼️"], ["collage", "ตกแต่งรูป", "🎀"], ["cutout", "ตัดพื้นหลัง", "✂️"]];
 const LAY_T = [["", "เต็มจอ"], ["swap", "สลับช่อง (2 รูป)"], ["strips", "ซ้อนแถบ (4 รูป)"], ["wall", "🌌 รูปลอย (หลายรูป)"]];
 const MIX = ["", "swap", "", "strips"];
 const LOOKS = [["bold", "ตัวหนา"], ["quote", "ข้อคิด (ไทย + อังกฤษ)"]];
@@ -382,18 +383,24 @@ export default function ClipStudio({ start = "lib", onStat }) {
     const a = sel.map((id) => map.get(id)).filter(Boolean).map((m) => mkClip(m)), lk = packOf(link);
     if (lk && !lk.pack.proj) { guard(() => { setSel([]); setLink(""); fresh(a, { pack: lk.id, saved: "-" }); }); return; } // ชุดรูปล้วน → เริ่มงานตัดของชุดนั้น
     setLink(""); if (!clips.length && !p.tpl && defTpl()) wear(defTpl(), a); else setClips((c) => [...c, ...a.map((x) => dress(tplOf(p.tpl), x))]); setSel([]); setWant(""); setView("cut"); };
+  // เลือกทั้งชุดโดยไม่ต้องจิ้มทีละรูป: วันเดียวกับรูปล่าสุดที่แตะ หรือทุกรูประหว่าง 2 รูปที่แตะ
+  const dayOf = (m) => new Date(m.taken || m.added).toDateString();
   // ส่งรูปที่เลือกไปเครื่องมืออื่น
   const send = (k, ids = sel) => {
     if (k === "cut") { toCut(); return; }
-    const all = ids.map((id) => map.get(id)).filter(Boolean), im = all.filter((m) => m.kind === "image").slice(0, k === "cutout" ? 1 : 20);
+    const all = ids.map((id) => map.get(id)).filter(Boolean), im = all.filter((m) => m.kind === "image").slice(0, k === "cutout" ? 1 : k === "tone" ? 60 : 20);
     if (!im.length) { setErr(T("หน้านี้ใช้ได้เฉพาะรูป ยังใช้วิดีโอไม่ได้")); return; }
     if (all.some((m) => m.kind === "video")) toast(T("ข้ามวิดีโอให้แล้ว หน้านี้ใช้ได้เฉพาะรูป"));
+    if (k === "tone") { if (all.filter((m) => m.kind === "image").length > 60) toast(T("แต่งได้ครั้งละ 60 รูป เอา 60 รูปแรกให้ก่อน")); setErr(""); setFeed((f) => ({ ...f, tone: { n: (f.tone ? f.tone.n : 0) + 1, items: im } })); setSel([]); setWant(""); setLink(""); setView("tone"); return; }
     setErr(""); setFeed((f) => ({ ...f, [k]: { n: (f[k] ? f[k].n : 0) + 1, files: im.map((m) => new File([m.blob], m.name, { type: m.blob.type })) } }));
     setSel([]); setWant(""); setLink(""); setView(k);
   };
   const ask = (k) => { setLink(""); setSel([]); setErr(""); setWant(k); setView("lib"); };
-  const go = (k) => { setWant(""); setErr(""); if (want || link) setSel([]); setLink(""); if (k !== "lib" && k !== "cut" && k !== "sets") setFeed((f) => (f[k] ? f : { ...f, [k]: { n: 0, files: [] } })); setView(k); };
+  const go = (k) => { setWant(""); setErr(""); if (want || link) setSel([]); setLink(""); if (k !== "lib" && k !== "cut" && k !== "sets") setFeed((f) => (f[k] ? f : { ...f, [k]: { n: 0, files: [], items: [] } })); setView(k); };
   const keepBlob = async (b, name) => { const m = await makeMedia(new File([b], name, { type: b.type, lastModified: Date.now() })); await putMedia(m); setMedia((a) => [m, ...a]); };
+  // รูปที่แต่งโทนแล้ว: เก็บเป็นรูปใหม่ อยู่หมวดเดิม วันที่เดิม
+  const keepTone = async (b, name, src) => { const m = { ...(await makeMedia(new File([b], name, { type: b.type, lastModified: Date.now() }))), cat: src.cat, lock: src.lock, emb: src.emb, taken: src.taken, toned: true }; await putMedia(m); setMedia((a) => [m, ...a]); return m.id; };
+  const downAll = async (ids) => { for (const id of ids) { const m = map.get(id); if (m) { down(m.blob, m.name.replace(/\.[^.]+$/, "") + (m.blob.type === "image/png" ? ".png" : m.blob.type === "image/webp" ? ".webp" : ".jpg")); await new Promise((r) => setTimeout(r, 350)); } } toast(T("บันทึกลงเครื่องแล้ว ดูในแกลเลอรีหรือโฟลเดอร์ดาวน์โหลด")); };
   const setCatOf = async (k) => { for (const id of sel) { const m = map.get(id); if (m) { const y = { ...m, cat: k, lock: true }; await putMedia(y); upd(y); } } toast(T("ย้ายหมวดแล้ว")); setSel([]); };
   const remove = async () => {
     const use = packsUsing(sel);
@@ -489,8 +496,10 @@ export default function ClipStudio({ start = "lib", onStat }) {
           ) : <p className="cp-note">{T("เลือกรูปหรือวิดีโอได้ทีละหลายไฟล์ แล้วค่อยแตะเลือกตามลำดับที่อยากให้อยู่ในคลิป")}</p>}
           {sel.length > 0 && (
             <div className="cu-bar">
+              {want !== "cutout" && (() => { const last = map.get(sel[sel.length - 1]), day = last ? media.filter((m) => dayOf(m) === dayOf(last) && !m.toned === !last.toned).map((m) => m.id) : [], [a, b] = sel.length === 2 ? sel.map((id) => shown.findIndex((m) => m.id === id)).sort((x, y) => x - y) : [-1, -1], btw = a >= 0 ? shown.slice(a, b + 1).map((m) => m.id) : [], more = (ids) => [...sel, ...ids.filter((id) => !sel.includes(id))];
+                return <>{btw.length > 2 && <button type="button" className="btn-pill tn-s" onClick={() => setSel(btw)}>{T("↔ เลือกทุกรูประหว่าง 2 รูปนี้ ({a})", { a: btw.length })}</button>}{day.length > 1 && day.some((id) => !sel.includes(id)) && <button type="button" className="btn-pill tn-s" onClick={() => setSel(more(day))}>{T("📅 เลือกรูปวันเดียวกันทั้งหมด ({a})", { a: day.length })}</button>}{sel.length === 1 && shown.length > 2 && <small>{T("หรือแตะอีกรูปท้ายชุด เพื่อเลือกทั้งแถวในทีเดียว")}</small>}</>; })()}
               {want ? <button type="button" className="btn-ink" onClick={() => send(want)}>{T("ใช้ {a} รูปนี้", { a: sel.length })}</button> : (
-                <div className="cu-to" role="group" aria-label={T("เอารูปที่เลือกไปทำ")}><span>{T("เลือกแล้ว {a} เอาไปทำ", { a: sel.length })}</span>{TOOLS.map(([k, l, ic]) => <button key={k} type="button" disabled={k === "cutout" && sel.length !== 1} onClick={() => send(k)}>{ic}<br />{T(l)}</button>)}</div>
+                <div className="cu-to" role="group" aria-label={T("เอารูปที่เลือกไปทำ")}><span>{T("เลือกแล้ว {a} เอาไปทำ", { a: sel.length })}</span><button type="button" className="tn-b" onClick={() => send("tone")}>🪄 {T("แต่งภาพให้ทั้งชุดเลย")}</button>{TOOLS.filter((x) => x[0] !== "tone").map(([k, l, ic]) => <button key={k} type="button" disabled={k === "cutout" && sel.length !== 1} onClick={() => send(k)}>{ic}<br />{T(l)}</button>)}</div>
               )}
               {!want && <>
               {!link && <button type="button" className="btn-ink pk-save" onClick={() => setForm({ mode: "media", ids: sel, n: sel.length })}>{T("📦 บันทึกเป็นชุด")}</button>}
@@ -552,6 +561,7 @@ export default function ClipStudio({ start = "lib", onStat }) {
 
       {form && <PackForm key={form.mode + (form.id || "")} f={form} {...{ map, url }} onSave={saveForm} onClose={() => setForm(null)} />}
       {q2 && <Ask q={q2} onClose={() => setQ2(null)} />}
+      {feed.tone && <div hidden={view !== "tone"}><ToneSet feed={feed.tone} ask={() => ask("tone")} onSave={keepTone} onShare={sendMedia} onDown={downAll} onDone={(ids) => { setFound(null); setCat(""); setView("lib"); setSel(ids); }} /></div>}
       {feed.slide && <div hidden={view !== "slide"}><SlideMaker feed={feed.slide} ask={() => ask("slide")} onSave={keepBlob} /></div>}
       {feed.collage && <div hidden={view !== "collage"}><Collage feed={feed.collage} ask={() => ask("collage")} onSave={keepBlob} show={view === "collage"} /></div>}
       {feed.cutout && <div hidden={view !== "cutout"}><Cutout feed={feed.cutout} ask={() => ask("cutout")} onSave={keepBlob} onGo={go} show={view === "cutout"} /></div>}
