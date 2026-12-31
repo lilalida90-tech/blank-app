@@ -36,3 +36,5 @@ export async function rank(text, media) {
   const v = cache.get(q);
   return media.filter((m) => m.emb).map((m) => ({ m, s: dot(m.emb, v) })).sort((a, b) => b.s - a.s);
 }
+export const aiLive = () => !!w;
+export const textsVec = (list) => call("text", list);
